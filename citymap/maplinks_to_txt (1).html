@@ -108,7 +108,7 @@ textarea:focus-visible, button:focus-visible, input:focus-visible {
 .options { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .options label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .options input { width: 18px; height: 18px; accent-color: var(--accent); }
-.buttons { display: flex; gap: 8px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 button {
   font: inherit;
   font-weight: 600;
@@ -138,6 +138,8 @@ button:active { transform: translateY(1px); }
       <label class="title" for="input" id="in-title">Links</label>
       <div class="buttons">
         <button type="button" id="clear">Wissen</button>
+        <button type="button" id="paste">Plakken</button>
+        <button type="button" class="primary" id="magic">Wissen, plakken &amp; kopieer</button>
       </div>
     </div>
     <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="in-meta">naam
@@ -173,7 +175,7 @@ https://www.google.com/maps/place/Good+One+Caf%C3%A9+-+Eimsb%C3%BCttel/@53.56262
 </main>
 
 <script>
-// version = "20261127-121500"
+// version = "20261129-134600"
 (function () {
   "use strict";
 
@@ -186,7 +188,10 @@ https://www.google.com/maps/place/Good+One+Caf%C3%A9+-+Eimsb%C3%BCttel/@53.56262
   var $empty = document.getElementById("opt-empty");
   var $copy = document.getElementById("copy");
   var $clear = document.getElementById("clear");
+  var $paste = document.getElementById("paste");
+  var $magic = document.getElementById("magic");
   var copyTimer = null;
+  var noticeTimer = null;
 
   function clean(value) {
     return String(value).replace(/[;\r\n\t]+/g, ",").replace(/\s{2,}/g, " ").trim();
@@ -265,22 +270,73 @@ https://www.google.com/maps/place/Good+One+Caf%C3%A9+-+Eimsb%C3%BCttel/@53.56262
     return ok;
   }
 
+  function flash(text) {
+    $notice.textContent = text;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(convert, 3000);
+  }
+
+  // Resolves true when the output was copied, false otherwise.
+  function copyOutput() {
+    if (!$output.value) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText($output.value).then(
+        function () { return true; },
+        function () { return fallbackCopy(); }
+      );
+    }
+    return Promise.resolve(fallbackCopy());
+  }
+
+  // Resolves with clipboard text, or rejects when reading is not allowed.
+  function readClipboard() {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      return navigator.clipboard.readText();
+    }
+    return Promise.reject(new Error("no clipboard read"));
+  }
+
+  function pasteFailed() {
+    $input.focus();
+    flash("Plakken niet toegestaan door de browser. Gebruik Ctrl+V / Cmd+V in het invoerveld.");
+  }
+
   $copy.addEventListener("click", function () {
     if (!$output.value) { setCopyLabel("Niets te kopiëren"); return; }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText($output.value).then(
-        function () { setCopyLabel("Gekopieerd"); },
-        function () { setCopyLabel(fallbackCopy() ? "Gekopieerd" : "Selecteer en kopieer zelf"); }
-      );
-    } else {
-      setCopyLabel(fallbackCopy() ? "Gekopieerd" : "Selecteer en kopieer zelf");
-    }
+    copyOutput().then(function (ok) {
+      setCopyLabel(ok ? "Gekopieerd" : "Selecteer en kopieer zelf");
+    });
   });
 
   $clear.addEventListener("click", function () {
     $input.value = "";
     convert();
     $input.focus();
+  });
+
+  $paste.addEventListener("click", function () {
+    readClipboard().then(function (text) {
+      if (!text) { flash("Klembord is leeg"); return; }
+      var cur = $input.value.replace(/\s+$/, "");
+      $input.value = cur ? cur + "\n" + text : text;
+      convert();
+    }, pasteFailed);
+  });
+
+  $magic.addEventListener("click", function () {
+    readClipboard().then(function (text) {
+      $input.value = text || "";
+      convert();
+      if (!$output.value) { flash("Geen Maps-links gevonden op het klembord"); return; }
+      return copyOutput().then(function (ok) {
+        if (ok) {
+          var n = $output.value.split("\n").length - ($header.checked ? 1 : 0);
+          flash(n + (n === 1 ? " link" : " links") + " omgezet en gekopieerd");
+        } else {
+          flash("Omgezet, maar kopiëren lukte niet. Gebruik de knop Kopieer.");
+        }
+      });
+    }, pasteFailed);
   });
 
   $input.addEventListener("input", convert);
