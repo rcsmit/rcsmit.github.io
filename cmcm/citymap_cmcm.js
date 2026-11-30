@@ -1,11 +1,12 @@
 /* ============================================================================
-   citymap.js — reusable curated city map (Leaflet + MapLibre vector tiles,
-   data from a public Google Sheet).
+   citymap_cmcm.js — Chiang Mai Cafe Map (stand-alone copy of citymap.js, curated city map (Leaflet + MapLibre vector tiles,
+   data from a public Google Sheet)).
+   Lives in the same folder as index.html, citymap_cmcm.css and logo.jpg.
 
    Usage in a location's index.html:
        <script>window.CITYMAP_CONFIG = { ...location specific settings... };</script>
-       <script src="../citymap/citymap.js"></script>
-   The script loads its own stylesheet (citymap.css, next to this file) and all
+       <script src="citymap_cmcm.js?v=<version>"></script>
+   The script loads its own stylesheet (citymap_cmcm.css, next to this file) and all
    third-party libraries, and builds the whole page inside <body>.
    Every option is documented in README.md.
 
@@ -97,13 +98,15 @@
    #                             the popup embeds that reel/post. config.remarksLines clamps long remarks (e.g. an
    #                             Instagram caption) in the place list and popup; click the text to show all of it.
    #                             Remarks keep their line breaks
+   # version : 20261130-123500 - citymap.css is loaded with ?v=<version>, so a new engine never runs with an old cached stylesheet
+   # version : 20261130-123800 - Stand-alone copy for the Chiang Mai Cafe Map: citymap_cmcm.js + citymap_cmcm.css, next to index.html
    ========================================================================= */
-const version = "20261130-121000";
+const version = "20261130-123800";
 
 (function () {
   'use strict';
 
-  // Where this script lives, so citymap.css can be found next to it.
+  // Where this script lives, so citymap_cmcm.css can be found next to it.
   const SCRIPT_SRC = document.currentScript ? document.currentScript.src : '';
   const BASE_URL = SCRIPT_SRC ? new URL('.', SCRIPT_SRC).href : '';
 
@@ -455,8 +458,8 @@ const version = "20261130-121000";
   // Fonts get at most FONT_WAIT ms; after that the page shows with the fallback font and swaps when they arrive.
   const FONT_WAIT = 1500;
   async function loadStyles() {
-    // citymap.css is appended last so it overrides Leaflet/MapLibre styles (equal specificity: last one wins).
-    const css = [...LIB_CSS.map(loadCss), loadCss(BASE_URL + 'citymap.css')];
+    // citymap_cmcm.css is appended last so it overrides Leaflet/MapLibre styles (equal specificity: last one wins).
+    const css = [...LIB_CSS.map(loadCss), loadCss(BASE_URL + 'citymap_cmcm.css?v=' + version)];
     const fonts = fontsUrl();
     if (fonts) css.push(loadCss(fonts));
     await Promise.all(css);
