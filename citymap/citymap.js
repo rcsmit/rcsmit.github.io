@@ -96,8 +96,11 @@
    #                             it turns upside down when the sublayers are open
    # version : 20261130-124000 - Double-click a layer (or sublayer) in the sidebar: only that one stays on ("solo");
    #                             a double-clicked layer with sublayers keeps all its sublayers. Hint in the hover tip
+   # version : 20261130-140000 - Double tap works on phones: the interval is measured between the moments the finger
+   #                             went down (pointerdown timestamps) instead of when the handler ran, which on a phone
+   #                             came too late because the first tap re-renders the map; window 400 -> 500 ms
    ========================================================================= */
-const version = "20261130-124000";
+const version = "20261130-140000";
 
 (function () {
   'use strict';
@@ -1031,8 +1034,9 @@ const version = "20261130-124000";
   // the counts and the badge follow every filter, region included.
   // A layer with sublayers is one row with a chevron (right, before the checkbox) to fold its sublayers open;
   // its checkbox switches them all ("–" when only some are on). A layer without sublayers is a single row, as before.
-  const SOLO_MS = 400;                    // max time between the two clicks of a double-click
+  const SOLO_MS = 500;                    // max time between the two taps/clicks of a double-click
   let lastRowClick = { id: '', t: 0 };    // last clicked sidebar row, for the double-click "solo"
+  let lastPointerDown = -1;               // timeStamp of the latest pointerdown in #layer-list (set in init)
   const CHEVRON_ICON ='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function buildSidebar(data) {
     const ul = document.getElementById('layer-list');
@@ -1048,10 +1052,14 @@ const version = "20261130-124000";
     };
     // Single click toggles. A second click on the same row within SOLO_MS makes it the only active layer.
     // Timed by hand instead of a 'dblclick' listener: the first click rebuilds the list, so both clicks of a
-    // double-click land on different elements and the browser would not fire 'dblclick'.
-    const rowClick = (id, keys, on) => {
-      const now = Date.now();
-      if (lastRowClick.id === id && now - lastRowClick.t < SOLO_MS) {
+    // double-click land on different elements and the browser would not fire 'dblclick' (iOS never fires it).
+    // The time is the moment the finger/mouse went down (event timestamps), not the moment the handler runs:
+    // on a phone the first tap re-renders the map for a few hundred ms, and the second tap is only handled
+    // after that, so measuring with Date.now() made a quick double tap look like two slow single taps.
+    const rowClick = (e, id, keys, on) => {
+      const t = lastPointerDown >= 0 && lastPointerDown <= e.timeStamp && e.timeStamp - lastPointerDown < 2000
+        ? lastPointerDown : e.timeStamp;
+      if (lastRowClick.id === id && t - lastRowClick.t < SOLO_MS) {
         lastRowClick = { id: '', t: 0 };
         clearDeeplinkWarning();
         activeLayers.clear();
@@ -1059,7 +1067,7 @@ const version = "20261130-124000";
         render(true);
         return;
       }
-      lastRowClick = { id, t: now };
+      lastRowClick = { id, t };
       toggleLeaves(keys, on);
     };
     const addTipEvents = (li, key) => {
@@ -1081,7 +1089,7 @@ const version = "20261130-124000";
           <span class="layer-name">${escH(node.name)}</span>
           <span class="layer-count">(${counts[key] || 0})</span>
           <span class="layer-check">${on ? '✓' : ''}</span>`;
-        li.addEventListener('click', () => rowClick('leaf:' + key, [key], !on));
+        li.addEventListener('click', e => rowClick(e, 'leaf:' + key, [key], !on));
         addTipEvents(li, key);
         ul.appendChild(li);
         return;
@@ -1105,7 +1113,7 @@ const version = "20261130-124000";
         hideTip();
         buildSidebar(filteredData);
       });
-      li.addEventListener('click', () => rowClick('layer:' + node.name, leaves, !all));
+      li.addEventListener('click', e => rowClick(e, 'layer:' + node.name, leaves, !all));
       addTipEvents(li, node.name);
       ul.appendChild(li);
       if (!open) return;
@@ -1119,7 +1127,7 @@ const version = "20261130-124000";
           <span class="layer-name">${escH(leafInfo[key].sub)}</span>
           <span class="layer-count">(${counts[key] || 0})</span>
           <span class="layer-check">${on ? '✓' : ''}</span>`;
-        sub.addEventListener('click', () => rowClick('leaf:' + key, [key], !on));
+        sub.addEventListener('click', e => rowClick(e, 'leaf:' + key, [key], !on));
         addTipEvents(sub, key);
         ul.appendChild(sub);
       });
@@ -2065,6 +2073,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     window.addEventListener('resize', applyListPosition);
     initDragHandle();
 
+    // #layer-list itself is never replaced (only its rows), so this listener survives every re-render.
+    document.getElementById('layer-list').addEventListener('pointerdown', e => { lastPointerDown = e.timeStamp; }, { passive: true });
     document.getElementById('btn-select-all').addEventListener('click', selectAll);
     document.getElementById('btn-deselect-all').addEventListener('click', deselectAll);
     document.getElementById('print-btn').addEventListener('click', printMap);
