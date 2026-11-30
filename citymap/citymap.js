@@ -83,8 +83,16 @@
    # version : 20261128-001600 - Optional Quality (Q) and Popularity (P) columns per layer, computed in the browser from
    #                             rating + review count; switched on with config.scores = { quality:true, popularity:true }
    #                             (both off by default, so a city without that key shows neither)
+   # version : 20261129-153000 - Layers and sublayers: optional "Sublayer" column in the data tab (and in the layers tab
+   #                             for descriptions). The sidebar shows each layer with its sublayers folded under it
+   #                             (▸ to open); a layer's checkbox switches all its sublayers, half-selected shows "–".
+   #                             Sublayer colours are shades of the layer colour (config.sublayerColors: "shades" or
+   #                             "palette"). Place list, popups, print legend and SVG export use "Layer › Sublayer".
+   #                             Deeplinks: ?layer=Temples (all sublayers) or ?layer=Temples/Top. Points without a
+   #                             sublayer in a layer that has sublayers go to "Other". Sheets without the column work
+   #                             exactly as before
    ========================================================================= */
-const version = "20261128-115900";
+const version = "20261129-153000";
 
 (function () {
   'use strict';
@@ -110,18 +118,20 @@ const version = "20261128-115900";
     zoom: 12,
     maxZoom: 19,
     sheet: { id: '', dataTab: 'MASTER', layersTab: 'LAYERS' },
-    fields: { id: 'Id', category: 'Layer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date' },
+    fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date' },
     // Optional computed columns, per layer. Off unless a city's index.html switches them on.
     //   quality    = Bayesian rating: (n*rating + weight*layerAverage) / (n + weight)       (n = number of reviews)
     //   weight     = a number (50), 'auto' (median review count of each layer), or per layer:
     //                { default: 50, Coffee: 20, Temples: 'auto' }   (layers not listed use `default`, 50 if absent)
     //   popularity = quality * log10(n + 1), scaled so the best place of each layer is 100
     scores: { quality: false, popularity: false, weight: 50 },
-    metaFields: { layer: 'Layer', description: 'Description', source: 'Source' },
+    metaFields: { layer: 'Layer', sublayer: 'Sublayer', description: 'Description', source: 'Source' },
     theme: {},                  // CSS colour overrides, see README.md
     fonts: { heading: 'Playfair Display', body: 'Lato', url: '' },
     palette: DEFAULT_PALETTE,   // colours handed out to layers in sheet order
-    layerColors: {},            // optional { "Layer name": "#hex" } overrides
+    layerColors: {},            // optional { "Layer name": "#hex", "Layer/Sublayer": "#hex" } overrides
+    sublayerColors: 'shades',   // 'shades' = sublayers get lighter/darker shades of their layer colour; 'palette' = own palette colours
+    expandSublayers: false,     // true = sublayers are unfolded in the sidebar when the page opens
     disclaimer: '',             // text in the sidebar footer
     popupWarning: '',           // line at the bottom of every popup
     storageKey: 'citymap',      // localStorage prefix (basemap preference)
@@ -145,6 +155,9 @@ const version = "20261128-115900";
       searchPlaceholder: 'Filter by name, address, remarks…',
       mapStyle: 'Map style',
       layers: 'Layers',
+      sublayerOther: 'Other',
+      showSublayers: 'Show sublayers',
+      hideSublayers: 'Hide sublayers',
       placesCount: '{n} places',
       selectAll: 'Select all',
       deselectAll: 'Deselect all',
@@ -532,6 +545,100 @@ const version = "20261128-115900";
   const sortState = { key: '', dir: 1 };                           // place-list sort; key '' = sheet order
   const tip = () => document.getElementById('float-tip');
 
+  // ── LAYERS AND SUBLAYERS ────────────────────────────────────────────────────
+  // Every row gets an internal "leaf" key: the layer name, or "Layer › Sublayer" when it has a sublayer.
+  // Markers, colours, the place list, scores and the active selection all work per leaf; the sidebar groups
+  // the leaves under their layer. Without a Sublayer column every leaf is simply its layer (old behaviour).
+  const SEP = ' › ';
+  let layerTree = [];              // [{ name, hasSubs, leaves: [leafKey…] }] in sheet order
+  const leafInfo = {};             // leafKey -> { layer, sub }
+  const expanded = new Set();      // layers whose sublayers are unfolded in the sidebar
+
+  function prepareRows(rows) {
+    rows.forEach(r => {
+      r._layer = String(r[F.category] || '').trim();
+      r._sub = F.sublayer ? String(r[F.sublayer] || '').trim() : '';
+    });
+    // A layer that has sublayers: its points without one go to "Other", so every point has a sublayer there.
+    const withSubs = new Set(rows.filter(r => r._layer && r._sub).map(r => r._layer));
+    rows.forEach(r => {
+      if (withSubs.has(r._layer) && !r._sub) r._sub = S.sublayerOther;
+      r._lk = r._layer ? (r._sub ? r._layer + SEP + r._sub : r._layer) : '';
+    });
+  }
+
+  function buildLayerTree(rows) {
+    const nodes = new Map();
+    Object.keys(leafInfo).forEach(k => delete leafInfo[k]);
+    rows.forEach(r => {
+      if (!r._lk) return;
+      if (!nodes.has(r._layer)) nodes.set(r._layer, { name: r._layer, hasSubs: false, leaves: [] });
+      const node = nodes.get(r._layer);
+      if (r._sub) node.hasSubs = true;
+      if (!leafInfo[r._lk]) { leafInfo[r._lk] = { layer: r._layer, sub: r._sub }; node.leaves.push(r._lk); }
+    });
+    // "Other" goes last within its layer.
+    nodes.forEach(node => {
+      const other = node.name + SEP + S.sublayerOther;
+      const i = node.leaves.indexOf(other);
+      if (i >= 0 && i < node.leaves.length - 1) { node.leaves.splice(i, 1); node.leaves.push(other); }
+    });
+    return [...nodes.values()];
+  }
+
+  function allLeafKeys() { return layerTree.flatMap(n => n.leaves); }
+  function nodeOf(name) { return layerTree.find(n => n.name === name); }
+  // "Temples › Top" for a sublayer, "Temples" for a layer without sublayers.
+  function leafTitle(key) {
+    const i = leafInfo[key];
+    return i && i.sub ? i.layer + SEP + i.sub : key;
+  }
+  // Names typed in config or URLs: "Temples/Top", "Temples › Top" and "temples / top" are the same leaf.
+  function normKey(s) {
+    return String(s).split(/\s*(?:\/|›)\s*/).map(x => x.trim().toLowerCase()).filter(Boolean).join(SEP);
+  }
+  // Looks a leaf up in a { name: value } object: first "Layer/Sublayer", then the layer name.
+  function lookupLeaf(obj, key) {
+    if (!obj || typeof obj !== 'object') return undefined;
+    const want = normKey(key), parent = leafInfo[key] ? leafInfo[key].layer.toLowerCase() : null;
+    let hit;
+    Object.keys(obj).forEach(k => { if (hit === undefined && normKey(k) === want) hit = obj[k]; });
+    if (hit === undefined && parent !== null) Object.keys(obj).forEach(k => { if (hit === undefined && normKey(k) === parent) hit = obj[k]; });
+    return hit;
+  }
+  // Layer names (all sublayers) and "Layer/Sublayer" names -> leaf keys.
+  function resolveLayerNames(names) {
+    const found = [], notFound = [];
+    names.forEach(d => {
+      const want = normKey(d);
+      const leaf = allLeafKeys().find(k => normKey(k) === want);
+      const node = layerTree.find(n => n.name.toLowerCase() === want);
+      if (node && (node.hasSubs || !leaf)) found.push(...node.leaves);
+      else if (leaf) found.push(leaf);
+      else notFound.push(d);
+    });
+    return { found, notFound };
+  }
+  // The active selection for ?layer=: a layer whose sublayers are all on is written as just the layer name.
+  function activeLayerParam() {
+    const out = [];
+    layerTree.forEach(node => {
+      const on = node.leaves.filter(k => activeLayers.has(k));
+      if (!on.length) return;
+      if (on.length === node.leaves.length) out.push(node.name);
+      else on.forEach(k => out.push(leafInfo[k].layer + '/' + leafInfo[k].sub));
+    });
+    return out.join(',');
+  }
+  // Layers that are only partly on are unfolded, so the visitor sees which sublayers are selected.
+  function expandPartial() {
+    layerTree.forEach(node => {
+      if (!node.hasSubs) return;
+      const on = node.leaves.filter(k => activeLayers.has(k)).length;
+      if (on && on < node.leaves.length) expanded.add(node.name);
+    });
+  }
+
   // ── CSV ─────────────────────────────────────────────────────────────────────
   // RFC 4180 parser: quoted fields may contain commas, line breaks and "" escapes.
   function parseCSVRows(text) {
@@ -585,9 +692,13 @@ const version = "20261128-115900";
       const res = await fetch(sheetCsvUrl(cfg.sheet.layersTab));
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const mf = cfg.metaFields, meta = {};
+      // Header lookup without regard to case ("sublayer" or "Sublayer").
+      const col = (row, h) => { const k = h && Object.keys(row).find(x => x.toLowerCase() === String(h).toLowerCase()); return k ? String(row[k] || '').trim() : ''; };
       csvToObjects(await res.text()).forEach(row => {
-        const name = row[mf.layer];
-        if (!name) return;
+        const layer = col(row, mf.layer);
+        if (!layer) return;
+        const sub = col(row, mf.sublayer);
+        const name = sub ? layer + SEP + sub : layer;
         meta[name] = {
           description: row[mf.description] || '',
           source: row[mf.source] || row['Sourcce'] || ''   // 'Sourcce' = typo seen in an existing sheet
@@ -701,7 +812,7 @@ const version = "20261128-115900";
   }
 
   function fitMapToVisible(data) {
-    const pts = data.filter(r => activeLayers.has(r[F.category]))
+    const pts = data.filter(r => activeLayers.has(r._lk))
       .map(r => [toFloat(r[F.lat]), toFloat(r[F.lon])]).filter(([a, o]) => !isNaN(a) && !isNaN(o));
     if (!pts.length) return;
     if (pts.length === 1) { map.setView(pts[0], 15); return; }
@@ -734,7 +845,7 @@ const version = "20261128-115900";
     if (!m || (!m.description && !m.source)) return;
     const el = tip();
     el.innerHTML =
-      `<div class="tip-name">${escH(layer)}</div>` +
+      `<div class="tip-name">${escH(leafTitle(layer))}</div>` +
       (m.description ? `<div class="tip-desc">${escH(m.description)}</div>` : '') +
       (m.source      ? `<div class="tip-src">${escH(S.source)} ${escH(m.source)}</div>` : '');
     el.style.display = 'block';
@@ -750,12 +861,16 @@ const version = "20261128-115900";
   // ── LAYER SELECTION ─────────────────────────────────────────────────────────
   function selectAll() {
     clearDeeplinkWarning();
-    baseData.forEach(r => { if (r[F.category]) activeLayers.add(r[F.category]); });
+    baseData.forEach(r => { if (r._lk) activeLayers.add(r._lk); });
     render(true);
   }
   function deselectAll() { clearDeeplinkWarning(); activeLayers.clear(); render(true); }
 
-  function layerNamesOf(data) { return [...new Set(data.map(r => r[F.category]).filter(Boolean))]; }
+  // Leaf keys present in `data`, in layer-tree order (layer by layer, sublayers grouped).
+  function layerNamesOf(data) {
+    const present = new Set(data.map(r => r._lk).filter(Boolean));
+    return allLeafKeys().filter(k => present.has(k));
+  }
 
   // ── MARKERS ─────────────────────────────────────────────────────────────────
   function popupHtml(row) {
@@ -767,7 +882,7 @@ const version = "20261128-115900";
         ${site ? `<a class="popup-link" href="${escH(site)}" target="_blank" rel="noopener noreferrer">🌐 ${escH(row[F.website])}</a>` : ''}
         <a class="popup-link" href="${escH(mapsUrlFor(row))}" target="_blank" rel="noopener noreferrer">📍 ${escH(S.googleMaps)}</a>
         ${cfg.popupWarning ? `<div class="popup-warn">ℹ ${escH(cfg.popupWarning)}</div>` : ''}
-        <div class="popup-cat">${[row[F.category], F.region && row[F.region], F.status && row[F.status]].filter(Boolean).map(escH).join(' · ')}</div>
+        <div class="popup-cat">${[leafTitle(row._lk), F.region && row[F.region], F.status && row[F.status]].filter(Boolean).map(escH).join(' · ')}</div>
       </div>`;
   }
 
@@ -789,7 +904,7 @@ const version = "20261128-115900";
         })
       });
 
-      data.filter(r => r[F.category] === layer).forEach(row => {
+      data.filter(r => r._lk === layer).forEach(row => {
         const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
         if (isNaN(lat) || isNaN(lon)) return;
         const popup = L.popup({ maxWidth: popupMaxWidth() }).setContent(popupHtml(row));
@@ -908,29 +1023,83 @@ const version = "20261128-115900";
   // ── SIDEBAR LIST ────────────────────────────────────────────────────────────
   // Layer names come from baseData (so a region can never hide a layer you might want to switch on);
   // the counts and the badge follow every filter, region included.
+  // A layer with sublayers is one row with a ▸ to fold its sublayers open; its checkbox switches them all
+  // ("–" when only some are on). A layer without sublayers is a single row, as before.
   function buildSidebar(data) {
     const ul = document.getElementById('layer-list');
     ul.innerHTML = '';
-    layerNamesOf(baseData).forEach(layer => {
-      const li = document.createElement('li');
-      const on = activeLayers.has(layer);
-      if (on) li.classList.add('active');
-      li.innerHTML = `
-        <span class="layer-dot" style="background:${layerColors[layer]}"></span>
-        <span class="layer-name">${escH(layer)}</span>
-        <span class="layer-count">(${data.filter(r => r[F.category] === layer).length})</span>
-        <span class="layer-check">${on ? '✓' : ''}</span>`;
-      li.addEventListener('click', () => {
-        clearDeeplinkWarning();
-        on ? activeLayers.delete(layer) : activeLayers.add(layer);
-        render(true);
-      });
-      li.addEventListener('mouseenter', e => showTip(e, layer));
+    const present = new Set(layerNamesOf(baseData));
+    const counts = {};
+    data.forEach(r => { if (r._lk) counts[r._lk] = (counts[r._lk] || 0) + 1; });
+
+    const toggleLeaves = (keys, on) => {
+      clearDeeplinkWarning();
+      keys.forEach(k => on ? activeLayers.add(k) : activeLayers.delete(k));
+      render(true);
+    };
+    const addTipEvents = (li, key) => {
+      li.addEventListener('mouseenter', e => showTip(e, key));
       li.addEventListener('mousemove', moveTip);
       li.addEventListener('mouseleave', hideTip);
+    };
+
+    layerTree.forEach(node => {
+      const leaves = node.leaves.filter(k => present.has(k));
+      if (!leaves.length) return;
+
+      if (!node.hasSubs) {
+        const key = leaves[0], on = activeLayers.has(key);
+        const li = document.createElement('li');
+        if (on) li.classList.add('active');
+        li.innerHTML = `
+          <span class="layer-dot" style="background:${layerColors[key]}"></span>
+          <span class="layer-name">${escH(node.name)}</span>
+          <span class="layer-count">(${counts[key] || 0})</span>
+          <span class="layer-check">${on ? '✓' : ''}</span>`;
+        li.addEventListener('click', () => toggleLeaves([key], !on));
+        addTipEvents(li, key);
+        ul.appendChild(li);
+        return;
+      }
+
+      const onCount = leaves.filter(k => activeLayers.has(k)).length;
+      const all = onCount === leaves.length, some = onCount > 0 && !all;
+      const open = expanded.has(node.name);
+      const li = document.createElement('li');
+      li.className = 'layer-parent' + (all ? ' active' : '') + (some ? ' partial' : '');
+      li.innerHTML = `
+        <button type="button" class="layer-caret${open ? ' open' : ''}" aria-expanded="${open}"
+          title="${escH(open ? S.hideSublayers : S.showSublayers)}" aria-label="${escH((open ? S.hideSublayers : S.showSublayers) + ': ' + node.name)}">▸</button>
+        <span class="layer-dot" style="background:${layerColors[node.name] || layerColors[leaves[0]]}"></span>
+        <span class="layer-name">${escH(node.name)}</span>
+        <span class="layer-count">(${leaves.reduce((a, k) => a + (counts[k] || 0), 0)})</span>
+        <span class="layer-check">${all ? '✓' : some ? '–' : ''}</span>`;
+      li.querySelector('.layer-caret').addEventListener('click', e => {
+        e.stopPropagation();
+        open ? expanded.delete(node.name) : expanded.add(node.name);
+        hideTip();
+        buildSidebar(filteredData);
+      });
+      li.addEventListener('click', () => toggleLeaves(leaves, !all));
+      addTipEvents(li, node.name);
       ul.appendChild(li);
+      if (!open) return;
+
+      leaves.forEach(key => {
+        const on = activeLayers.has(key);
+        const sub = document.createElement('li');
+        sub.className = 'layer-child' + (on ? ' active' : '');
+        sub.innerHTML = `
+          <span class="layer-dot" style="background:${layerColors[key]}"></span>
+          <span class="layer-name">${escH(leafInfo[key].sub)}</span>
+          <span class="layer-count">(${counts[key] || 0})</span>
+          <span class="layer-check">${on ? '✓' : ''}</span>`;
+        sub.addEventListener('click', () => toggleLeaves([key], !on));
+        addTipEvents(sub, key);
+        ul.appendChild(sub);
+      });
     });
-    const n = data.filter(r => activeLayers.has(r[F.category])).length;
+    const n = data.filter(r => activeLayers.has(r._lk)).length;
     document.getElementById('count-badge').textContent = S.placesCount.replace('{n}', n);
   }
 
@@ -1020,7 +1189,7 @@ const version = "20261128-115900";
     const median = a => { const b = a.slice().sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
     const weightFor = items => {
       let w = sc.weight;
-      if (w && typeof w === 'object') w = (items.layer in w) ? w[items.layer] : w.default;
+      if (w && typeof w === 'object') { const hit = lookupLeaf(w, items.layer); w = hit !== undefined ? hit : w.default; }
       if (w === 'auto') return median(items.list.map(x => x.n));
       return Number(w) >= 0 ? Number(w) : 50;
     };
@@ -1028,7 +1197,7 @@ const version = "20261128-115900";
     allData.forEach(r => {
       const v = ratingOf(r), n = reviewsOf(r);
       if (isNaN(v) || isNaN(n)) return;
-      (byLayer[r[F.category]] = byLayer[r[F.category]] || []).push({ r, v, n });
+      if (r._lk) (byLayer[r._lk] = byLayer[r._lk] || []).push({ r, v, n });
     });
     Object.keys(byLayer).forEach(layer => {
       const items = byLayer[layer];
@@ -1192,10 +1361,11 @@ const version = "20261128-115900";
     wrap.innerHTML = '';
     layerNamesOf(data).forEach(layer => {
       if (!activeLayers.has(layer)) return;
-      const rows = sortRows(data.filter(r => r[F.category] === layer));
+      const rows = sortRows(data.filter(r => r._lk === layer));
       if (!rows.length) return;
       const color = layerColors[layer] || '#333';
-      const meta = layerMeta[layer] || {};
+      // A sublayer without its own description shows the description of its layer.
+      const meta = layerMeta[layer] || (leafInfo[layer] && layerMeta[leafInfo[layer].layer]) || {};
 
       // One tinted block per layer, with a coloured header that sticks while its block is in view.
       const group = document.createElement('section');
@@ -1209,7 +1379,7 @@ const version = "20261128-115900";
       const title = document.createElement('div');
       title.className = 'table-section-title';
       title.innerHTML =
-        `<div class="ts-name"><span class="ts-dot"></span>${escH(layer)} <span class="ts-count">(${rows.length})</span></div>` +
+        `<div class="ts-name"><span class="ts-dot"></span>${escH(leafTitle(layer))} <span class="ts-count">(${rows.length})</span></div>` +
         (meta.description ? `<div class="ts-meta">${escH(meta.description)}</div>` : '') +
         (meta.source      ? `<div class="ts-source">${escH(S.source)} ${escH(meta.source)}</div>` : '');
       group.appendChild(title);
@@ -1314,7 +1484,7 @@ const version = "20261128-115900";
 
   function resetView() {
     map.closePopup();
-    const hasPoints = filteredData.some(r => activeLayers.has(r[F.category]) &&
+    const hasPoints = filteredData.some(r => activeLayers.has(r._lk) &&
       !isNaN(toFloat(r[F.lat])) && !isNaN(toFloat(r[F.lon])));
     if (hasPoints) fitMapToVisible(filteredData);
     else map.setView(cfg.center, cfg.zoom);
@@ -1346,7 +1516,7 @@ const version = "20261128-115900";
     const base = cfg.qr.url || (window.location.origin + window.location.pathname);
     const u = new URL(base, window.location.href);
     u.search = '';
-    if (activeLayers.size) u.searchParams.set('layer', [...activeLayers].join(','));
+    if (activeLayers.size) u.searchParams.set('layer', activeLayerParam());
     if (currentStatus()) u.searchParams.set('status', currentStatus());
     if (currentRegion()) u.searchParams.set('region', currentRegion());
     return u.href;
@@ -1403,7 +1573,7 @@ const version = "20261128-115900";
     const layers = layerNamesOf(filteredData).filter(l => activeLayers.has(l));
     const places = [];
     let number = 1;
-    layers.forEach(layer => filteredData.filter(r => r[F.category] === layer).forEach(row => {
+    layers.forEach(layer => filteredData.filter(r => r._lk === layer).forEach(row => {
       const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
       if (!isNaN(lat) && !isNaN(lon)) places.push({ layer, number: number++, name: String(row[F.name] || ''), pt: map.project([lat, lon], zoom) });
     }));
@@ -1492,21 +1662,21 @@ const version = "20261128-115900";
       const items = places.filter(p => p.layer === layer);
       if (!items.length) return;
       SIZES.slice().reverse().forEach(sz => {   // large at the bottom, small on top
-        pointLayers += group(`${layer} ${S.svgPoints} ${sz.key} r${sz.r}`, items.map(p =>
+        pointLayers += group(`${leafTitle(layer)} ${S.svgPoints} ${sz.key} r${sz.r}`, items.map(p =>
           `    <circle cx="${n(p.pt.x - ox)}" cy="${n(p.pt.y - oy)}" r="${sz.r}" fill="${esc(color)}" stroke="#ffffff" stroke-width="1.5"/>\n`).join(''));
       });
-      numberLayers += group(`${layer} ${S.svgNumbers}`, items.map(p => {
+      numberLayers += group(`${leafTitle(layer)} ${S.svgNumbers}`, items.map(p => {
         const size = numberFontSize(p.number);
         return `    <text x="${n(p.pt.x - ox)}" y="${n(p.pt.y - oy + size * 0.36)}" font-family="${FONT}" font-weight="bold" font-size="${n(size)}" fill="#ffffff" text-anchor="middle">${p.number}</text>\n`;
       }).join(''));
-      nameLayers += group(`${layer} ${S.svgNames}`, items.map(p =>
+      nameLayers += group(`${leafTitle(layer)} ${S.svgNames}`, items.map(p =>
         `    <text x="${n(p.label.tx - ox)}" y="${n(p.label.ty - oy)}" ${TEXT} font-size="${FONT_SIZE}" text-anchor="${p.label.anchor}">${esc(p.name)}</text>\n`).join(''));
     });
     // One text element per list, one "number. name" per line (tspans), so it edits as a single block.
     lists.forEach(b => {
       const x = n(b.x - ox);
       const tspans = b.lines.map((l, i) => `<tspan x="${x}"${i ? ` dy="${n(lineH)}"` : ''}>${esc(l)}</tspan>`).join('');
-      listLayers += group(`${b.layer} ${S.svgList}`,
+      listLayers += group(`${leafTitle(b.layer)} ${S.svgList}`,
         `    <text x="${x}" y="${n(b.y - oy)}" font-family="${FONT}" font-size="${FONT_SIZE}" fill="#1a1208">${tspans}</text>\n`);
     });
     const refLayer = refPoints.length ? group(ref.name || 'Reference points', refPoints.map(p => {
@@ -1540,7 +1710,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const list = [];
     let n = 1;
     layerNamesOf(data).filter(l => activeLayers.has(l)).forEach(layer => {
-      data.filter(r => r[F.category] === layer).forEach(row => {
+      data.filter(r => r._lk === layer).forEach(row => {
         const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
         if (isNaN(lat) || isNaN(lon)) return;
         list.push({ number: n++, layer, row, lat, lon });
@@ -1555,11 +1725,11 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     if (cfg.qr.enabled) {
       try { html += `<div class="pl-qr">${qrSvg(qrTargetUrl()).svg}<div>${escH(S.qrPrintCaption)}</div></div>`; } catch (e) { console.warn(e); }
     }
-    html += `<div class="pl-active-layers"><strong>${escH(S.activeLayers)}</strong> ${layerNames.map(escH).join(', ') || '—'}</div>`;
+    html += `<div class="pl-active-layers"><strong>${escH(S.activeLayers)}</strong> ${layerNames.map(l => escH(leafTitle(l))).join(', ') || '—'}</div>`;
     const showAddress = optionalColumns().address;
     layerNames.forEach(layer => {
       const color = layerColors[layer] || '#333';
-      html += `<div class="pl-section"><div class="pl-section-title" style="color:${color}">${escH(layer)}</div><table class="pl-table"><tbody>`;
+      html += `<div class="pl-section"><div class="pl-section-title" style="color:${color}">${escH(leafTitle(layer))}</div><table class="pl-table"><tbody>`;
       list.filter(e => e.layer === layer).forEach(({ number, row }) => {
         html += `<tr>
           <td style="width:24px"><span class="pl-num" style="background:${color}">${number}</span></td>
@@ -1619,7 +1789,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   //   2. region (on the active layers) -> filteredData (markers, list, counts, print)
   function applySearch() {
     const q = document.getElementById('search-input').value.toLowerCase();
-    const keys = [F.category, F.name, F.address, F.website, F.remarks, F.status, F.region].filter(Boolean);
+    const keys = [F.category, F.sublayer, F.name, F.address, F.website, F.remarks, F.status, F.region].filter(Boolean);
     const st = currentStatus();
     const rows = st ? allData.filter(r => (r[F.status] || '') === st) : allData;
     baseData = q ? rows.filter(r => keys.some(k => (r[k] || '').toLowerCase().includes(q))) : [...rows];
@@ -1634,7 +1804,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function updateRegionOptions() {
     const sel = document.getElementById('region-select');
     if (!sel || !F.region) return;
-    const rows = baseData.filter(r => activeLayers.has(r[F.category]));
+    const rows = baseData.filter(r => activeLayers.has(r._lk));
     const counts = new Map();
     rows.forEach(r => { const v = r[F.region]; if (v) counts.set(v, (counts.get(v) || 0) + 1); });
     const values = [...counts.keys()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
@@ -1752,31 +1922,60 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   // The address bar always reflects a shareable ?layer= deeplink.
   function syncURL() {
     const params = new URLSearchParams(window.location.search);
-    activeLayers.size ? params.set('layer', [...activeLayers].join(',')) : params.delete('layer');
+    activeLayers.size ? params.set('layer', activeLayerParam()) : params.delete('layer');
     params.delete('layers');
     currentStatus() ? params.set('status', currentStatus()) : params.delete('status');
     currentRegion() ? params.set('region', currentRegion()) : params.delete('region');
     history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
   }
 
-  // ?layer=Gelato or ?layer=Gelato,Pizza2 (also ?layers=)
+  // ?layer=Gelato or ?layer=Gelato,Pizza2 (also ?layers=); a layer with sublayers: ?layer=Temples or ?layer=Temples/Top
   function getLayersFromURL() {
     const params = new URLSearchParams(window.location.search);
     const raw = params.get('layer') || params.get('layers');
     return raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : null;
   }
 
+  // "all", a list of layer and/or "Layer/Sublayer" names, or a number: the first N layers (with all their sublayers).
   function defaultActiveLayers(allLayers) {
     const d = cfg.defaultLayers;
     if (d === 'all') return allLayers;
-    if (Array.isArray(d)) return allLayers.filter(l => d.some(x => String(x).toLowerCase() === l.toLowerCase()));
-    return allLayers.slice(0, Math.max(0, Number(d) || 0));
+    if (Array.isArray(d)) return resolveLayerNames(d).found;
+    return layerTree.slice(0, Math.max(0, Number(d) || 0)).flatMap(n => n.leaves);
   }
 
-  function assignLayerColors(allLayers) {
+  // Lighter (t > 0, towards white) or darker (t < 0) version of a colour.
+  function shade(hex, t) {
+    if (!t) return hex;
+    if (t < 0) return darken(hex, -t);
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+      .map(v => Math.round(v + (255 - v) * t).toString(16).padStart(2, '0')).join('');
+  }
+  const SUB_SHADES = [0, 0.4, -0.35, 0.62, -0.55, 0.25, -0.2];
+
+  // One palette colour per layer, in sheet order (unchanged for sheets without sublayers).
+  // Sublayers: the first keeps the layer colour, the others get shades of it ('shades') or the next
+  // palette colours ('palette'). layerColors may pin "Layer" or "Layer/Sublayer".
+  function assignLayerColors() {
     const palette = cfg.palette.length ? cfg.palette : DEFAULT_PALETTE;
     const overrides = cfg.layerColors || {};
-    allLayers.forEach((l, i) => { layerColors[l] = overrides[l] || palette[i % palette.length]; });
+    const pinned = name => { const k = Object.keys(overrides).find(x => normKey(x) === normKey(name)); return k ? overrides[k] : undefined; };
+    let i = 0;
+    layerTree.forEach(node => {
+      const base = pinned(node.name) || palette[i++ % palette.length];
+      layerColors[node.name] = base;
+      node.leaves.forEach((key, j) => {
+        if (!node.hasSubs) { layerColors[key] = base; return; }
+        const own = pinned(leafInfo[key].layer + '/' + leafInfo[key].sub);
+        if (own) layerColors[key] = own;
+        else if (j === 0) layerColors[key] = base;
+        else if (cfg.sublayerColors === 'palette') layerColors[key] = palette[i++ % palette.length];
+        else layerColors[key] = shade(base, SUB_SHADES[j % SUB_SHADES.length]);
+      });
+    });
   }
 
   // ── PLACE LIST POSITION (bottom / right) ────────────────────────────────────
@@ -1866,9 +2065,12 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     try {
       [allData, layerMeta] = await Promise.all([fetchSheet(), fetchLayerMeta()]);
       allData.forEach((r, i) => { r._key = 'r' + i; });   // internal key for table -> marker (works without an Id column)
+      resolveFieldName('sublayer');
+      prepareRows(allData);
+      layerTree = buildLayerTree(allData);
       filteredData = [...allData];
       const allLayers = layerNamesOf(allData);
-      assignLayerColors(allLayers);
+      assignLayerColors();
       initFilters();
       resolveFieldName('id');
       resolveFieldAny('rating');
@@ -1878,11 +2080,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
 
       const wanted = getLayersFromURL();
       if (wanted) {
-        const notFound = [];
-        wanted.forEach(d => {
-          const match = allLayers.find(l => l.toLowerCase() === d.toLowerCase());
-          match ? activeLayers.add(match) : notFound.push(d);
-        });
+        const { found, notFound } = resolveLayerNames(wanted);
+        found.forEach(k => activeLayers.add(k));
         if (notFound.length) {
           const warn = document.getElementById('deeplink-warning');
           warn.innerHTML = `<strong>⚠ ${escH(notFound.length > 1 ? S.layersNotFound : S.layerNotFound)}</strong> ${notFound.map(escH).join(', ')}`;
@@ -1890,6 +2089,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
         }
       }
       if (!activeLayers.size) defaultActiveLayers(allLayers).forEach(l => activeLayers.add(l));
+      if (cfg.expandSublayers) layerTree.forEach(n => { if (n.hasSubs) expanded.add(n.name); });
+      expandPartial();
 
       if (document.getElementById('loading-msg').textContent === S.loading) document.getElementById('loading-msg').textContent = '';
       render(true);

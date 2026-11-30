@@ -1,4 +1,4 @@
-<!-- version = "20261127-151000" -->
+<!-- version = "20261129-153000" -->
 # citymap — reusable curated city map
 
 Shared engine for maps like `rcsmit.github.io/rome/`. One engine, one small `index.html` per city.
@@ -21,7 +21,8 @@ Share it as **Anyone with the link → Viewer**.
 - Tab `MASTER` (name configurable): columns `Id`, `Layer`, `naam`, `address`, `LON`, `LAT`, `website`, `remarks`. Rename the columns your sheet uses via `fields`.
 - Column `Status` (optional, name configurable via `fields.status`): when filled, a **Status** dropdown (default `ALL`) appears in the sidebar and filters places and layers. `?status=Open` preselects a value.
 - Column `Region` (optional, name configurable via `fields.region`, header case does not matter): a **Region** dropdown appears under the layer list. Its options (with counts) are the regions of the places in the active layers; it is hidden when those places have no region, and goes back to `ALL` when the chosen region is no longer among them. Places without a region are hidden while a region is selected. `?region=North` preselects a value.
-- Tab `LAYERS` (optional): columns `Layer`, `Description`, `Source`. Shown as hover tooltip and above each table.
+- Column `Sublayer` (optional, name configurable via `fields.sublayer`, header case does not matter): splits a layer into sublayers, e.g. `Temples` → `Top`, `Old City`, `Outside Moat`, `4 km+`. See **Layers and sublayers** below. Sheets without this column work exactly as before.
+- Tab `LAYERS` (optional): columns `Layer`, `Sublayer` (optional), `Description`, `Source`. Shown as hover tooltip and above each table. A row with an empty `Sublayer` describes the layer; a row with a `Sublayer` describes that sublayer (a sublayer without its own row shows its layer's description in the place list).
 - The `naam` cell may contain a pasted Google Maps place link (`https://www.google.com/maps/place/…`). The map shows the place name, takes LAT/LON from the link when those cells are empty, and builds the "Google Maps" link from the coordinates and the name (`…/maps/search/?api=1&query=<lat>,<lon>+<name>`). Short `maps.app.goo.gl` links cannot be decoded.
 - `address` and `website` are optional and are shown in the marker popup. The bottom table lists name, remarks, distance and the action icons. The printed legend leaves out the address column when no row has one.
 - `Id` is optional. Clicking a place name (or 📍) in the bottom table zooms to that marker and opens its popup; this works for every row with coordinates, with or without an `Id`. When any row has an `Id`, a thin `#` column appears in the table.
@@ -29,6 +30,13 @@ Share it as **Anyone with the link → Viewer**.
 - `rating` and `reviews` (optional; names configurable via `fields.rating` / `fields.reviews`; headers such as `Google rating`, `rating_count`, `Number of reviews`, `Reviews count` are recognised too; case, spaces and underscores do not matter): a thin **★** and **Rev.** column appear only when the sheet fills them. Ratings may use a comma (`4,6`); review counts may be `1234`, `1.234`, `1,234` or `1.2k`. An optional `rating_date` column (`fields.ratingDate`) is shown when hovering the rating and review values ("… — as of 2026-11-20").
 - Quality and popularity (optional, computed in the browser, nothing to add to the sheet): `scores: { quality: true, popularity: true, weight: 50 }` in the city's `index.html` adds a **Q** and/or **P** column (and sort options). Both are off unless that key is present. They need the rating and review columns and are calculated per layer: **Q** = (n × rating + weight × layer average) / (n + weight), the rating corrected for few reviews; **P** = Q × log10(n + 1), scaled so the best place of each layer is 100. `weight` (default 50) is how many reviews it takes before a place's own rating counts for half. It can also be `'auto'` (the median number of reviews in each layer) or set per layer: `weight: { default: 50, Coffee: 20, Temples: 'auto' }` (layer names as in the sheet; layers not listed use `default`).
 - Sorting: click a column header (`#`, Name, km, ★, Rev.) to sort the places within each layer; click again to reverse, a third time for sheet order. Empty values always go last. In the right-hand list (`listPosition: "right"`) a **Sort** dropdown does the same, and distance / rating / reviews are shown under each name.
+
+## Layers and sublayers
+- Fill `Sublayer` for the points of a layer you want to split. In a layer that has sublayers, points with an empty `Sublayer` are grouped as **Other** (string `sublayerOther`).
+- Sidebar: one row per layer. A layer with sublayers has a ▸ button that folds its sublayers open; its checkbox switches all its sublayers, and shows `–` when only some are on. Layers that are only partly on are unfolded when the page opens (`expandSublayers: true` unfolds all of them).
+- Colours: each layer gets the next palette colour, as before. Its first sublayer keeps that colour, the others get lighter/darker shades of it (`sublayerColors: "shades"`) or their own palette colours (`sublayerColors: "palette"`). `layerColors` may pin `"Temples"` or `"Temples/Top"`.
+- Place list, popups, the printed legend and the SVG export name a sublayer `Temples › Top`. Q/P scores are computed per sublayer; `scores.weight` may list `"Temples/Top"` or `"Temples"` (applies to all its sublayers).
+- Deeplinks and `defaultLayers`: `Temples` = the whole layer, `Temples/Top` = one sublayer, e.g. `?layer=Temples/Top,Yoga%20%26%20Sport`. The address bar writes a layer whose sublayers are all on as just its name. With a number, `defaultLayers: 4` switches on the first 4 layers with all their sublayers.
 
 ## Config keys (all optional except `center` and `sheet.id`)
 | Key | Default | Meaning |
@@ -40,9 +48,11 @@ Share it as **Anyone with the link → Viewer**.
 | `fields`, `metaFields` | see engine | Column names in the two tabs |
 | `theme` | CSS defaults | `cream, warmWhite, accent, accentDark, gold, deep, muted, border, borderSoft, subtle, headerSub, disclaimerBg, disclaimerText, warnBg, warnBorder, warnText, popupWarn`. `accentDark` is derived from `accent` if omitted |
 | `fonts` | Playfair Display / Lato | `{heading, body, url}` — Google Fonts family names (or a full `url`) |
-| `palette`, `layerColors` | 30 fixed colours | Colours given to layers in sheet order; `layerColors` pins a colour per layer name |
+| `palette`, `layerColors` | 30 fixed colours | Colours given to layers in sheet order; `layerColors` pins a colour per layer name or `"Layer/Sublayer"` |
+| `sublayerColors` | `"shades"` | `"shades"`: sublayers get shades of their layer colour; `"palette"`: each sublayer its own palette colour |
+| `expandSublayers` | `false` | `true` unfolds every layer's sublayers in the sidebar on load |
 | `disclaimer`, `popupWarning` | empty | Sidebar footer text and the line at the bottom of every popup (omitted when empty) |
-| `defaultLayers` | `4` | Layers on at load: a number, a list of names, or `"all"` |
+| `defaultLayers` | `4` | Layers on at load: a number (first N layers), a list of `"Layer"` / `"Layer/Sublayer"` names, or `"all"` |
 | `storageKey` | `"citymap"` | Prefix for the saved basemap preference — use one per city |
 | `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels` |
 | `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Marker clustering |
@@ -61,4 +71,4 @@ Share it as **Anyone with the link → Viewer**.
 
 Loading: the page first shows a loading screen (spinner + map name), loads all stylesheets and fonts (fonts wait at most 1.5 s), and only then builds the page, so there is no flash of unstyled text. Optional: put `<style>html{background:#faf6f0}</style>` (your `cream` colour) in the `<head>` of the city's index.html so even the first moment before citymap.js arrives is not white.
 
-Deeplinks: `?layer=Gelato,Pizza2` activates those layers on load; `?status=Open` selects a status; `?region=North` selects a region. Layer names in the sidebar and the place list show the number of places in brackets.
+Deeplinks: `?layer=Gelato,Pizza2` activates those layers on load (`?layer=Temples/Top` a single sublayer); `?status=Open` selects a status; `?region=North` selects a region. Layer names in the sidebar and the place list show the number of places in brackets.
