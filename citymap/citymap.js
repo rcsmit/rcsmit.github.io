@@ -94,8 +94,10 @@
    # version : 20261130-123000 - Sidebar: the fold button is a chevron (▾, SVG) on the right of the layer row, just before
    #                             the checkbox, instead of a ▸ before the dot, so all dots and names line up again;
    #                             it turns upside down when the sublayers are open
+   # version : 20261130-124000 - Double-click a layer (or sublayer) in the sidebar: only that one stays on ("solo");
+   #                             a double-clicked layer with sublayers keeps all its sublayers. Hint in the hover tip
    ========================================================================= */
-const version = "20261130-123000";
+const version = "20261130-124000";
 
 (function () {
   'use strict';
@@ -161,6 +163,7 @@ const version = "20261130-123000";
       sublayerOther: 'Other',
       showSublayers: 'Show sublayers',
       hideSublayers: 'Hide sublayers',
+      soloHint: 'Double-click: show only this layer',
       placesCount: '{n} places',
       selectAll: 'Select all',
       deselectAll: 'Deselect all',
@@ -844,13 +847,13 @@ const version = "20261130-123000";
   // ── FLOATING TOOLTIP (layer descriptions on hover) ──────────────────────────
   function showTip(e, layer) {
     if (window.matchMedia('(hover: none)').matches) return;   // never on touch devices
-    const m = layerMeta[layer];
-    if (!m || (!m.description && !m.source)) return;
+    const m = layerMeta[layer] || {};
     const el = tip();
     el.innerHTML =
       `<div class="tip-name">${escH(leafTitle(layer))}</div>` +
       (m.description ? `<div class="tip-desc">${escH(m.description)}</div>` : '') +
-      (m.source      ? `<div class="tip-src">${escH(S.source)} ${escH(m.source)}</div>` : '');
+      (m.source      ? `<div class="tip-src">${escH(S.source)} ${escH(m.source)}</div>` : '') +
+      (S.soloHint    ? `<div class="tip-src">${escH(S.soloHint)}</div>` : '');
     el.style.display = 'block';
     moveTip(e);
   }
@@ -1028,7 +1031,9 @@ const version = "20261130-123000";
   // the counts and the badge follow every filter, region included.
   // A layer with sublayers is one row with a chevron (right, before the checkbox) to fold its sublayers open;
   // its checkbox switches them all ("–" when only some are on). A layer without sublayers is a single row, as before.
-  const CHEVRON_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const SOLO_MS = 400;                    // max time between the two clicks of a double-click
+  let lastRowClick = { id: '', t: 0 };    // last clicked sidebar row, for the double-click "solo"
+  const CHEVRON_ICON ='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function buildSidebar(data) {
     const ul = document.getElementById('layer-list');
     ul.innerHTML = '';
@@ -1040,6 +1045,22 @@ const version = "20261130-123000";
       clearDeeplinkWarning();
       keys.forEach(k => on ? activeLayers.add(k) : activeLayers.delete(k));
       render(true);
+    };
+    // Single click toggles. A second click on the same row within SOLO_MS makes it the only active layer.
+    // Timed by hand instead of a 'dblclick' listener: the first click rebuilds the list, so both clicks of a
+    // double-click land on different elements and the browser would not fire 'dblclick'.
+    const rowClick = (id, keys, on) => {
+      const now = Date.now();
+      if (lastRowClick.id === id && now - lastRowClick.t < SOLO_MS) {
+        lastRowClick = { id: '', t: 0 };
+        clearDeeplinkWarning();
+        activeLayers.clear();
+        keys.forEach(k => activeLayers.add(k));
+        render(true);
+        return;
+      }
+      lastRowClick = { id, t: now };
+      toggleLeaves(keys, on);
     };
     const addTipEvents = (li, key) => {
       li.addEventListener('mouseenter', e => showTip(e, key));
@@ -1060,7 +1081,7 @@ const version = "20261130-123000";
           <span class="layer-name">${escH(node.name)}</span>
           <span class="layer-count">(${counts[key] || 0})</span>
           <span class="layer-check">${on ? '✓' : ''}</span>`;
-        li.addEventListener('click', () => toggleLeaves([key], !on));
+        li.addEventListener('click', () => rowClick('leaf:' + key, [key], !on));
         addTipEvents(li, key);
         ul.appendChild(li);
         return;
@@ -1084,7 +1105,7 @@ const version = "20261130-123000";
         hideTip();
         buildSidebar(filteredData);
       });
-      li.addEventListener('click', () => toggleLeaves(leaves, !all));
+      li.addEventListener('click', () => rowClick('layer:' + node.name, leaves, !all));
       addTipEvents(li, node.name);
       ul.appendChild(li);
       if (!open) return;
@@ -1098,7 +1119,7 @@ const version = "20261130-123000";
           <span class="layer-name">${escH(leafInfo[key].sub)}</span>
           <span class="layer-count">(${counts[key] || 0})</span>
           <span class="layer-check">${on ? '✓' : ''}</span>`;
-        sub.addEventListener('click', () => toggleLeaves([key], !on));
+        sub.addEventListener('click', () => rowClick('leaf:' + key, [key], !on));
         addTipEvents(sub, key);
         ul.appendChild(sub);
       });
