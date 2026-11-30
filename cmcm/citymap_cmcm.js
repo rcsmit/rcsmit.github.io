@@ -100,8 +100,10 @@
    #                             Remarks keep their line breaks
    # version : 20261130-123500 - citymap.css is loaded with ?v=<version>, so a new engine never runs with an old cached stylesheet
    # version : 20261130-123800 - Stand-alone copy for the Chiang Mai Cafe Map: citymap_cmcm.js + citymap_cmcm.css, next to index.html
+   # version : 20261130-125500 - Print / SVG export / QR buttons optional (config.printButton, svgExport, qr.enabled); double-click
+   #                             a layer (or sublayer) to show only that one; config.logo.inset crops the logo inside its ring
    ========================================================================= */
-const version = "20261130-123800";
+const version = "20261130-125500";
 
 (function () {
   'use strict';
@@ -123,7 +125,8 @@ const version = "20261130-123800";
     accentWord: '',             // word inside `name` shown in italic gold, e.g. "in"
     tagline: '',                // small line under the title
     logo: '',                   // image in the sidebar header instead of the title: "logo.jpg" or
-                                // { src: "logo.jpg", alt: "…", height: 150, round: true, href: "" }
+                                // { src: "logo.jpg", alt: "…", height: 150, round: true, inset: 0, href: "" }
+                                // inset = % cut from every edge before the round crop (hides a light edge outside a ring)
     city: '',                   // city name added to the Google Maps text search; empty = `name`
     center: null,               // [lat, lon] — required
     zoom: 12,
@@ -159,6 +162,7 @@ const version = "20261130-123800";
     resetView: true,            // "show all" button under the location button: back to the opening view
     qr: { enabled: false, url: '' },   // url = fixed base address; empty = the address of the current page
     allMapsLink: { url: 'https://rcsmit.github.io/citymap/', text: 'ALL CITYMAPS' },   // banner in the sidebar; url '' hides it
+    printButton: true,          // "Print map" button (Ctrl+P still prints the numbered map)
     svgExport: true,            // "SVG export" button (points and names per layer, for Illustrator/Inkscape)
     referencePoints: { name: 'Reference points', points: [] },   // extra SVG layer, e.g. moat corners: [{ name, lat, lon }]
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
@@ -360,6 +364,7 @@ const version = "20261130-123800";
       alt: String(o.alt || cfg.documentTitle || cfg.name || ''),
       height: Number(o.height) > 0 ? Number(o.height) : 150,
       round: o.round !== false,
+      inset: Math.max(0, Math.min(20, Number(o.inset) || 0)),
       href: o.href ? safeUrl(o.href) : ''
     };
   }
@@ -371,7 +376,10 @@ const version = "20261130-123800";
           ${cfg.tagline ? `<p>${escH(cfg.tagline)}</p>` : ''}
         </div>`;
     }
-    const img = `<img id="sidebar-logo"${logo.round ? ' class="round"' : ''} src="${escH(logo.src)}" alt="${escH(logo.alt)}" style="height:${logo.height}px;width:${logo.height}px">`;
+    // The image is scaled up inside a frame of the same size, so `inset` % of every edge falls outside the frame.
+    const scale = 100 / (100 - 2 * logo.inset);
+    const img = `<span id="sidebar-logo"${logo.round ? ' class="round"' : ''} style="height:${logo.height}px;width:${logo.height}px">` +
+      `<img src="${escH(logo.src)}" alt="${escH(logo.alt)}"${logo.inset ? ` style="transform:scale(${scale.toFixed(4)})"` : ''}></span>`;
     return `<div id="sidebar-header" class="has-logo">
           <h1 class="sr-only">${escH(cfg.documentTitle || cfg.name)}</h1>
           ${logo.href ? `<a href="${escH(logo.href)}">${img}</a>` : img}
@@ -518,7 +526,7 @@ const version = "20261130-123800";
             <select id="region-select" class="side-select"></select>
           </div>` : ''}
           <div id="loading-msg">${escH(S.loading)}</div>
-          <button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>
+          ${cfg.printButton ? `<button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>` : ''}
           ${cfg.svgExport ? `<button id="svg-btn" class="side-btn" type="button" title="${escH(S.svgTitle)}">${escH(S.svgButton)}</button>` : ''}
           ${cfg.qr.enabled ? `<button id="qr-btn" class="side-btn" type="button">${escH(S.qrButton)}</button>` : ''}
           ${allMapsUrl() ? `<a id="all-maps-link" href="${escH(allMapsUrl())}">${escH(cfg.allMapsLink.text || 'ALL CITYMAPS')}</a>` : ''}
@@ -1110,6 +1118,8 @@ const version = "20261130-123800";
   // the counts and the badge follow every filter, region included.
   // A layer with sublayers is one row with a ▸ to fold its sublayers open; its checkbox switches them all
   // ("–" when only some are on). A layer without sublayers is a single row, as before.
+  const DBL_MS = 400;                 // max ms between the two clicks of a double click on a layer row
+  let lastRowClick = { id: '', t: 0 };
   function buildSidebar(data) {
     const ul = document.getElementById('layer-list');
     ul.innerHTML = '';
@@ -1117,9 +1127,20 @@ const version = "20261130-123800";
     const counts = {};
     data.forEach(r => { if (r._lk) counts[r._lk] = (counts[r._lk] || 0) + 1; });
 
-    const toggleLeaves = (keys, on) => {
+    // A single click switches the row on/off; a second click on the same row within DBL_MS shows only that
+    // layer (or sublayer). The row is rebuilt after every click, so the double click is detected by timing
+    // instead of the dblclick event (which needs both clicks on the same element).
+    const toggleLeaves = (keys, on, rowId) => {
       clearDeeplinkWarning();
-      keys.forEach(k => on ? activeLayers.add(k) : activeLayers.delete(k));
+      const now = Date.now();
+      if (lastRowClick.id === rowId && now - lastRowClick.t < DBL_MS) {
+        activeLayers.clear();
+        keys.forEach(k => activeLayers.add(k));
+        lastRowClick = { id: '', t: 0 };
+      } else {
+        keys.forEach(k => on ? activeLayers.add(k) : activeLayers.delete(k));
+        lastRowClick = { id: rowId, t: now };
+      }
       render(true);
     };
     const addTipEvents = (li, key) => {
@@ -1141,7 +1162,7 @@ const version = "20261130-123800";
           <span class="layer-name">${escH(node.name)}</span>
           <span class="layer-count">(${counts[key] || 0})</span>
           <span class="layer-check">${on ? '✓' : ''}</span>`;
-        li.addEventListener('click', () => toggleLeaves([key], !on));
+        li.addEventListener('click', () => toggleLeaves([key], !on, 'L:' + key));
         addTipEvents(li, key);
         ul.appendChild(li);
         return;
@@ -1165,7 +1186,7 @@ const version = "20261130-123800";
         hideTip();
         buildSidebar(filteredData);
       });
-      li.addEventListener('click', () => toggleLeaves(leaves, !all));
+      li.addEventListener('click', () => toggleLeaves(leaves, !all, 'P:' + node.name));
       addTipEvents(li, node.name);
       ul.appendChild(li);
       if (!open) return;
@@ -1179,7 +1200,7 @@ const version = "20261130-123800";
           <span class="layer-name">${escH(leafInfo[key].sub)}</span>
           <span class="layer-count">(${counts[key] || 0})</span>
           <span class="layer-check">${on ? '✓' : ''}</span>`;
-        sub.addEventListener('click', () => toggleLeaves([key], !on));
+        sub.addEventListener('click', () => toggleLeaves([key], !on, 'S:' + key));
         addTipEvents(sub, key);
         ul.appendChild(sub);
       });
@@ -2127,7 +2148,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
 
     document.getElementById('btn-select-all').addEventListener('click', selectAll);
     document.getElementById('btn-deselect-all').addEventListener('click', deselectAll);
-    document.getElementById('print-btn').addEventListener('click', printMap);
+    if (cfg.printButton) document.getElementById('print-btn').addEventListener('click', printMap);
     if (cfg.svgExport) document.getElementById('svg-btn').addEventListener('click', exportSvg);
     initQr();
     initNamesToggle();

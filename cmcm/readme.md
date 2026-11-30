@@ -1,79 +1,169 @@
-<!-- version = "20261130-121000" -->
-# citymap — reusable curated city map
+<!-- version = "20261130-134000" -->
+# Chiang Mai Cafe Map — how it works
 
-Shared engine for maps like `rcsmit.github.io/rome/`. One engine, one small `index.html` per city.
+The map reads all its places from a Google Sheet. **To change the map, you only change the sheet.**
+You never need to touch the website files.
 
-```
-citymap/        <- publish once (e.g. rcsmit.github.io/citymap/)
-  citymap.js    generic code
-  citymap.css   generic styles (colours/fonts are CSS variables)
-rome/index.html <- one folder per city, contains only settings
-paris/index.html
-```
+- Sheet: **coffeemapchaingmai** (it must stay shared as *Anyone with the link → Viewer*)
+  <https://docs.google.com/spreadsheets/d/1cTQU4FJu4cNLqAuPT7G4pTgJ--6aYzi3V6c8GBtCy7A/edit>
+- Places are in the tab **`chiangmai_cafes`**
+- Layer descriptions are in the tab **`L_chiangmai_cafes`**
+- The tab `chiangmaicafemap_posts` is not used by the map
 
-## New city in 3 steps
-1. Copy `rome/index.html` to `<city>/index.html`.
-2. Change `name`, `city`, `tagline`, `center`, `sheet.id`, `theme`, `disclaimer`, `popupWarning`, `storageKey`. Delete `fallbackData`/`fallbackMeta` (or replace with demo rows for that city).
-3. Publish. The script tag `../citymap/citymap.js` works when `citymap/` and the city folders are siblings on the same GitHub Pages domain (`rcsmit.github.io`). Use the absolute URL `https://rcsmit.github.io/citymap/citymap.js` when the folders live elsewhere.
+After you edit the sheet, reload the map page. Changes usually show up within a minute.
 
-## Google Sheet
-Share it as **Anyone with the link → Viewer**.
-- Tab `MASTER` (name configurable): columns `Id`, `Layer`, `naam`, `address`, `LON`, `LAT`, `website`, `remarks`. Rename the columns your sheet uses via `fields`.
-- Column `instagram_url` (optional, name configurable via `fields.instagram`, header case does not matter): a reel or post link (`https://www.instagram.com/reel/<code>/`, `/reels/`, `/p/`, `/tv/`, also with the user name in front). The marker popup then shows the reel itself (embedded, about 326 px wide) and an "Open on Instagram" link. Profile links and short links get no embed. The reel must be public.
-- Remarks: the text column shown under each name in the place list and in the popup is `fields.remarks` — e.g. `remarks: "instagram_caption"` to show the Instagram caption. Line breaks are kept. `remarksLines: 4` shows long texts as 4 lines; a click shows all of it. In a popup with a reel the remark is always folded to 3 lines.
-- Column `Status` (optional, name configurable via `fields.status`; `status: ""` switches the dropdown off): when filled, a **Status** dropdown (default `ALL`) appears in the sidebar and filters places and layers. `?status=Open` preselects a value.
-- Column `Region` (optional, name configurable via `fields.region`, header case does not matter; `region: ""` switches it off): a **Region** dropdown appears under the layer list. Its options (with counts) are the regions of the places in the active layers; it is hidden when those places have no region, and goes back to `ALL` when the chosen region is no longer among them. Places without a region are hidden while a region is selected. `?region=North` preselects a value.
-- Column `Sublayer` (optional, name configurable via `fields.sublayer`, header case does not matter): splits a layer into sublayers, e.g. `Temples` → `Top`, `Old City`, `Outside Moat`, `4 km+`. See **Layers and sublayers** below. Sheets without this column work exactly as before.
-- Tab `LAYERS` (optional): columns `Layer`, `Sublayer` (optional), `Description`, `Source`. Shown as hover tooltip and above each table. A row with an empty `Sublayer` describes the layer; a row with a `Sublayer` describes that sublayer (a sublayer without its own row shows its layer's description in the place list).
-- The `naam` cell may contain a pasted Google Maps place link (`https://www.google.com/maps/place/…`). The map shows the place name, takes LAT/LON from the link when those cells are empty, and builds the "Google Maps" link from the coordinates and the name (`…/maps/search/?api=1&query=<lat>,<lon>+<name>`). Short `maps.app.goo.gl` links cannot be decoded.
-- `address` and `website` are optional and are shown in the marker popup. The bottom table lists name, remarks, distance and the action icons. The printed legend leaves out the address column when no row has one.
-- `Id` is optional. Clicking a place name (or 📍) in the bottom table zooms to that marker and opens its popup; this works for every row with coordinates, with or without an `Id`. When any row has an `Id`, a thin `#` column appears in the table.
-- Distance: the table has a thin **km** column, computed in the browser (haversine). It measures from the visitor's position once the "My location" button has found it, otherwise from the city centre (`distanceCenter`, or `center`). No sheet column needed.
-- `rating` and `reviews` (optional; names configurable via `fields.rating` / `fields.reviews`; headers such as `Google rating`, `rating_count`, `Number of reviews`, `Reviews count` are recognised too; case, spaces and underscores do not matter): a thin **★** and **Rev.** column appear only when the sheet fills them. Ratings may use a comma (`4,6`); review counts may be `1234`, `1.234`, `1,234` or `1.2k`. An optional `rating_date` column (`fields.ratingDate`) is shown when hovering the rating and review values ("… — as of 2026-11-20").
-- Quality and popularity (optional, computed in the browser, nothing to add to the sheet): `scores: { quality: true, popularity: true, weight: 50 }` in the city's `index.html` adds a **Q** and/or **P** column (and sort options). Both are off unless that key is present. They need the rating and review columns and are calculated per layer: **Q** = (n × rating + weight × layer average) / (n + weight), the rating corrected for few reviews; **P** = Q × log10(n + 1), scaled so the best place of each layer is 100. `weight` (default 50) is how many reviews it takes before a place's own rating counts for half. It can also be `'auto'` (the median number of reviews in each layer) or set per layer: `weight: { default: 50, Coffee: 20, Temples: 'auto' }` (layer names as in the sheet; layers not listed use `default`).
-- Sorting: click a column header (`#`, Name, km, ★, Rev.) to sort the places within each layer; click again to reverse, a third time for sheet order. Empty values always go last. In the right-hand list (`listPosition: "right"`) a **Sort** dropdown does the same, and distance / rating / reviews are shown under each name.
+> **⚠ The sheet is public.** The sheet's address is written in the map's code (`index.html`), and
+> anyone can see that code in their browser. So anyone who looks can open the sheet. They can read,
+> copy, scrape or reuse **everything** in it: every tab and every column, including the columns the map
+> doesn't show and the tab `chiangmaicafemap_posts`. They can't change anything.
+> **Never put anything private in this sheet:** no personal phone numbers or e-mail addresses, no
+> passwords, no notes that are not meant for the public.
 
-## Layers and sublayers
-- Fill `Sublayer` for the points of a layer you want to split. In a layer that has sublayers, points with an empty `Sublayer` are grouped as **Other** (string `sublayerOther`).
-- Sidebar: one row per layer. A layer with sublayers has a ▸ button that folds its sublayers open; its checkbox switches all its sublayers, and shows `–` when only some are on. Layers that are only partly on are unfolded when the page opens (`expandSublayers: true` unfolds all of them).
-- Colours: each layer gets the next palette colour, as before. Its first sublayer keeps that colour, the others get lighter/darker shades of it (`sublayerColors: "shades"`) or their own palette colours (`sublayerColors: "palette"`). `layerColors` may pin `"Temples"` or `"Temples/Top"`.
-- Place list, popups, the printed legend and the SVG export name a sublayer `Temples › Top`. Q/P scores are computed per sublayer; `scores.weight` may list `"Temples/Top"` or `"Temples"` (applies to all its sublayers).
-- Deeplinks and `defaultLayers`: `Temples` = the whole layer, `Temples/Top` = one sublayer, e.g. `?layer=Temples/Top,Yoga%20%26%20Sport`. The address bar writes a layer whose sublayers are all on as just its name. With a number, `defaultLayers: 4` switches on the first 4 layers with all their sublayers.
+---
 
-## Config keys (all optional except `center` and `sheet.id`)
-| Key | Default | Meaning |
+## Using the map
+
+| You want to… | Do this |
+|---|---|
+| Show or hide a layer | Click the layer name in the left sidebar |
+| See **only one** layer | **Double-click** that layer |
+| Show everything again | **Select all** |
+| Find a place | Type in **Search** (searches name, address and remarks) |
+| See the place on the map | Click its name in the list on the right |
+| Watch the Instagram reel | Click a dot on the map: the reel plays in the popup |
+| Read a long text in full | Click the text; click again to fold it |
+| See names on the map | Tick **Show names on map** |
+| Find yourself | The ⌖ button (top right) shows your location; the **km** column then measures from you |
+| Zoom back out | The ⛶ button under it |
+| Sort the list | Choose an option under **Sort** (distance, rating, reviews…) |
+
+The list on the right only shows places that are inside the visible part of the map.
+Zoom out or press ⛶ to see them all.
+
+---
+
+## Adding or changing a place (tab `chiangmai_cafes`)
+
+One row = one place. Spell column names exactly as below and don't rename them.
+The order of the columns does not matter.
+
+### Columns the map uses
+
+| Column | What to put in it | Needed? |
 |---|---|---|
-| `name`, `accentWord`, `tagline`, `documentTitle` | `"City map"` | Sidebar title; `accentWord` is the word in the title shown italic gold |
-| `logo` | empty | Image in the sidebar header instead of the title: `"logo.jpg"` or `{src:"logo.jpg", alt:"…", height:150, round:true, href:""}` (path relative to the city's index.html; `round` crops it to a circle; `href` makes it a link). The header background is `theme.headerBg` |
-| `city` | `name` | City name used in the table's 🔍 Google Maps search (`<place> <city>`), e.g. `"Chiang Mai"` |
-| `center`, `zoom`, `maxZoom` | – / 12 / 19 | Initial map view; `center` is `[lat, lon]` |
-| `sheet` | `{id, dataTab:"MASTER", layersTab:"LAYERS"}` | Google Sheet |
-| `fields`, `metaFields` | see engine | Column names in the two tabs |
-| `theme` | CSS defaults | `cream, warmWhite, accent, accentDark, gold, deep, muted, border, borderSoft, subtle, headerBg, headerSub, disclaimerBg, disclaimerText, warnBg, warnBorder, warnText, popupWarn`. `accentDark` is derived from `accent` if omitted; `headerBg` (default `deep`) is the header behind the title or logo |
-| `fonts` | Playfair Display / Lato | `{heading, body, url}` — Google Fonts family names (or a full `url`) |
-| `palette`, `layerColors` | 30 fixed colours | Colours given to layers in sheet order; `layerColors` pins a colour per layer name or `"Layer/Sublayer"` |
-| `sublayerColors` | `"shades"` | `"shades"`: sublayers get shades of their layer colour; `"palette"`: each sublayer its own palette colour |
-| `expandSublayers` | `false` | `true` unfolds every layer's sublayers in the sidebar on load |
-| `disclaimer`, `popupWarning` | empty | Sidebar footer text and the line at the bottom of every popup (omitted when empty) |
-| `defaultLayers` | `4` | Layers on at load: a number (first N layers), a list of `"Layer"` / `"Layer/Sublayer"` names, or `"all"` |
-| `storageKey` | `"citymap"` | Prefix for the saved basemap preference — use one per city |
-| `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels` |
-| `basemapSelect` | `true` | `false` removes the "Map style" dropdown; the map then always uses `defaultBasemap` (a choice saved earlier is ignored) |
-| `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Marker clustering |
-| `remarksLines` | `0` | Remarks longer than this many lines are folded in the place list (click to show all); `0` = always in full |
-| `scores` | `{quality:false, popularity:false, weight:50}` | Computed Q / P columns per layer, see above |
-| `showNames` | `false` | Initial state of the "Show names on map" toggle; the visitor's own choice is remembered in the browser. Labels never overlap: each takes the first free spot right/left/above/below its dot, labels without room are hidden until you zoom in (hovering the dot shows it). Earlier layers and earlier sheet rows win when space is short |
-| `locate` | `true` | "My location" button under the zoom control. The position is only requested when it is pressed, shown as a pulsing blue diamond with accuracy circle (top-right, next to the zoom buttons), never stored or tracked. Needs https (GitHub Pages is). `false` removes the button |
-| `resetView` | `true` | "Show all" button under the location button: zooms back to the opening view (all places of the active layers). `false` removes it |
-| `qr` | `{enabled:false, url:""}` | `enabled:true` adds a "QR code" button (modal, SVG download) and a QR on the printed map. It encodes `url` (or the current page address) plus the active `?layer=` selection |
-| `distanceCenter` | `center` | `[lat, lon]` the km column measures from while the visitor has not used "My location" |
-| `listPosition` | `"bottom"` | Place list under the map, or `"right"`: a third column with each place's name, 🔍/📍 icons and description on its own line. Phones always use the bottom list |
-| `allMapsLink` | `{url:"https://rcsmit.github.io/citymap/", text:"ALL CITYMAPS"}` | Banner link under the QR / print buttons. `url:""` hides it |
-| `svgExport` | `true` | "⬇ SVG export" button: downloads the places of the active layers (current filters) at the current zoom. Each layer becomes these SVG layers: `<layer> points small r5` / `medium r7` / `large r9`, `numbers` (in the dots, same numbering as the printed map), `names` and `list` (one text block, `1. Name` per line, to the right of the map). Plain SVG 1.1: every layer is a top-level group named by its id, so it opens in Gravit/Corel Vector, Illustrator, Affinity, Figma and Inkscape |
-| `referencePoints` | `{name:"Reference points", points:[]}` | Extra SVG layer with crosses for aligning the export on a base map, e.g. `{name:"Moat corners", points:[{name:"NE – Si Phum", lat:18.7952, lon:98.99362}, …]}`. Not shown on the map |
-| `fallbackData`, `fallbackMeta` | none | Rows/descriptions used when the sheet is unreachable |
-| `strings` | English | Every UI text, e.g. `placesCount: "{n} plaatsen"` or `loadingMap: "Kaart laden…"` for a Dutch map |
+| `Layer` | The layer the place belongs to, spelled **exactly** as in the list below | **Yes** |
+| `naam` | Name of the place | **Yes** |
+| `LAT` | Latitude, e.g. `18.7883` | **Yes** |
+| `LON` | Longitude, e.g. `98.9853` | **Yes** |
+| `remarks` | Short description (one or two sentences), shown in the list and the popup | Recommended |
+| `instagram_url` | Link to the reel or post, e.g. `https://www.instagram.com/reel/ABC123xyz/` | Optional |
+| `address` | Address, shown in the popup | Optional |
+| `website` | Website, shown as a link in the popup | Optional |
+| `Id` | A number; shown in the **#** column | Optional |
+| `google_rating` | Google rating, e.g. `4.6` | Optional |
+| `rating_count` | Number of Google reviews, e.g. `1234` | Optional |
+| `rating_date` | Date you looked up the rating, e.g. `30/11/2026` | Optional |
 
-Loading: the page first shows a loading screen (spinner + map name), loads all stylesheets and fonts (fonts wait at most 1.5 s), and only then builds the page, so there is no flash of unstyled text. Optional: put `<style>html{background:#faf6f0}</style>` (your `cream` colour) in the `<head>` of the city's index.html so even the first moment before citymap.js arrives is not white.
+A row without `naam` is skipped. A row without `LAT`/`LON` gets no dot on the map.
 
-Deeplinks: `?layer=Gelato,Pizza2` activates those layers on load (`?layer=Temples/Top` a single sublayer); `?status=Open` selects a status; `?region=North` selects a region. Layer names in the sidebar and the place list show the number of places in brackets.
+### Columns the map ignores
+
+You can fill these in or leave them empty. The map doesn't show them:
+
+`remarks_oud`, `Status`, `name_th`, `osm_id`, `region`, `google_maps_url`, `google_maps_name`,
+`distance_from_center`, `status_open_closed`, `quality_google`, `popularity_google`,
+`hc_rating`, `hc_count`, `hc_descr`, `hc_descr_real`, `extra_remark`, `instagram_caption`, `instagram_check`
+
+The map calculates the distance (**km**), quality (**Q**) and popularity (**P**) itself.
+
+### The easy way: name, LAT and LON in one go (Maps Links to TXT)
+
+The page **Maps Links to TXT** (`maplinks_to_txt_us.html`) turns Google Maps links into
+name + coordinates, ready to paste into the sheet. With its standard settings, the result fills
+`naam`, `address` (left empty), `LAT` and `LON`. Those four columns sit next to each other in the sheet,
+so one paste does it all.
+
+1. In Google Maps, open the place and copy its link: **Share → Copy link**, or copy the address bar.
+   Several places at once? Put the links in a list, one per line, and copy the whole list.
+2. Open the **Maps Links to TXT** page and press **Ctrl+V** (Mac: **⌘+V**) anywhere on the page.
+   The links are converted, and the result is **copied automatically**. The message under *Result*
+   says "… converted and copied".
+3. In the sheet, click the **`naam`** cell of the first empty row and press **Ctrl+V**.
+   Name, LAT and LON land in the right columns. With several links you get one row per link.
+4. Fill in `Layer`, `remarks` and `instagram_url` (and the rest if you like).
+
+Good to know:
+- **Leave the options as they are.** These are the standard settings: *Auto mode*, *Tabs between columns*,
+  *Empty column after name* and *Coordinates* on; *Header row* and *Decimal comma* off.
+  The page remembers your settings, so if something looks wrong, check them first.
+- **Only paste into empty rows.** The paste also fills the `address` cell (with nothing), so it would
+  wipe an address that is already there.
+- **Short links** (`maps.app.goo.gl/…`, what the Share button gives you) take a few seconds to
+  convert. If one can't be converted, it appears under *Unresolved short links*. Open it, copy the
+  long address from the browser's address bar and paste that instead.
+- **Check the name.** It comes from Google Maps and is sometimes in Thai, or longer than you want.
+  Edit the `naam` cell if needed.
+
+### Getting LAT and LON by hand
+
+1. Open the place in Google Maps.
+2. Right-click the exact spot.
+3. Click the two numbers at the top of the menu (e.g. `18.79567, 98.97859`). They are now copied.
+4. Paste the **first** number in `LAT` and the **second** number in `LON`. One number per cell.
+
+In Chiang Mai, `LAT` is always about **18** and `LON` about **98–99**. If a dot ends up far away,
+the two are probably swapped.
+
+### Getting the Instagram link
+
+1. Open the reel in Instagram.
+2. Tap **Share → Copy link**.
+3. Paste it in `instagram_url`.
+
+The reel must be **public**. Short links (`instagr.am/…`) and links to a profile don't play in the popup.
+
+---
+
+## Layers
+
+The `Layer` column must contain one of these names, **spelled exactly the same**
+(including capitals, spaces and the brackets in `Garden cafe (city)`):
+
+- Specialty coffee
+- Tea house
+- Garden cafe (city)
+- Countryside cafe
+- Themed cafe
+- Market
+
+A name that is spelled differently (e.g. `Specialty Coffee` with a capital C, or `Garden cafe` without `(city)`) is not an error. It simply becomes a
+**new, separate layer** in the sidebar. If you see an unexpected layer appear, check the spelling.
+
+To add a brand-new layer, just type a new name in `Layer`. It appears on the map automatically.
+
+### Layer descriptions (tab `L_chiangmai_cafes`)
+
+When you hover over a layer in the sidebar, its description appears. The description is also shown
+above that layer in the list. The tab is still empty. To add a description, fill one row per layer:
+
+| Column | What to put in it |
+|---|---|
+| `Layer` | Layer name, exactly as in `chiangmai_cafes` |
+| `Id` | A number (optional, the map ignores it) |
+| `Description` | One or two sentences about the layer |
+| `Source` | Where the information comes from (optional) |
+
+---
+
+## Something doesn't look right?
+
+| Problem | Check |
+|---|---|
+| A place is missing | Is `naam` filled? Are `LAT`/`LON` filled? Is its layer switched on? Is the search box empty? |
+| A dot is in the wrong place | `LAT` and `LON` swapped, or a typo in the numbers |
+| An extra, unexpected layer | A spelling difference in `Layer` |
+| No reel in the popup | Is `instagram_url` a full link to a reel/post? Is the reel public? |
+| The whole map shows "Error loading data" | Is the sheet still shared as *Anyone with the link → Viewer*? Were the tabs `chiangmai_cafes` / `L_chiangmai_cafes` renamed? |
+| My change doesn't show | Reload the page (on a phone: close and reopen the tab) |
+
+**Never rename** the tabs `chiangmai_cafes` and `L_chiangmai_cafes` or the columns listed above. The map looks for those exact names.

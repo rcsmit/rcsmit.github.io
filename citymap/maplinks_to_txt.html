@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<title>Maps Links to TXT</title>
+<style>
+/* Layout idea: two stacked panels (input, output) in one narrow column, controls between them. */
+:root {
+  --bg: #f4f5f2;
+  --surface: #ffffff;
+  --ink: #1d2320;
+  --muted: #5d6762;
+  --line: #d6dad5;
+  --accent: #1f6f5c;
+  --accent-ink: #ffffff;
+  --warn: #9a5b00;
+  --display: "Space Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131815;
+    --surface: #1b221e;
+    --ink: #e6ebe7;
+    --muted: #9aa59f;
+    --line: #2f3a34;
+    --accent: #5fc4a8;
+    --accent-ink: #0d1411;
+    --warn: #e0a64a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131815;
+  --surface: #1b221e;
+  --ink: #e6ebe7;
+  --muted: #9aa59f;
+  --line: #2f3a34;
+  --accent: #5fc4a8;
+  --accent-ink: #0d1411;
+  --warn: #e0a64a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+h1 {
+  font-family: var(--display);
+  font-size: 1.35rem;
+  margin: 0;
+  text-wrap: balance;
+}
+.lead { margin: 4px 0 0; color: var(--muted); }
+kbd {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.8125rem;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.panel[hidden] { display: none; }
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+label.title { font-weight: 600; }
+.meta { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+textarea {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  white-space: pre;
+  tab-size: 4;
+  overflow: auto;
+}
+input[type="url"] {
+  width: 100%;
+  min-height: 40px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 10px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.8125rem;
+}
+textarea:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.options { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.options label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.options input { width: 18px; height: 18px; accent-color: var(--accent); }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-weight: 600; font-size: 0.9375rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:active { transform: translateY(1px); }
+.notice { color: var(--warn); font-size: 0.875rem; min-height: 1.3em; margin: 0; }
+.unresolved { margin: 0; padding-left: 20px; font-size: 0.875rem; }
+.unresolved li { margin: 2px 0; overflow-wrap: anywhere; }
+.unresolved a { color: var(--accent); }
+.unresolved .why { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Maps Links to TXT</h1>
+    <p class="lead">Paste your Google Maps links, one per line. You get one row per link, separated by tabs (pastes straight into spreadsheet cells) or by ;.
+      With auto mode on, press <kbd>Ctrl</kbd>+<kbd>V</kbd> / <kbd>⌘</kbd>+<kbd>V</kbd> anywhere on this page:
+      the list is replaced, converted and the result is copied straight away.
+      Short links (maps.app.goo.gl) are resolved through the resolver set below.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="in-title">
+    <div class="row">
+      <label class="title" for="input" id="in-title">Links</label>
+      <div class="buttons">
+        <button type="button" id="clear">Clear</button>
+      </div>
+    </div>
+    <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="in-meta">name
+https://www.google.com/maps/place/Abenteuerzentrum+Bahrenfeld/@53.5515626,9.7824116,12361m/data=!3m1!1e3!4m10!1m3!11m2!2sF8FyeR7ZmDpDbQC0g3HBDxzlOSnpLg!3e3!3m5!1s0x47b18508d2b9311d:0x31f1db3c51785e0!8m2!3d53.5695184!4d9.908449!16s%2Fg%2F11kmq6rtlj?entry=ttu
+google.com/maps/place/elbgold+Röstkaffee+GmbH/@53.5626295,9.8176242,12357m/data=!3m2!1e3!5s0x47b1860446a8cea1:0xf3bfa9e66f32aed!4m10!1m3!11m2!2sF8FyeR7ZmDpDbQC0g3HBDxzlOSnpLg!3e3!3m5!1s0x47b18f4053c12797:0x6c3b62e4b472b9c5!8m2!3d53.5632199!4d9.9670748!16s%2Fg%2F1tf27q_r?entry=ttu
+https://maps.app.goo.gl/RskCUtky7UjtdFNW6</textarea>
+    <div class="row">
+      <span class="meta" id="in-meta">Lines without a Maps link are skipped.</span>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Options">
+    <div class="options">
+      <label><input type="checkbox" id="opt-auto" checked> Auto mode (paste replaces &amp; copies)</label>
+      <label><input type="checkbox" id="opt-tabs" checked> Tabs between columns (for Google Sheets / Excel; off = ;)</label>
+      <label><input type="checkbox" id="opt-header"> Header row (name;lat;lng)</label>
+      <label><input type="checkbox" id="opt-empty" checked> Empty column after name (name;;lat;lng)</label>
+      <label><input type="checkbox" id="opt-coords" checked> Coordinates (lat;lng)</label>
+      <label><input type="checkbox" id="opt-comma" checked> Decimal comma (53,56)</label>
+    </div>
+    <div class="field">
+      <label for="opt-resolver">Short-link resolver URL</label>
+      <input type="url" id="opt-resolver" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" aria-describedby="resolver-meta">
+      <span class="meta" id="resolver-meta">Web app URL of the Google Apps Script resolver (ends in /exec); leave empty to use the built-in one. Needed for maps.app.goo.gl links; resolved links are remembered in this browser.</span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="out-title">
+    <div class="row">
+      <label class="title" for="output" id="out-title">Result</label>
+      <div class="buttons">
+        <button type="button" class="primary" id="copy">Copy</button>
+      </div>
+    </div>
+    <textarea id="output" readonly spellcheck="false"></textarea>
+    <div class="row">
+      <span class="meta" id="count"></span>
+      <p class="notice" id="notice" role="status"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="unresolved-panel" aria-labelledby="unres-title" hidden>
+    <div class="row">
+      <span class="title" id="unres-title"><strong>Unresolved short links</strong></span>
+      <div class="buttons">
+        <button type="button" id="retry">Retry</button>
+      </div>
+    </div>
+    <span class="meta">These rows show the short link in the name column. Open a link, copy the full address from the address bar and paste it in the list instead.</span>
+    <ul class="unresolved" id="unresolved-list"></ul>
+  </section>
+</main>
+
+<script>
+// version = "20261130-132600"
+(function () {
+  "use strict";
+
+  var $input = document.getElementById("input");
+  var $output = document.getElementById("output");
+  var $count = document.getElementById("count");
+  var $notice = document.getElementById("notice");
+  var $auto = document.getElementById("opt-auto");
+  var $header = document.getElementById("opt-header");
+  var $coords = document.getElementById("opt-coords");
+  var $empty = document.getElementById("opt-empty");
+  var $comma = document.getElementById("opt-comma");
+  var $tabs = document.getElementById("opt-tabs");
+  var $resolver = document.getElementById("opt-resolver");
+  var $copy = document.getElementById("copy");
+  var $clear = document.getElementById("clear");
+  var $retry = document.getElementById("retry");
+  var $unresPanel = document.getElementById("unresolved-panel");
+  var $unresList = document.getElementById("unresolved-list");
+  var copyTimer = null;
+  var noticeTimer = null;
+  var resolveTimer = null;
+  var flashing = false;
+
+  var STORE_KEY = "maplinks_to_txt_options";
+  var CACHE_KEY = "maplinks_to_txt_shortlinks";
+  var DEFAULT_RESOLVER = "https://script.google.com/macros/s/AKfycbyV1hkE3FRBpzUIgLBD5b1Xu_EACZuCTpqjv9Pi2qKP4bKswqpPudxwJg6jACcdhhzny-46/exec";
+  var CONCURRENCY = 4;
+  var FETCH_TIMEOUT = 15000;
+  var optionBoxes = { auto: $auto, tabs: $tabs, header: $header, coords: $coords, empty: $empty, comma: $comma };
+
+  var cache = {};    // short url -> full maps url (persisted)
+  var failed = {};   // short url -> error message (this session only)
+  var inflight = {}; // short url -> pending promise
+
+  // ---------- storage (may be unavailable, e.g. some file:// setups) ----------
+  function loadOptions() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (saved) {
+        Object.keys(optionBoxes).forEach(function (k) {
+          if (typeof saved[k] === "boolean") optionBoxes[k].checked = saved[k];
+        });
+        if (typeof saved.resolver === "string" && saved.resolver.trim()) { $resolver.value = saved.resolver; return; }
+      }
+    } catch (e) { /* ignore */ }
+    $resolver.value = DEFAULT_RESOLVER;
+  }
+
+  function saveOptions() {
+    try {
+      var data = { resolver: $resolver.value.trim() };
+      Object.keys(optionBoxes).forEach(function (k) { data[k] = optionBoxes[k].checked; });
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadCache() {
+    try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}") || {}; } catch (e) { cache = {}; }
+  }
+
+  function saveCache() {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* ignore */ }
+  }
+
+  // ---------- parsing ----------
+  function clean(value) {
+    return String(value).replace(/[;\r\n\t]+/g, ",").replace(/\s{2,}/g, " ").trim();
+  }
+
+  function isMapsLink(line) {
+    return /(^|\/\/|www\.)(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(line);
+  }
+
+  function isShortLink(url) {
+    return /^https?:\/\/(maps\.app\.goo\.gl\/[^\s]+|goo\.gl\/maps\/[^\s]+)/i.test(url);
+  }
+
+  function decode(s) {
+    var raw = s.replace(/\+/g, " ");
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
+  function queryParam(url, name) {
+    var m = url.match(new RegExp("[?&]" + name + "=([^&#]*)", "i"));
+    return m ? decode(m[1]) : "";
+  }
+
+  var COORD_PAIR = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+
+  function parseName(url) {
+    var m = url.match(/\/maps\/place\/([^\/@?]+)/i);
+    if (m) return decode(m[1]);
+    // Links like maps.google.com/?q=Name,+Address or /maps/search/?query=Name
+    var q = queryParam(url, "q") || queryParam(url, "query");
+    if (q && !COORD_PAIR.test(q)) return q;
+    m = url.match(/\/maps\/search\/([^\/@?]+)/i);
+    if (m && !COORD_PAIR.test(decode(m[1]))) return decode(m[1]);
+    return "";
+  }
+
+  function parseCoords(url) {
+    var m = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (m) return { lat: m[1], lng: m[2] };
+    m = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (m) return { lat: m[1], lng: m[2] };
+    var names = ["q", "query", "ll", "center", "destination"];
+    for (var i = 0; i < names.length; i++) {
+      var v = queryParam(url, names[i]).match(COORD_PAIR);
+      if (v) return { lat: v[1], lng: v[2] };
+    }
+    m = url.match(/\/maps\/search\/([^\/@?]+)/i);
+    if (m) {
+      var s = decode(m[1]).match(COORD_PAIR);
+      if (s) return { lat: s[1], lng: s[2] };
+    }
+    return { lat: "", lng: "" };
+  }
+
+  function normalizeUrl(line) {
+    var url = /^https?:\/\//i.test(line) ? line : "https://" + line.replace(/^\/+/, "");
+    return url.replace(/;/g, "%3B");
+  }
+
+  function fmt(num) {
+    return $comma.checked ? num.replace(".", ",") : num;
+  }
+
+  function sep() {
+    return $tabs.checked ? "\t" : ";";
+  }
+
+  function buildRow(name, c) {
+    var cols = [clean(name)];
+    if ($empty.checked) cols.push("");
+    if ($coords.checked) cols.push(fmt(c.lat), fmt(c.lng));
+    return cols.join(sep());
+  }
+
+  function resolverUrl() {
+    return $resolver.value.trim() || DEFAULT_RESOLVER;
+  }
+
+  function plural(n, one, many) {
+    return n + " " + (n === 1 ? one : many);
+  }
+
+  // ---------- rendering ----------
+  // Builds the output from the current input and cache. Returns counts and the short links still to resolve.
+  function render() {
+    var lines = $input.value.split(/\r?\n/);
+    var rows = [];
+    var skipped = 0;
+    var pending = [];
+    var unresolved = [];
+    var hasResolver = !!resolverUrl();
+
+    lines.forEach(function (rawLine) {
+      var line = rawLine.trim();
+      if (!line) return;
+      if (!isMapsLink(line)) { skipped += 1; return; }
+      var url = normalizeUrl(line);
+      if (isShortLink(url)) {
+        if (cache[url]) {
+          url = cache[url];
+        } else {
+          if (hasResolver && !failed[url]) {
+            if (pending.indexOf(url) < 0) pending.push(url);
+          } else if (unresolved.indexOf(url) < 0) {
+            unresolved.push(url);
+          }
+          rows.push(buildRow(url, { lat: "", lng: "" }));
+          return;
+        }
+      }
+      rows.push(buildRow(parseName(url), parseCoords(url)));
+    });
+
+    var n = rows.length;
+    if ($header.checked && n) {
+      var head = ["name"];
+      if ($empty.checked) head.push("");
+      if ($coords.checked) head.push("lat", "lng");
+      rows.unshift(head.join(sep()));
+    }
+
+    $output.value = rows.join("\n");
+    $count.textContent = plural(n, "link", "links") + " converted";
+
+    if (!flashing) {
+      var parts = [];
+      if (pending.length) parts.push("resolving " + plural(pending.length, "short link", "short links") + "…");
+      if (unresolved.length) parts.push(plural(unresolved.length, "short link", "short links") + " not resolved");
+      if (skipped) parts.push(plural(skipped, "line", "lines") + " skipped (no Maps link)");
+      $notice.textContent = parts.join(" · ");
+    }
+
+    renderUnresolved(unresolved);
+    return { n: n, pending: pending, unresolved: unresolved.length };
+  }
+
+  function renderUnresolved(list) {
+    while ($unresList.firstChild) $unresList.removeChild($unresList.firstChild);
+    $unresPanel.hidden = !list.length;
+    list.forEach(function (url) {
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = url;
+      var why = document.createElement("span");
+      why.className = "why";
+      why.textContent = " — " + (failed[url] || "no resolver URL set");
+      li.appendChild(a);
+      li.appendChild(why);
+      $unresList.appendChild(li);
+    });
+  }
+
+  // ---------- short-link resolving ----------
+  function fetchWithTimeout(url) {
+    if (typeof AbortController === "undefined") return fetch(url);
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT);
+    return fetch(url, { signal: ctrl.signal }).then(
+      function (r) { clearTimeout(t); return r; },
+      function (e) { clearTimeout(t); throw e; }
+    );
+  }
+
+  function resolveShort(shortUrl) {
+    if (cache[shortUrl]) return Promise.resolve(cache[shortUrl]);
+    if (inflight[shortUrl]) return inflight[shortUrl];
+    var base = resolverUrl();
+    if (!base) return Promise.reject(new Error("no resolver URL set"));
+    var reqUrl = base + (base.indexOf("?") >= 0 ? "&" : "?") + "url=" + encodeURIComponent(shortUrl);
+
+    var p = fetchWithTimeout(reqUrl)
+      .then(function (res) {
+        return res.json().then(
+          function (data) {
+            if (!res.ok || !data || typeof data.url !== "string") {
+              throw new Error((data && data.error) || "resolver answered HTTP " + res.status);
+            }
+            return data.url;
+          },
+          function () { throw new Error("resolver did not return JSON (HTTP " + res.status + ")"); }
+        );
+      })
+      .then(function (longUrl) {
+        cache[shortUrl] = longUrl;
+        saveCache();
+        delete inflight[shortUrl];
+        return longUrl;
+      }, function (err) {
+        delete inflight[shortUrl];
+        failed[shortUrl] = err && err.name === "AbortError"
+          ? "resolver timed out"
+          : (err && err.message && err.message !== "Failed to fetch" && err.message !== "Load failed"
+            ? err.message
+            : "resolver not reachable");
+        throw err;
+      });
+
+    inflight[shortUrl] = p;
+    return p;
+  }
+
+  function resolveAll(list) {
+    var i = 0;
+    function worker() {
+      if (i >= list.length) return Promise.resolve();
+      var u = list[i++];
+      return resolveShort(u).then(null, function () { /* recorded in failed */ }).then(worker);
+    }
+    var workers = [];
+    for (var k = 0; k < Math.min(CONCURRENCY, list.length); k++) workers.push(worker());
+    return Promise.all(workers);
+  }
+
+  // Renders now, resolves any short links, renders again. Resolves with the final render result.
+  function update() {
+    var r = render();
+    if (!r.pending.length) return Promise.resolve(r);
+    return resolveAll(r.pending).then(function () { return render(); });
+  }
+
+  function scheduleUpdate() {
+    render();
+    clearTimeout(resolveTimer);
+    resolveTimer = setTimeout(update, 500);
+  }
+
+  // ---------- copy & notices ----------
+  function setCopyLabel(text) {
+    $copy.textContent = text;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(function () { $copy.textContent = "Copy"; }, 1800);
+  }
+
+  // Copies via a selection; needs no clipboard permission.
+  function fallbackCopy() {
+    var active = document.activeElement;
+    $output.focus();
+    $output.select();
+    $output.setSelectionRange(0, $output.value.length);
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    $output.setSelectionRange(0, 0);
+    if (active && active.focus) active.focus();
+    return ok;
+  }
+
+  function flash(text) {
+    flashing = true;
+    $notice.textContent = text;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () { flashing = false; render(); }, 3500);
+  }
+
+  // Resolves true when the output was copied, false otherwise.
+  // Writing to the clipboard does not trigger a permission prompt.
+  function copyOutput() {
+    if (!$output.value) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText($output.value).then(
+        function () { return true; },
+        function () { return fallbackCopy(); }
+      );
+    }
+    return Promise.resolve(fallbackCopy());
+  }
+
+  // ---------- events ----------
+  // The paste event hands over the pasted text directly, so no clipboard-read permission is needed.
+  document.addEventListener("paste", function (e) {
+    var data = e.clipboardData || window.clipboardData;
+    if (!data) return;
+    if (e.target === $resolver) return;
+    var text = data.getData("text") || "";
+    var inInput = e.target === $input;
+
+    if ($auto.checked) {
+      e.preventDefault();
+      clearTimeout(resolveTimer);
+      $input.value = text;
+      update().then(function (r) {
+        if (!r.n) { flash("No Maps links found in what you pasted"); return; }
+        return copyOutput().then(function (ok) {
+          var msg = ok
+            ? plural(r.n, "link", "links") + " converted and copied"
+            : "Converted, but copying failed. Use the Copy button.";
+          if (r.unresolved) msg += " · " + plural(r.unresolved, "short link", "short links") + " not resolved";
+          flash(msg);
+        });
+      });
+      return;
+    }
+
+    // Auto mode off: pasting inside the input behaves normally; elsewhere it appends to the list.
+    if (inInput) return;
+    e.preventDefault();
+    if (!text) { flash("Clipboard is empty"); return; }
+    var cur = $input.value.replace(/\s+$/, "");
+    $input.value = cur ? cur + "\n" + text : text;
+    update();
+  });
+
+  $copy.addEventListener("click", function () {
+    if (!$output.value) { setCopyLabel("Nothing to copy"); return; }
+    copyOutput().then(function (ok) {
+      setCopyLabel(ok ? "Copied" : "Select and copy manually");
+    });
+  });
+
+  $clear.addEventListener("click", function () {
+    $input.value = "";
+    render();
+    $input.focus();
+  });
+
+  $retry.addEventListener("click", function () {
+    failed = {};
+    update();
+  });
+
+  $input.addEventListener("input", scheduleUpdate);
+
+  Object.keys(optionBoxes).forEach(function (k) {
+    optionBoxes[k].addEventListener("change", function () {
+      saveOptions();
+      render();
+    });
+  });
+
+  $resolver.addEventListener("input", function () {
+    failed = {};
+    saveOptions();
+    scheduleUpdate();
+  });
+
+  loadOptions();
+  loadCache();
+  update();
+})();
+</script>
+</body>
+</html>

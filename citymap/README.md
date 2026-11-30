@@ -1,4 +1,4 @@
-<!-- version = "20261129-153000" -->
+<!-- version = "20261130-133800" -->
 # citymap — reusable curated city map
 
 Shared engine for maps like `rcsmit.github.io/rome/`. One engine, one small `index.html` per city.
@@ -18,6 +18,9 @@ paris/index.html
 
 ## Google Sheet
 Share it as **Anyone with the link → Viewer**.
+
+> ⚠ **The sheet is public.** The sheet's address is written in the map's code (`index.html`), and anyone can see that code in their browser. So anyone who looks can open the sheet. They can read, copy, scrape or reuse **everything** in it: every tab and every column, including the columns the map doesn't show and tabs the map doesn't use (e.g. a `…_posts` tab). They can't change anything. **Never put anything private in this sheet:** no personal phone numbers or e-mail addresses, no passwords, no notes that are not meant for the public.
+
 - Tab `MASTER` (name configurable): columns `Id`, `Layer`, `naam`, `address`, `LON`, `LAT`, `website`, `remarks`. Rename the columns your sheet uses via `fields`.
 - Column `Status` (optional, name configurable via `fields.status`): when filled, a **Status** dropdown (default `ALL`) appears in the sidebar and filters places and layers. `?status=Open` preselects a value.
 - Column `Region` (optional, name configurable via `fields.region`, header case does not matter): a **Region** dropdown appears under the layer list. Its options (with counts) are the regions of the places in the active layers; it is hidden when those places have no region, and goes back to `ALL` when the chosen region is no longer among them. Places without a region are hidden while a region is selected. `?region=North` preselects a value.
