@@ -102,8 +102,12 @@
    # version : 20261130-123800 - Stand-alone copy for the Chiang Mai Cafe Map: citymap_cmcm.js + citymap_cmcm.css, next to index.html
    # version : 20261130-125500 - Print / SVG export / QR buttons optional (config.printButton, svgExport, qr.enabled); double-click
    #                             a layer (or sublayer) to show only that one; config.logo.inset crops the logo inside its ring
+   # version : 20261130-140000 - Instagram reel only where it fits: on phones (and maps too small for it) the popup shows just the
+   #                             "Open on Instagram" link (config.instagramEmbed: 'desktop' | 'always' | 'never'); the reel
+   #                             height follows the map height. Markers no longer leave the map when a popup pans it out of
+   #                             view (removeOutsideVisibleBounds:false), which used to close the popup
    ========================================================================= */
-const version = "20261130-125500";
+const version = "20261130-140000";
 
 (function () {
   'use strict';
@@ -133,6 +137,7 @@ const version = "20261130-125500";
     maxZoom: 19,
     sheet: { id: '', dataTab: 'MASTER', layersTab: 'LAYERS' },
     fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date', instagram: 'instagram_url' },
+    instagramEmbed: 'desktop',  // reel in the popup: 'desktop' (not on phones, there only the link), 'always' or 'never'
     remarksLines: 0,            // > 0: remarks show at most this many lines in the place list (click to show all); 0 = everything
     // Optional computed columns, per layer. Off unless a city's index.html switches them on.
     //   quality    = Bayesian rating: (n*rating + weight*layerAverage) / (n + weight)       (n = number of reviews)
@@ -884,8 +889,14 @@ const version = "20261130-125500";
       const p = e.popup;
       if (!p || !p.options) return;
       p.options.maxWidth = popupMaxWidth();
-      if (p.options.cmWide) p.options.minWidth = Math.min(INSTAGRAM_MIN_W, popupMaxWidth());
-      p.update();
+      // Popups of places with a reel are rebuilt on every open: the reel only goes in when it fits this screen.
+      if (p.options.cmRow) {
+        const h = instagramEmbedHeight();
+        p.options.minWidth = h ? Math.min(INSTAGRAM_MIN_W, popupMaxWidth()) : 50;
+        p.setContent(popupHtml(p.options.cmRow, h));   // setContent() also re-lays out the popup
+      } else {
+        p.update();
+      }
     });
     initBasemap();
     initLocate();
@@ -956,15 +967,29 @@ const version = "20261130-125500";
   // ── MARKERS ─────────────────────────────────────────────────────────────────
   // Instagram embeds need about 326px of width; popups with a reel get at least that (or the phone popup width).
   const INSTAGRAM_MIN_W = 326;
-  function popupHtml(row) {
+  const INSTAGRAM_MAX_H = 560;     // reel frame height on a big screen
+  const INSTAGRAM_MIN_H = 300;     // below this the reel is not worth showing: link only
+  const POPUP_REST_H = 300;        // room for name, remark, links and the popup tip around the reel
+  // Height for the reel in a popup, or 0 when it should not be embedded (phone, small map, or switched off).
+  // A popup taller than the map makes Leaflet pan the marker out of view, which used to close the popup.
+  function instagramEmbedHeight() {
+    const mode = cfg.instagramEmbed;
+    if (mode === 'never' || mode === false) return 0;
+    if (mode !== 'always' && isMobile()) return 0;
+    const mapH = map ? map.getSize().y : window.innerHeight;
+    const h = Math.min(INSTAGRAM_MAX_H, mapH - POPUP_REST_H);
+    return h >= INSTAGRAM_MIN_H ? Math.round(h) : 0;
+  }
+  // embedH: reel frame height in px; 0 = no reel, only the "Open on Instagram" link.
+  function popupHtml(row, embedH) {
     const site = safeUrl(row[F.website]);
     const ig = instagramOf(row);
     // With a reel the remark is clamped to 3 lines (click for all), so the video stays in view.
-    const remarkLines = ig ? 3 : 0;
+    const remarkLines = ig && embedH ? 3 : 0;
     return `<div class="popup-body">
         <div class="popup-name">${escH(row[F.name])}</div>
         ${row[F.address] ? `<div class="popup-addr">${escH(row[F.address])}</div>` : ''}
-        ${ig ? `<div class="popup-insta"><iframe src="${escH(ig.embed)}" title="${escH(S.instagramFrameTitle + ': ' + row[F.name])}"
+        ${ig && embedH ? `<div class="popup-insta"><iframe style="height:${embedH}px" src="${escH(ig.embed)}" title="${escH(S.instagramFrameTitle + ': ' + row[F.name])}"
             allowtransparency="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
             allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ''}
         ${remarkHtml(row[F.remarks], 'popup-remark', remarkLines)}
@@ -988,6 +1013,7 @@ const version = "20261130-125500";
       const cluster = L.markerClusterGroup({
         maxClusterRadius: cfg.clusterMaxRadius,
         disableClusteringAtZoom: cfg.clusterDisableAtZoom,
+        removeOutsideVisibleBounds: false,   // a marker panned out of view by its own popup must stay, or the popup closes
         iconCreateFunction: c => L.divIcon({
           html: `<div class="cm-cluster" style="background:${color}">${c.getChildCount()}</div>`,
           className: '', iconSize: [32, 32]
@@ -997,10 +1023,10 @@ const version = "20261130-125500";
       data.filter(r => r._lk === layer).forEach(row => {
         const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
         if (isNaN(lat) || isNaN(lon)) return;
-        const wide = !!instagramOf(row);
+        // Places with a reel keep their row on the popup; the content is built when it opens (see popupopen).
         const popup = L.popup(Object.assign({ maxWidth: popupMaxWidth() },
-          wide ? { cmWide: true, minWidth: Math.min(INSTAGRAM_MIN_W, popupMaxWidth()), className: 'cm-popup-insta' } : {}))
-          .setContent(popupHtml(row));
+          instagramOf(row) ? { cmRow: row, className: 'cm-popup-insta' } : {}))
+          .setContent(popupHtml(row, 0));
         const marker = L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.9 })
           .bindPopup(popup).bindTooltip(escH(row[F.name]), showNames
             ? { permanent: true, direction: 'right', offset: [LABEL_GAP, 0], className: 'cm-label' }
