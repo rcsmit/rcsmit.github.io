@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!-- version = "20261130-121000"
+     Location file for "Chiang Mai Cafe Map": only settings live here.
+     All behaviour is in ../citymap/citymap.js and ../citymap/citymap.css (shared by every city).
+     Put logo.jpg (and favicon.ico) in the same folder as this file.
+     version history
+     # version : 20261107-123500 - Initial version, created from the Berlin file
+     # version : 20261128-115900 - scores.weight can be set per layer or 'auto'
+     # version : 20261128-001600 - Q (quality) and P (popularity) columns switched on via `scores`
+     # version : 20261130-121000 - Chiang Mai Cafe Map: logo instead of the title, colours taken from the logo,
+     #                             no Status / Region / Map style dropdowns (basemap fixed via defaultBasemap),
+     #                             Instagram reel in the popup (instagram_url), remarks column configurable
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chiang Mai Cafe Map</title>
+  <meta name="description" content="A curated map of cafés in Chiang Mai." />
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <style>html{background:#f8ebdb}</style>
+</head>
+<body>
+
+<script>
+window.CITYMAP_CONFIG = {
+  // ── Identity ────────────────────────────────────────────────────────────────
+  name: "Chiang Mai Cafe Map",                // browser tab title and alt text of the logo (not shown as text)
+  tagline: "",                                // empty: only the logo in the header
+  city: "Chiang Mai",                         // used in the 🔍 Google Maps search
+  logo: { src: "logo.jpg", height: 150, round: true },   // top left, replaces the title
+
+  // ── Map ─────────────────────────────────────────────────────────────────────
+  center: [18.7883, 98.9853],                 // [lat, lon]
+  zoom: 13,
+  listPosition: "right",
+  defaultBasemap: "bright",                   // positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels
+  basemapSelect: false,                       // no "Map style" dropdown: the map always uses defaultBasemap
+
+  // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+  sheet: {
+    id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+    dataTab: "M_CM",
+    layersTab: "L_CM"
+  },
+  fields: {
+    remarks: "remarks",                       // text in the right-hand list and the popup; e.g. "instagram_caption"
+    instagram: "instagram_url",               // reel / post link; the popup shows the reel
+    status: "",                               // "" = no Status dropdown
+    region: ""                                // "" = no Region dropdown: only layers
+  },
+  remarksLines: 4,                            // long remarks (captions) show 4 lines; click to read all. 0 = everything
+
+  // ── Colours, all taken from logo.jpg ────────────────────────────────────────
+  // cream background #f8ebdb, dark green ring and lettering #13291b, coffee brown #6e2f10
+  theme: {
+    cream: "#f8ebdb",
+    warmWhite: "#fdf7ef",
+    accent: "#6e2f10",
+    accentDark: "#521f08",
+    gold: "#c98a55",
+    deep: "#13291b",
+    muted: "#5e5446",
+    border: "#e4d5c0",
+    borderSoft: "#f0e4d3",
+    subtle: "#a8987f",
+    headerBg: "#f8ebdb",                      // same cream as the logo, so the logo sits seamlessly in the header
+    headerSub: "#6e2f10",
+    disclaimerBg: "#f3e4cf",
+    disclaimerText: "#5b3a22",
+    warnBg: "#fbe9d6",
+    warnBorder: "#e0b48c",
+    warnText: "#6e2f10",
+    popupWarn: "#8a4518"
+  },
+  // 30 fixed layer colours: the logo's coffee brown and dark green first, then the existing Chiang Mai colours
+  palette: [
+    "#6E2F10","#1F3D2B","#C2185B","#B8860B","#00796B","#7A3E9D","#1F6FB2","#C8102E","#D96F00","#B8470A",
+    "#4A5568","#0B3C7A","#6AA121","#0E7CA8","#6B7F1F","#B0307A","#8A8A00","#7D2733","#7C8A99","#E0524D",
+    "#5F6F52","#8E6C8A","#996515","#00A07A","#2B2B2B","#9C6644","#B5838D","#4361EE","#5B4FB0","#5E7FA8"
+  ],
+  fonts: { heading: "Playfair Display", body: "Lato" },
+  // layerColors: { "Specialty coffee": "#6E2F10" },   // optional fixed colour per layer
+
+  // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+  disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+  popupWarning: "Please verify info",
+
+  // ── Behaviour ───────────────────────────────────────────────────────────────
+  storageKey: "chiangmai-cafe",               // own browser settings (separate from the other Chiang Mai map)
+  scores: {                                   // Q and P columns per layer; remove this block (or set both to false) to hide them
+    quality: true,
+    popularity: true,
+    weight: 50                                // 50, 'auto' (median reviews per layer) or per layer: { default: 50, Coffee: 20 }
+  },
+  defaultLayers: "all",                       // all layers on at load (or a number, or a list of names)
+
+  // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+  qr: { enabled: true, url: "" },             // "" = the address of this page
+
+  // ── Reference points for the SVG export ─────────────────────────────────────
+  referencePoints: {
+    name: "Moat corners",
+    points: [
+      { name: "NW – Hua Lin",   lat: 18.795672, lon: 98.978594 },
+      { name: "NE – Si Phum",   lat: 18.7952,   lon: 98.99362 },
+      { name: "SE – Katam",     lat: 18.781558, lon: 98.9927394 },
+      { name: "SW – Ku Hueang", lat: 18.781629077882428, lon: 98.97797096943061 }
+    ]
+  }
+};
+</script>
+<script src="../citymap/citymap.js"></script>
+</body>
+</html>

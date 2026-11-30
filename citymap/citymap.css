@@ -1,5 +1,6 @@
-/* version = "20261129-153000" */
+/* version = "20261130-123000" */
 /* 20261129-153000 - Layer tree in the sidebar: fold button, sublayer rows, half-selected check */
+/* 20261130-123000 - Fold button is a chevron on the right (before the checkbox), flips when open */
 /* ============================================================================
    citymap.css — generic styles for the reusable city map (see citymap.js).
    All colours and fonts are CSS variables. The defaults below are a neutral
@@ -184,14 +185,20 @@ body {
 }
 #layer-list li.active .layer-check { background: var(--accent); border-color: var(--accent); }
 
-/* Layers with sublayers: a fold button before the dot, the sublayers indented under the layer. */
+/* Layers with sublayers: a chevron on the right (just before the checkbox), the sublayers indented under the layer.
+   The chevron takes the free space (margin-left:auto), so the checkbox stays aligned with the other rows. */
 .layer-caret {
-  width: 16px; height: 16px; margin: 0 -4px 0 -5px; padding: 0; flex-shrink: 0;
-  border: 0; background: none; color: var(--muted); font-size: 0.7rem; line-height: 16px;
-  cursor: pointer; border-radius: 3px; transition: transform .15s, background .15s;
+  width: 22px; height: 22px; margin: -3px 0 -3px auto; padding: 0; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; background: none; color: var(--muted); opacity: .7;
+  cursor: pointer; border-radius: 4px; transition: transform .2s ease, background .15s, opacity .15s;
 }
-.layer-caret:hover { background: var(--border-soft); color: var(--deep); }
-.layer-caret.open { transform: rotate(90deg); }
+.layer-caret svg { display: block; }
+#layer-list li.layer-parent .layer-check { margin-left: 0; }
+#layer-list li.layer-parent:hover .layer-caret { opacity: 1; }
+.layer-caret:hover { background: var(--border-soft); color: var(--deep); opacity: 1; }
+.layer-caret.open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .layer-caret { transition: none; } }
 .layer-caret:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #layer-list li.layer-parent .layer-name { font-weight: 700; }
 #layer-list li.layer-parent.partial { background: var(--cream); }

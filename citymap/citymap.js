@@ -91,8 +91,11 @@
    #                             Deeplinks: ?layer=Temples (all sublayers) or ?layer=Temples/Top. Points without a
    #                             sublayer in a layer that has sublayers go to "Other". Sheets without the column work
    #                             exactly as before
+   # version : 20261130-123000 - Sidebar: the fold button is a chevron (▾, SVG) on the right of the layer row, just before
+   #                             the checkbox, instead of a ▸ before the dot, so all dots and names line up again;
+   #                             it turns upside down when the sublayers are open
    ========================================================================= */
-const version = "20261129-153000";
+const version = "20261130-123000";
 
 (function () {
   'use strict';
@@ -1023,8 +1026,9 @@ const version = "20261129-153000";
   // ── SIDEBAR LIST ────────────────────────────────────────────────────────────
   // Layer names come from baseData (so a region can never hide a layer you might want to switch on);
   // the counts and the badge follow every filter, region included.
-  // A layer with sublayers is one row with a ▸ to fold its sublayers open; its checkbox switches them all
-  // ("–" when only some are on). A layer without sublayers is a single row, as before.
+  // A layer with sublayers is one row with a chevron (right, before the checkbox) to fold its sublayers open;
+  // its checkbox switches them all ("–" when only some are on). A layer without sublayers is a single row, as before.
+  const CHEVRON_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function buildSidebar(data) {
     const ul = document.getElementById('layer-list');
     ul.innerHTML = '';
@@ -1068,11 +1072,11 @@ const version = "20261129-153000";
       const li = document.createElement('li');
       li.className = 'layer-parent' + (all ? ' active' : '') + (some ? ' partial' : '');
       li.innerHTML = `
-        <button type="button" class="layer-caret${open ? ' open' : ''}" aria-expanded="${open}"
-          title="${escH(open ? S.hideSublayers : S.showSublayers)}" aria-label="${escH((open ? S.hideSublayers : S.showSublayers) + ': ' + node.name)}">▸</button>
         <span class="layer-dot" style="background:${layerColors[node.name] || layerColors[leaves[0]]}"></span>
         <span class="layer-name">${escH(node.name)}</span>
         <span class="layer-count">(${leaves.reduce((a, k) => a + (counts[k] || 0), 0)})</span>
+        <button type="button" class="layer-caret${open ? ' open' : ''}" aria-expanded="${open}"
+          title="${escH(open ? S.hideSublayers : S.showSublayers)}" aria-label="${escH((open ? S.hideSublayers : S.showSublayers) + ': ' + node.name)}">${CHEVRON_ICON}</button>
         <span class="layer-check">${all ? '✓' : some ? '–' : ''}</span>`;
       li.querySelector('.layer-caret').addEventListener('click', e => {
         e.stopPropagation();
