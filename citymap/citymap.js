@@ -99,8 +99,10 @@
    # version : 20261130-140000 - Double tap works on phones: the interval is measured between the moments the finger
    #                             went down (pointerdown timestamps) instead of when the handler ran, which on a phone
    #                             came too late because the first tap re-renders the map; window 400 -> 500 ms
+   # version : 20261201-113500 - Bottom table: the remarks get their own row under the name, running from the name
+   #                             column to the right edge (under km / rating / reviews / Q / P / icons)
    ========================================================================= */
-const version = "20261130-140000";
+const version = "20261201-113500";
 
 (function () {
   'use strict';
@@ -1298,6 +1300,10 @@ const version = "20261130-140000";
       (tableCols.popularity ? '<col style="width:32px">' : '') +
       '<col style="width:56px"></colgroup>';
   }
+  // Number of columns in the bottom table (Id?, name, km, rating?, reviews?, Q?, P?, icons).
+  function tableColCount() {
+    return 3 + ['id', 'rating', 'reviews', 'quality', 'popularity'].filter(k => tableCols[k]).length;
+  }
   function sortTh(key, label, title, numeric) {
     const on = sortState.key === key;
     const ind = on ? (sortState.dir > 0 ? '▲' : '▼') : '';
@@ -1427,9 +1433,11 @@ const version = "20261130-140000";
         const hasCoords = !isNaN(lat) && !isNaN(lon);
         const tr = document.createElement('tr');
         const rating = ratingOf(r), reviews = reviewsOf(r), quality = qualityOf(r), popularity = popularityOf(r);
+        const remark = String(r[F.remarks] || '').trim();
+        if (remark) tr.className = 'has-remark';
         tr.innerHTML =
           (tableCols.id ? `<td class="td-num td-id" title="${escH(r[F.id])}">${escH(r[F.id])}</td>` : '') +
-          `<td>${nameHtml(r, hasCoords)}${r[F.remarks] ? `<div class="td-remark">${escH(r[F.remarks])}</div>` : ''}</td>` +
+          `<td>${nameHtml(r, hasCoords)}</td>` +
           `<td class="td-num">${fmtKm(distanceKm(r))}</td>` +
           (tableCols.rating ? `<td class="td-num"${isNaN(rating) ? '' : ` title="${escH(withDate(S.colRatingTitle + ' ' + fmtRating(rating), r))}"`}>${fmtRating(rating)}</td>` : '') +
           (tableCols.reviews ? `<td class="td-num"${isNaN(reviews) ? '' : ` title="${escH(withDate(reviews + ' ' + S.reviewsUnit, r))}"`}>${fmtReviews(reviews)}</td>` : '') +
@@ -1437,6 +1445,14 @@ const version = "20261130-140000";
           (tableCols.popularity ? `<td class="td-num"${isNaN(popularity) ? '' : ` title="${escH(S.colPopularityTitle)}"`}>${fmtPopularity(popularity)}</td>` : '') +
           `<td class="td-actions">${rowIcons(r, hasCoords)}</td>`;
         tbody.appendChild(tr);
+        // Remarks on their own row: from the name column to the right edge, under the number columns and icons.
+        if (remark) {
+          const rr = document.createElement('tr');
+          rr.className = 'remark-row';
+          rr.innerHTML = (tableCols.id ? '<td></td>' : '') +
+            `<td colspan="${tableColCount() - (tableCols.id ? 1 : 0)}"><div class="td-remark">${escH(remark)}</div></td>`;
+          tbody.appendChild(rr);
+        }
       });
       tbl.appendChild(tbody);
       group.appendChild(tbl);
