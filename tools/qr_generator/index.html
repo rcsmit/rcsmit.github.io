@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<!-- version = "20261202-110500" -->
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR generator</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root {
+    --bg: #f4f1ec; --card: #ffffff; --ink: #1f1d1a; --muted: #6b665e;
+    --line: #ddd6cb; --accent: #b5562b; --accent-dark: #8f4220; --err: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; justify-content: center; padding: 32px 16px;
+  }
+  main { width: 100%; max-width: 900px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .wrap { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
+  @media (max-width: 780px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  h2 { font-size: 14px; margin: 22px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 0 0 6px; }
+  label.inline { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+  .field { margin-bottom: 16px; }
+  input[type=url], input[type=text], select, input[type=number], textarea {
+    width: 100%; padding: 10px 12px; font: inherit; color: inherit;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  }
+  textarea { resize: vertical; min-height: 64px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  input[type=color] { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 3px; background: #fff; cursor: pointer; }
+  input[type=color]:disabled { opacity: .4; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .msg { min-height: 20px; font-size: 13px; color: var(--err); margin: -6px 0 10px; }
+  .logo-row { display: flex; gap: 8px; align-items: center; }
+  .logo-row input[type=file] { flex: 1; font-size: 13px; min-width: 0; }
+  .logo-thumb { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 6px; object-fit: contain; background: #fff; display: none; }
+  .preview {
+    display: flex; align-items: center; justify-content: center;
+    border: 1px dashed var(--line); border-radius: 10px; min-height: 300px;
+    background: repeating-conic-gradient(#f1eee9 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+    overflow: hidden; padding: 10px;
+  }
+  .preview svg { width: 100%; height: auto; display: block; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+  .encoded { font-size: 12px; color: var(--muted); word-break: break-all; margin: 10px 0 0; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .btn-label { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 0 -2px; }
+  button {
+    font: inherit; font-weight: 600; padding: 10px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff;
+  }
+  button:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+  button.ghost { background: #fff; color: var(--accent); }
+  button.ghost:hover:not(:disabled) { background: #fbf3ee; color: var(--accent-dark); }
+  button.small { padding: 6px 10px; font-size: 13px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .full { grid-column: 1 / -1; }
+  .toast { font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 8px; text-align: center; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 13px; padding: 8px; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .seg button:hover:not(.on) { background: #fbf3ee; color: var(--accent-dark); }
+</style>
+</head>
+<body>
+<main>
+  <h1>QR generator</h1>
+  <p class="sub">Plak een URL en download de QR-code los of als kaart met tekst, in SVG of PNG.</p>
+
+  <div class="wrap">
+    <section class="card">
+      <div class="field">
+        <label for="url">URL</label>
+        <input id="url" type="url" placeholder="https://rcsmit.github.io/chiangmai/" autocomplete="off" spellcheck="false">
+        <div class="hint">Zonder https:// wordt dat er automatisch voor gezet.</div>
+      </div>
+      <div class="msg" id="msg"></div>
+
+      <div class="row field">
+        <div>
+          <label for="ecc">Foutcorrectie</label>
+          <select id="ecc">
+            <option value="L">L – 7% (kleinste code)</option>
+            <option value="M" selected>M – 15% (standaard)</option>
+            <option value="Q">Q – 25%</option>
+            <option value="H">H – 30% (met logo erop)</option>
+          </select>
+          <div class="hint" id="eccHint"></div>
+        </div>
+        <div>
+          <label for="margin">Witrand (modules)</label>
+          <input id="margin" type="number" min="0" max="10" step="1" value="4">
+          <div class="hint">4 is de officiële minimale rand.</div>
+        </div>
+      </div>
+
+      <div class="row field">
+        <div>
+          <label for="fg">Kleur code</label>
+          <input id="fg" type="color" value="#000000">
+        </div>
+        <div>
+          <label for="bg">Achtergrond</label>
+          <input id="bg" type="color" value="#ffffff">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="inline"><input id="transparent" type="checkbox"> Transparante achtergrond (alleen losse QR)</label>
+      </div>
+
+      <div class="field">
+        <label for="logo">Logo in het midden (optioneel)</label>
+        <div class="logo-row">
+          <input id="logo" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp">
+          <img id="logoThumb" class="logo-thumb" alt="">
+          <button id="logoClear" class="ghost small" type="button" disabled>Weg</button>
+        </div>
+        <div class="hint">Met een logo zet de foutcorrectie zich automatisch op H.</div>
+      </div>
+
+      <h2>Kaart (frame met tekst)</h2>
+      <div class="field">
+        <label for="cardText">Tekst</label>
+        <textarea id="cardText" rows="2">Join the
+WhatsApp group</textarea>
+        <div class="hint">Enter = nieuwe regel. Het scan-icoon en de tekst worden verticaal op elkaar gecentreerd.</div>
+      </div>
+      <div class="row field">
+        <div>
+          <label for="frameColor">Framekleur</label>
+          <input id="frameColor" type="color" value="#7a3a1e">
+        </div>
+        <div>
+          <label for="textColor">Tekst en icoon</label>
+          <input id="textColor" type="color" value="#f6efe6">
+        </div>
+      </div>
+      <div class="field">
+        <label class="inline"><input id="showIcon" type="checkbox" checked> Scan-icoon tonen</label>
+      </div>
+
+      <div class="row field">
+        <div>
+          <label for="pngsize">PNG-breedte (px)</label>
+          <input id="pngsize" type="number" min="128" max="4096" step="64" value="1024">
+        </div>
+        <div>
+          <label for="fname">Bestandsnaam</label>
+          <input id="fname" type="text" placeholder="automatisch" spellcheck="false">
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="seg" id="viewSeg">
+        <button type="button" data-view="qr" class="on">Losse QR</button>
+        <button type="button" data-view="card">Kaart</button>
+      </div>
+      <div class="preview" id="preview"><div class="empty">Nog geen URL ingevoerd</div></div>
+      <p class="encoded" id="encoded"></p>
+      <div class="btns">
+        <div class="btn-label">Losse QR</div>
+        <button id="dlSvg" disabled>SVG</button>
+        <button id="dlPng" class="ghost" disabled>PNG</button>
+        <div class="btn-label">Kaart met tekst</div>
+        <button id="dlCardSvg" disabled>SVG</button>
+        <button id="dlCardPng" class="ghost" disabled>PNG</button>
+        <button id="copySvg" class="ghost full" disabled>SVG-code kopiëren (huidige weergave)</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const version = "20261202-110500";
+
+(() => {
+  const $ = id => document.getElementById(id);
+  const els = {
+    url: $('url'), ecc: $('ecc'), eccHint: $('eccHint'), margin: $('margin'), fg: $('fg'), bg: $('bg'),
+    transparent: $('transparent'), pngsize: $('pngsize'), fname: $('fname'),
+    logo: $('logo'), logoThumb: $('logoThumb'), logoClear: $('logoClear'),
+    cardText: $('cardText'), frameColor: $('frameColor'), textColor: $('textColor'), showIcon: $('showIcon'),
+    preview: $('preview'), encoded: $('encoded'), msg: $('msg'), toast: $('toast'),
+    dlSvg: $('dlSvg'), dlPng: $('dlPng'), dlCardSvg: $('dlCardSvg'), dlCardPng: $('dlCardPng'), copySvg: $('copySvg'),
+    viewSeg: $('viewSeg')
+  };
+
+  const FONT = 'Helvetica, Arial, sans-serif';   // present on practically every system, also in design tools
+  const LOGO_FRACTION = 0.22;                     // logo width as part of the QR width (safe with ECC H)
+
+  let current = null;        // { text, matrix }
+  let logo = null;           // { dataUrl, ratio }
+  let view = 'qr';
+
+  // ── helpers ───────────────────────────────────────────────────────────────
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const num = v => Math.round(v * 100) / 100;
+
+  function normalizeUrl(raw) {
+    let s = raw.trim();
+    if (!s) return { text: '', error: '' };
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      if (/^https?:$/.test(u.protocol) && !u.hostname.includes('.') && u.hostname !== 'localhost') {
+        return { text: '', error: 'Dit lijkt geen geldig webadres (geen domein met een punt).' };
+      }
+      return { text: s, error: '' };
+    } catch (e) {
+      return { text: '', error: 'Dit is geen geldige URL.' };
+    }
+  }
+
+  function makeMatrix(text, ecc) {
+    if (typeof qrcode !== 'function') throw new Error('lib');
+    const q = qrcode(0, ecc);   // type 0 = smallest version that fits
+    q.addData(text, 'Byte');
+    q.make();
+    const n = q.getModuleCount();
+    const m = [];
+    for (let r = 0; r < n; r++) {
+      const row = [];
+      for (let c = 0; c < n; c++) row.push(q.isDark(r, c));
+      m.push(row);
+    }
+    return m;
+  }
+
+  // Dark modules as one path; (x0,y0) = top-left of the first module, s = module size
+  function qrPath(matrix, x0, y0, s) {
+    const n = matrix.length;
+    let d = '';
+    for (let r = 0; r < n; r++) {
+      let c = 0;
+      while (c < n) {
+        if (!matrix[r][c]) { c++; continue; }
+        const start = c;
+        while (c < n && matrix[r][c]) c++;
+        d += `M${num(x0 + start * s)} ${num(y0 + r * s)}h${num((c - start) * s)}v${num(s)}h${num(-(c - start) * s)}z`;
+      }
+    }
+    return d;
+  }
+
+  // Logo centred on the QR (cx, cy), with a background square so it never touches modules
+  function logoSvg(cx, cy, qrWidth, bg) {
+    if (!logo) return '';
+    const box = qrWidth * LOGO_FRACTION;
+    const pad = box * 0.12;
+    const w = logo.ratio >= 1 ? box : box * logo.ratio;
+    const h = logo.ratio >= 1 ? box / logo.ratio : box;
+    return `<rect x="${num(cx - box / 2 - pad)}" y="${num(cy - box / 2 - pad)}" width="${num(box + pad * 2)}" height="${num(box + pad * 2)}" rx="${num(pad * 1.2)}" fill="${bg}"/>` +
+      `<image x="${num(cx - w / 2)}" y="${num(cy - h / 2)}" width="${num(w)}" height="${num(h)}" preserveAspectRatio="xMidYMid meet" href="${logo.dataUrl}" xlink:href="${logo.dataUrl}"/>`;
+  }
+
+  const SVG_OPEN = (w, h, extra = '') =>
+    `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
+    `viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${extra}>`;
+
+  // ── plain QR ──────────────────────────────────────────────────────────────
+  function buildQrSvg() {
+    const { matrix } = current;
+    const margin = getMargin();
+    const n = matrix.length, total = n + margin * 2, s = 10;   // 10 px per module
+    const W = total * s;
+    const bg = els.bg.value, fg = els.fg.value;
+    const rect = els.transparent.checked ? '' : `<rect width="${W}" height="${W}" fill="${bg}"/>`;
+    return SVG_OPEN(W, W) +
+      rect +
+      `<path fill="${fg}" shape-rendering="crispEdges" d="${qrPath(matrix, margin * s, margin * s, s)}"/>` +
+      logoSvg(W / 2, W / 2, n * s, els.transparent.checked ? '#ffffff' : bg) +
+      `</svg>\n`;
+  }
+
+  // ── card: frame + white panel with QR + scan icon and text, vertically centred ──
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  function textWidth(t, size) { measureCtx.font = `600 ${size}px ${FONT}`; return measureCtx.measureText(t).width; }
+
+  function scanIcon(x, y, S, color) {
+    const sw = S * 0.075, L = S * 0.3, r = S * 0.08;   // stroke width, arm length, corner radius
+    const a = sw / 2, b = S - sw / 2;
+    const corner = (x1, y1, dx, dy) =>   // start on the vertical arm, round the corner, end on the horizontal arm
+      `M${num(x + x1)} ${num(y + y1 + dy * L)}V${num(y + y1 + dy * r)}` +
+      `Q${num(x + x1)} ${num(y + y1)} ${num(x + x1 + dx * r)} ${num(y + y1)}H${num(x + x1 + dx * L)}`;
+    const d = corner(a, a, 1, 1) + corner(b, a, -1, 1) + corner(a, b, 1, -1) + corner(b, b, -1, -1) +
+      `M${num(x + S * 0.22)} ${num(y + S / 2)}H${num(x + S * 0.78)}`;
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${num(sw)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+
+  function buildCardSvg() {
+    const { matrix } = current;
+    const margin = getMargin();
+    const n = matrix.length;
+    const W = 1000, pad = 48, panel = W - pad * 2, band = 236, H = pad + panel + band;
+    const frame = els.frameColor.value, ink = els.textColor.value, bg = els.bg.value, fg = els.fg.value;
+
+    // QR inside the panel; the quiet zone is the margin setting (at least 2 modules so the panel corners stay clear)
+    const qz = Math.max(margin, 2);
+    const s = panel / (n + qz * 2);
+    const q0 = pad + qz * s;
+
+    // Label band: icon left, text right of it, both centred on the same horizontal midline
+    const mid = pad + panel + band / 2;
+    const lines = els.cardText.value.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 4);
+    const showIcon = els.showIcon.checked;
+    const S = 118;                                   // icon size
+    const iconX = pad + 22;
+    const textX = showIcon ? iconX + S + 40 : pad + 22;
+    const maxW = W - pad - 22 - textX;
+    let size = 68;
+    const lh = () => size * 1.14;
+    while (size > 24 && (lines.some(l => textWidth(l, size) > maxW) || lines.length * lh() > band - 40)) size -= 2;
+
+    let text = '';
+    if (lines.length) {
+      const blockH = lines.length * lh();
+      // Each line is centred in its own slot; 0.355 em moves the baseline so the x-height/caps sit optically centred
+      lines.forEach((l, i) => {
+        const cy = mid - blockH / 2 + lh() * (i + 0.5);
+        text += `<text x="${num(textX)}" y="${num(cy + size * 0.355)}" font-family="${FONT}" font-weight="600" font-size="${size}" fill="${ink}">${esc(l)}</text>`;
+      });
+    }
+    const icon = showIcon ? scanIcon(iconX, mid - S / 2, S, ink) : '';
+
+    return SVG_OPEN(W, H) +
+      `<rect width="${W}" height="${H}" rx="64" fill="${frame}"/>` +
+      `<rect x="${pad}" y="${pad}" width="${panel}" height="${panel}" rx="44" fill="${bg}"/>` +
+      `<path fill="${fg}" shape-rendering="crispEdges" d="${qrPath(matrix, q0, q0, s)}"/>` +
+      logoSvg(pad + panel / 2, pad + panel / 2, n * s, bg) +
+      icon + text +
+      `</svg>\n`;
+  }
+
+  // ── UI ────────────────────────────────────────────────────────────────────
+  function getMargin() { return Math.max(0, Math.min(10, parseInt(els.margin.value, 10) || 0)); }
+
+  function fileBase(suffix) {
+    const custom = els.fname.value.trim().replace(/\.(svg|png)$/i, '');
+    if (custom) return custom.replace(/[\\/:*?"<>|]+/g, '_') + suffix;
+    try {
+      const u = new URL(current.text);
+      const path = u.pathname.replace(/^\/|\/$/g, '').replace(/[^a-z0-9]+/gi, '-');
+      return 'qr-' + (u.hostname || 'code') + (path ? '-' + path : '') + suffix;
+    } catch (e) { return 'qr-code' + suffix; }
+  }
+
+  function setButtons(on) {
+    [els.dlSvg, els.dlPng, els.dlCardSvg, els.dlCardPng, els.copySvg].forEach(b => b.disabled = !on);
+  }
+
+  function flash(t) { els.toast.textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => els.toast.textContent = '', 2500); }
+
+  function render() {
+    const { text, error } = normalizeUrl(els.url.value);
+    els.msg.textContent = error;
+    els.eccHint.textContent = logo && els.ecc.value !== 'H' ? 'Let op: met een logo is H veiliger.' : '';
+    if (!text) {
+      current = null; setButtons(false);
+      els.preview.innerHTML = `<div class="empty">${error ? 'Ongeldige URL' : 'Nog geen URL ingevoerd'}</div>`;
+      els.encoded.textContent = '';
+      return;
+    }
+    let matrix;
+    try {
+      matrix = makeMatrix(text, els.ecc.value);
+    } catch (e) {
+      current = null; setButtons(false);
+      els.preview.innerHTML = '<div class="empty"></div>';
+      els.msg.textContent = e.message === 'lib'
+        ? 'De QR-bibliotheek kon niet laden (geen internet of unpkg geblokkeerd).'
+        : 'De URL is te lang voor een QR-code. Kies foutcorrectie L of maak de URL korter.';
+      els.encoded.textContent = '';
+      return;
+    }
+    current = { text, matrix };
+    const svg = view === 'card' ? buildCardSvg() : buildQrSvg();
+    els.preview.innerHTML = svg.replace(/^<\?xml[^>]*>\s*/, '');
+    els.encoded.textContent = 'Codeert: ' + text + '  ·  ' + matrix.length + '×' + matrix.length + ' modules';
+    setButtons(true);
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function svgToPng(svg, name) {
+    const m = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    const vw = +m[1], vh = +m[2];
+    const want = Math.max(128, Math.min(4096, parseInt(els.pngsize.value, 10) || 1024));
+    const img = new Image();
+    img.onload = () => {
+      const cw = want, ch = Math.round(want * vh / vw);
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, cw, ch);
+      cv.toBlob(b => { download(b, name); flash(`PNG: ${cw}×${ch} px`); }, 'image/png');
+    };
+    img.onerror = () => flash('PNG maken lukte niet in deze browser');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  // Plain QR PNG: whole pixels per module so every edge stays sharp
+  function qrPng() {
+    if (logo) { svgToPng(buildQrSvg(), fileBase('.png')); return; }
+    const { matrix } = current;
+    const margin = getMargin();
+    const total = matrix.length + margin * 2;
+    const want = Math.max(128, Math.min(4096, parseInt(els.pngsize.value, 10) || 1024));
+    const scale = Math.max(1, Math.round(want / total));
+    const px = total * scale;
+    const cv = document.createElement('canvas'); cv.width = cv.height = px;
+    const ctx = cv.getContext('2d');
+    if (!els.transparent.checked) { ctx.fillStyle = els.bg.value; ctx.fillRect(0, 0, px, px); }
+    ctx.fillStyle = els.fg.value;
+    matrix.forEach((row, r) => row.forEach((on, c) => {
+      if (on) ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+    }));
+    cv.toBlob(b => { download(b, fileBase('.png')); flash(`PNG: ${px}×${px} px`); }, 'image/png');
+  }
+
+  els.dlSvg.addEventListener('click', () => current && download(new Blob([buildQrSvg()], { type: 'image/svg+xml' }), fileBase('.svg')));
+  els.dlPng.addEventListener('click', () => current && qrPng());
+  els.dlCardSvg.addEventListener('click', () => current && download(new Blob([buildCardSvg()], { type: 'image/svg+xml' }), fileBase('-card.svg')));
+  els.dlCardPng.addEventListener('click', () => current && svgToPng(buildCardSvg(), fileBase('-card.png')));
+
+  els.copySvg.addEventListener('click', async () => {
+    if (!current) return;
+    const svg = view === 'card' ? buildCardSvg() : buildQrSvg();
+    try { await navigator.clipboard.writeText(svg); flash('SVG-code gekopieerd'); }
+    catch (e) { flash('Kopiëren lukte niet in deze browser'); }
+  });
+
+  els.viewSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-view]');
+    if (!b) return;
+    view = b.dataset.view;
+    els.viewSeg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    render();
+  });
+
+  // Logo upload → data URL embedded in the SVG (so the file stays self-contained)
+  els.logo.addEventListener('change', () => {
+    const f = els.logo.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        logo = { dataUrl: rd.result, ratio: (img.naturalWidth || 1) / (img.naturalHeight || 1) };
+        els.logoThumb.src = rd.result; els.logoThumb.style.display = 'block';
+        els.logoClear.disabled = false;
+        els.ecc.value = 'H';
+        render();
+      };
+      img.onerror = () => flash('Dit afbeeldingsbestand kan niet gelezen worden');
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+  els.logoClear.addEventListener('click', () => {
+    logo = null; els.logo.value = '';
+    els.logoThumb.style.display = 'none'; els.logoClear.disabled = true;
+    render();
+  });
+
+  ['input', 'change'].forEach(ev =>
+    [els.url, els.ecc, els.margin, els.fg, els.bg, els.transparent, els.cardText, els.frameColor, els.textColor, els.showIcon]
+      .forEach(el => el.addEventListener(ev, render)));
+
+  // ?url=... prefills the field
+  const pre = new URLSearchParams(location.search).get('url');
+  if (pre) els.url.value = pre;
+  render();
+})();
+</script>
+</body>
+</html>

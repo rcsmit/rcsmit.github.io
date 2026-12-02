@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Golden Ratio Palette</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<!-- version = "20261129-231000" -->
+<style>
+  :root{
+    --bg:#0e0e12; --panel:#17171d; --line:#2a2a33; --text:#f2f2f5; --muted:#9a9aa8; --accent:#f29f00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:.2px}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .input-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .input-row input[type=text]{flex:1;min-width:160px;background:#0b0b0f;border:1px solid var(--line);color:var(--text);
+    font:600 1.15rem ui-monospace,Menlo,Consolas,monospace;padding:12px 14px;border-radius:10px;text-transform:uppercase}
+  .input-row input[type=color]{width:52px;height:50px;border:1px solid var(--line);border-radius:10px;background:#0b0b0f;padding:4px;cursor:pointer}
+  .btn{background:#26262f;border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+  .btn:hover{background:#30303b}
+  .err{color:#ff6b6b;font-size:.85rem;min-height:1.2em;margin-top:6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .wheel-box{display:flex;justify-content:center;align-items:center}
+  svg text{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .swatches{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .sw{border-radius:14px;padding:14px;min-height:120px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;
+      border:1px solid rgba(255,255,255,.08);transition:transform .12s}
+  .sw:hover{transform:translateY(-2px)}
+  .sw .role{font-size:.78rem;text-transform:uppercase;letter-spacing:1px;opacity:.85}
+  .sw .hex{font:700 1.25rem ui-monospace,Menlo,Consolas,monospace}
+  .sw .meta{font:.75rem ui-monospace,Menlo,Consolas,monospace;opacity:.85}
+  .formula{font:.88rem ui-monospace,Menlo,Consolas,monospace;color:#d8d8e0;margin-top:16px}
+  .formula div{padding:5px 0;border-bottom:1px dashed var(--line)}
+  .formula div:last-child{border-bottom:none}
+  .formula b{color:var(--accent)}
+  h2{font-size:1rem;margin:0 0 12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px}
+  .preview{border-radius:16px;overflow:hidden;margin-top:16px;border:1px solid var(--line)}
+  .pv-head{padding:22px 22px 18px}
+  .pv-head h3{margin:0 0 6px;font-size:1.4rem}
+  .pv-head p{margin:0 0 14px;max-width:520px}
+  .pv-btn{display:inline-block;padding:10px 18px;border-radius:999px;font-weight:700;border:none;cursor:default}
+  .pv-body{padding:18px 22px;display:flex;gap:12px;flex-wrap:wrap}
+  .pv-card{flex:1;min-width:150px;border-radius:12px;padding:14px}
+  .pv-card strong{display:block;margin-bottom:4px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#26262f;border:1px solid var(--line);
+    padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;font-size:.9rem}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .note{color:var(--muted);font-size:.8rem;margin-top:12px}
+  .opt{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.88rem;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Golden Ratio Palette</h1>
+  <p class="sub">Enter a main colour. Accent = hue −137.5°, Complementary = saturation −61.8% &amp; brightness 81%, Contrast = main brightness × 0.382.</p>
+
+  <div class="panel">
+    <div class="input-row">
+      <input id="hexInput" type="text" value="#00B2A9" maxlength="7" spellcheck="false" aria-label="Hex colour">
+      <input id="picker" type="color" value="#00b2a9" aria-label="Colour picker">
+      <button class="btn" id="randomBtn">Random</button>
+      <button class="btn" id="copyAllBtn">Copy all</button>
+    </div>
+    <div class="err" id="err"></div>
+    <label class="opt">Accent saturation &amp; brightness:
+      <select id="accentMode" style="background:#0b0b0f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px">
+        <option value="video" selected>Like the video (S 100%, B 95%)</option>
+        <option value="keep">Same as main colour</option>
+        <option value="full">Full (S 100%, B 100%)</option>
+      </select></label>
+    <label class="opt"><input type="checkbox" id="roundHsb" checked> Round HSB to whole numbers (like Photoshop/Figma, matches the video exactly)</label>
+  </div>
+
+  <div class="grid">
+    <div class="panel wheel-box">
+      <svg id="wheel" viewBox="0 0 340 340" width="100%" style="max-width:340px" role="img" aria-label="Colour wheel"></svg>
+    </div>
+    <div class="panel">
+      <h2>Palette</h2>
+      <div class="swatches" id="swatches"></div>
+      <h2 style="margin-top:16px">Extra colours</h2>
+      <div class="swatches" id="swatchesExtra"></div>
+      <div class="formula" id="formula"></div>
+    </div>
+  </div>
+
+  <div class="preview" id="preview">
+    <div class="pv-head" id="pvHead">
+      <h3>Preview heading</h3>
+      <p>How the four colours work together in a simple layout: main as background, accent for actions, complementary and contrast for surfaces and text.</p>
+      <span class="pv-btn" id="pvBtn">Call to action</span>
+    </div>
+    <div class="pv-body" id="pvBody">
+      <div class="pv-card" id="pvCard1"><strong>Card one</strong>Contrast surface with complementary text.</div>
+      <div class="pv-card" id="pvCard2"><strong>Card two</strong>Main surface with complementary text.</div>
+      <div class="pv-card" id="pvCard3"><strong>Card three</strong>Accent light surface, accent dark text, accent 2 tag.<br><span id="pvTag" style="display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:700">New</span></div>
+    </div>
+  </div>
+  <p class="note">Click a swatch to copy its hex code. Colours use the HSB (HSV) model, so “brightness” = V.</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const version = "20261129-231000";
+
+const PHI = 1.618;
+const GOLDEN_ANGLE = 360 - 360 / PHI; // ≈ 137.5°
+const ROTATION = -137.5;
+const DESAT = 0.618;      // bleach −61.8%
+const COMP_V = 0.81;      // brightness 81%
+const CONTRAST_MUL = 0.382;
+
+const $ = id => document.getElementById(id);
+
+function normHex(s){
+  s = s.trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(s)) s = s.split("").map(c => c + c).join("");
+  if (!/^[0-9a-f]{6}$/i.test(s)) return null;
+  return "#" + s.toUpperCase();
+}
+function hexToRgb(h){ const n = parseInt(h.slice(1),16); return {r:(n>>16)&255,g:(n>>8)&255,b:n&255}; }
+function rgbToHex({r,g,b}){ return "#" + [r,g,b].map(v => Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,"0")).join("").toUpperCase(); }
+function rgbToHsv({r,g,b}){
+  r/=255; g/=255; b/=255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b), d = max - min;
+  let h = 0;
+  if (d){
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return {h, s: max ? d / max : 0, v: max};
+}
+function hsvToRgb({h,s,v}){
+  h = ((h % 360) + 360) % 360;
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  let r=0,g=0,b=0;
+  if (h < 60) [r,g,b] = [c,x,0];
+  else if (h < 120) [r,g,b] = [x,c,0];
+  else if (h < 180) [r,g,b] = [0,c,x];
+  else if (h < 240) [r,g,b] = [0,x,c];
+  else if (h < 300) [r,g,b] = [x,0,c];
+  else [r,g,b] = [c,0,x];
+  return {r:(r+m)*255, g:(g+m)*255, b:(b+m)*255};
+}
+function luminance({r,g,b}){
+  const f = c => { c/=255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+  return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b);
+}
+function textOn(hex){ return luminance(hexToRgb(hex)) > 0.35 ? "#111111" : "#FFFFFF"; }
+const deg = n => (Math.round(n * 10) / 10).toFixed(1) + "°";
+const pct = n => (Math.round(n * 1000) / 10).toFixed(1) + "%";
+
+function buildPalette(hex){
+  const round = $("roundHsb").checked;
+  const r1 = n => round ? Math.round(n) : n;          // whole degrees
+  const rp = n => round ? Math.round(n * 100) / 100 : n; // whole percent
+  const raw = rgbToHsv(hexToRgb(hex));
+  const mainHsv = {h: r1(raw.h), s: rp(raw.s), v: rp(raw.v)};
+  const accH = ((mainHsv.h + ROTATION) % 360 + 360) % 360;
+  const mode = $("accentMode").value;
+  const accHsv = mode === "keep" ? {h: accH, s: mainHsv.s, v: mainHsv.v}
+               : mode === "full" ? {h: accH, s: 1, v: 1}
+               : {h: accH, s: 1, v: 0.95};
+  const compHsv = {h: mainHsv.h, s: rp(mainHsv.s * (1 - DESAT)), v: COMP_V};
+  const contHsv = {h: mainHsv.h, s: mainHsv.s, v: rp(mainHsv.v * CONTRAST_MUL)};
+  const mk = (role, hsv) => ({role, hsv, hex: rgbToHex(hsvToRgb(hsv))});
+  return [
+    {role: "Main", hsv: mainHsv, hex},
+    mk("Accent", accHsv),
+    mk("Complementary", compHsv),
+    mk("Contrast", contHsv),
+    // extras: same golden-ratio rules applied further
+    mk("Accent 2", {h: ((accH + ROTATION) % 360 + 360) % 360, s: accHsv.s, v: accHsv.v}),
+    mk("Accent light", {h: accH, s: rp(accHsv.s * (1 - DESAT)), v: COMP_V}),
+    mk("Accent dark", {h: accH, s: accHsv.s, v: rp(accHsv.v * CONTRAST_MUL)}),
+    mk("Neutral", {h: mainHsv.h, s: rp(mainHsv.s * CONTRAST_MUL * CONTRAST_MUL), v: rp(1 - (1 - COMP_V) * CONTRAST_MUL)})
+  ];
+}
+
+function polar(cx, cy, r, angDeg){
+  const a = (angDeg - 90) * Math.PI / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+}
+
+function drawWheel(pal){
+  const svg = $("wheel"), cx = 170, cy = 170, rOut = 128, rIn = 92, rMid = (rOut + rIn) / 2;
+  let s = "";
+  // hue ring from 72 segments
+  for (let i = 0; i < 72; i++){
+    const a0 = i * 5, a1 = a0 + 5.4;
+    const [x0,y0] = polar(cx,cy,rOut,a0), [x1,y1] = polar(cx,cy,rOut,a1);
+    const [x2,y2] = polar(cx,cy,rIn,a1), [x3,y3] = polar(cx,cy,rIn,a0);
+    const col = rgbToHex(hsvToRgb({h:a0+2.5,s:1,v:1}));
+    s += `<path d="M${x0},${y0} A${rOut},${rOut} 0 0 1 ${x1},${y1} L${x2},${y2} A${rIn},${rIn} 0 0 0 ${x3},${y3} Z" fill="${col}"/>`;
+  }
+  // ticks + labels
+  for (let a = 0; a < 360; a += 10){
+    const major = a % 30 === 0;
+    const [x0,y0] = polar(cx,cy,rOut+6,a), [x1,y1] = polar(cx,cy,rOut+(major?18:11),a);
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#bbb" stroke-width="${major?1.6:1}"/>`;
+    if (major){
+      const [tx,ty] = polar(cx,cy,rOut+30,a);
+      s += `<text x="${tx}" y="${ty}" fill="#ddd" font-size="10" text-anchor="middle" dominant-baseline="middle">${a}°</text>`;
+    }
+  }
+  const main = pal[0], acc = pal[1], acc2 = pal[4];
+  // arrow arc (counter-clockwise from main to accent, 137.5°)
+  const rArc = rIn - 14, start = main.hsv.h, end = main.hsv.h + ROTATION;
+  const [ax0,ay0] = polar(cx,cy,rArc,start), [ax1,ay1] = polar(cx,cy,rArc,end);
+  s += `<defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs>`;
+  s += `<path d="M${ax0},${ay0} A${rArc},${rArc} 0 0 0 ${ax1},${ay1}" fill="none" stroke="#fff" stroke-width="3" marker-end="url(#arr)"/>`;
+  // center text
+  s += `<text x="${cx}" y="${cy-6}" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">${ROTATION}°</text>`;
+  s += `<text x="${cx}" y="${cy+16}" fill="#9a9aa8" font-size="10" text-anchor="middle">${deg(main.hsv.h)} → ${deg(acc.hsv.h)}</text>`;
+  // dots
+  [[acc2,10,2],[main,15,3],[acc,15,3]].forEach(([c,r,w]) => {
+    const [x,y] = polar(cx,cy,rMid,c.hsv.h);
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.hex}" stroke="#fff" stroke-width="${w}"/>`;
+  });
+  s += `<text x="${cx}" y="18" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">${main.hex} → ${acc.hex}</text>`;
+  svg.innerHTML = s;
+}
+
+function render(hex){
+  const pal = buildPalette(hex);
+  // swatches
+  const swHtml = c => {
+    const rgb = hexToRgb(c.hex);
+    return `<div class="sw" data-hex="${c.hex}" style="background:${c.hex};color:${textOn(c.hex)}" title="Click to copy">
+      <div class="role">${c.role}</div>
+      <div><div class="hex">${c.hex}</div>
+      <div class="meta">RGB ${rgb.r}, ${rgb.g}, ${rgb.b}<br>HSB ${deg(c.hsv.h)}, ${pct(c.hsv.s)}, ${pct(c.hsv.v)}</div></div>
+    </div>`;
+  };
+  $("swatches").innerHTML = pal.slice(0, 4).map(swHtml).join("");
+  $("swatchesExtra").innerHTML = pal.slice(4).map(swHtml).join("");
+  document.querySelectorAll(".sw").forEach(el => el.addEventListener("click", () => copy(el.dataset.hex)));
+
+  const [m,a,c,k,a2,al,ad,n] = pal;
+  $("formula").innerHTML = `
+    <div>Golden angle: 360 − 360 ÷ ${PHI} = <b>${GOLDEN_ANGLE.toFixed(1)}°</b></div>
+    <div>Accent hue: ${deg(m.hsv.h)} − 137.5° = <b>${deg(a.hsv.h)}</b></div>
+    <div>Complementary: S ${pct(m.hsv.s)} × 0.382 = <b>${pct(c.hsv.s)}</b>, B = <b>81%</b></div>
+    <div>Contrast: main B ${pct(m.hsv.v)} × 0.382 = <b>${pct(k.hsv.v)}</b> (S ${pct(k.hsv.s)})</div>
+    <div>Accent 2: ${deg(a.hsv.h)} − 137.5° = <b>${deg(a2.hsv.h)}</b></div>
+    <div>Accent light: S ${pct(a.hsv.s)} × 0.382 = <b>${pct(al.hsv.s)}</b>, B = <b>81%</b></div>
+    <div>Accent dark: B ${pct(a.hsv.v)} × 0.382 = <b>${pct(ad.hsv.v)}</b></div>
+    <div>Neutral: S × 0.382² = <b>${pct(n.hsv.s)}</b>, B = 100% − 19% × 0.382 = <b>${pct(n.hsv.v)}</b></div>`;
+  document.documentElement.style.setProperty("--accent", a.hex);
+
+  drawWheel(pal);
+
+  // preview
+  $("pvHead").style.background = m.hex; $("pvHead").style.color = textOn(m.hex);
+  $("pvBtn").style.background = a.hex; $("pvBtn").style.color = textOn(a.hex);
+  $("pvCard1").style.background = k.hex; $("pvCard1").style.color = c.hex;
+  $("pvCard2").style.background = m.hex; $("pvCard2").style.color = c.hex;
+  $("pvCard2").style.border = `2px solid ${a.hex}`;
+  $("pvCard3").style.background = al.hex; $("pvCard3").style.color = ad.hex;
+  $("pvTag").style.background = a2.hex; $("pvTag").style.color = textOn(a2.hex);
+  $("pvBody").style.background = n.hex;
+
+  window.__palette = pal;
+}
+
+function apply(raw, fromPicker){
+  const hex = normHex(raw);
+  if (!hex){ $("err").textContent = "Enter a valid hex code, e.g. #00B2A9 or 0BA"; return; }
+  $("err").textContent = "";
+  if (!fromPicker) $("picker").value = hex.toLowerCase();
+  else $("hexInput").value = hex;
+  render(hex);
+  try { history.replaceState(null, "", "#" + hex.slice(1)); } catch(e){}
+}
+
+function copy(text){
+  const done = () => toast("Copied " + (text.length > 8 ? "palette" : text));
+  if (navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch(e){ toast("Copy failed"); }
+  ta.remove();
+}
+let tId;
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tId); tId = setTimeout(() => t.classList.remove("show"), 1400); }
+
+$("hexInput").addEventListener("input", e => { if (normHex(e.target.value)) apply(e.target.value); });
+$("hexInput").addEventListener("change", e => apply(e.target.value));
+$("hexInput").addEventListener("keydown", e => { if (e.key === "Enter") apply(e.target.value); });
+$("picker").addEventListener("input", e => apply(e.target.value, true));
+$("accentMode").addEventListener("change", () => apply($("hexInput").value));
+$("roundHsb").addEventListener("change", () => apply($("hexInput").value));
+$("randomBtn").addEventListener("click", () => {
+  const hex = rgbToHex(hsvToRgb({h: Math.random()*360, s: 0.55 + Math.random()*0.45, v: 0.5 + Math.random()*0.45}));
+  $("hexInput").value = hex; apply(hex);
+});
+$("copyAllBtn").addEventListener("click", () => {
+  if (!window.__palette) return;
+  copy(window.__palette.map(c => `${c.role}: ${c.hex}`).join("\n"));
+});
+
+const fromUrl = normHex(location.hash || "");
+if (fromUrl) $("hexInput").value = fromUrl;
+apply($("hexInput").value);
+</script>
+</body>
+</html>
