@@ -101,8 +101,19 @@
    #                             came too late because the first tap re-renders the map; window 400 -> 500 ms
    # version : 20261201-113500 - Bottom table: the remarks get their own row under the name, running from the name
    #                             column to the right edge (under km / rating / reviews / Q / P / icons)
+   # version : 20261202-001500 - "Map style" dropdown and "Status" dropdown are off unless switched on in the city's
+   #                             index.html (showMapStyle / showStatus). New optional "Filters" panel (showFilters,
+   #                             folded by default): min/max Google rating, min/max number of reviews and the Region
+   #                             dropdown; deeplinks ?minrating= &maxrating= &minreviews= &maxreviews=
+   # version : 20261202-002000 - Region only exists inside the Filters panel (no Filters panel = no Region dropdown);
+   #                             ?filters=1 / ?filters=0 in the address overrules showFilters from index.html
+   # version : 20261202-101500 - Settings of all cities can live in one file, citymap/cities.js
+   #                             (window.CITYMAP_CITIES = { _all: {...}, rome: {...}, ... }). The city is picked with
+   #                             window.CITYMAP_CITY or, without it, the folder name. An inline window.CITYMAP_CONFIG
+   #                             still works and is applied on top
+   # version : 20261202-102500 - The settings file is renamed citymap/config.js (was cities.js)
    ========================================================================= */
-const version = "20261201-113500";
+const version = "20261202-102500";
 
 (function () {
   'use strict';
@@ -160,6 +171,9 @@ const version = "20261201-113500";
     referencePoints: { name: 'Reference points', points: [] },   // extra SVG layer, e.g. moat corners: [{ name, lat, lon }]
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
+    showMapStyle: false,        // true = "Map style" dropdown in the sidebar; false = always `defaultBasemap`
+    showStatus: false,          // true = "Status" dropdown (from the sheet's Status column)
+    showFilters: false,         // true = folding "Filters" panel: min/max rating, min/max reviews and the Region dropdown
     strings: {
       searchLabel: 'Search',
       searchPlaceholder: 'Filter by name, address, remarks…',
@@ -230,6 +244,14 @@ const version = "20261201-113500";
       statusAll: 'ALL',
       regionLabel: 'Region',
       regionAll: 'ALL',
+      filtersLabel: 'Filters',
+      filtersActive: '{n} active',
+      filterRating: 'Google rating (★ 0–5)',
+      filterReviews: 'Number of reviews',
+      filterMin: 'min',
+      filterMax: 'max',
+      filterTo: 'to',
+      filterReset: 'Clear filters',
       locateTitle: 'Show my location',
       resetViewTitle: 'Show all places',
       locating: 'Finding your location…',
@@ -258,7 +280,26 @@ const version = "20261201-113500";
     });
     return out;
   }
-  const cfg = deepMerge(DEFAULTS, window.CITYMAP_CONFIG || {});
+  // Settings: DEFAULTS -> config.js `_all` -> config.js block of this city -> inline CITYMAP_CONFIG -> URL.
+  // The city is window.CITYMAP_CITY, or the folder name of the page (/chiangmai/ -> "chiangmai").
+  function folderName() {
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    if (parts.length && /\.[a-z0-9]+$/i.test(parts[parts.length - 1])) parts.pop();   // .../chiangmai/index.html
+    try { return decodeURIComponent(parts[parts.length - 1] || ''); } catch (e) { return parts[parts.length - 1] || ''; }
+  }
+  const CITIES = isPlainObject(window.CITYMAP_CITIES) ? window.CITYMAP_CITIES : {};
+  const CITY_KEY = String(window.CITYMAP_CITY || folderName()).trim();
+  const CITY_FOUND = Object.keys(CITIES).find(k => k !== '_all' && k.toLowerCase() === CITY_KEY.toLowerCase());
+  const cfg = [CITIES._all, CITY_FOUND && CITIES[CITY_FOUND], window.CITYMAP_CONFIG]
+    .reduce((acc, extra) => deepMerge(acc, extra || {}), DEFAULTS);
+  // ?filters=1 (true/on/yes) or ?filters=0 (false/off/no) overrules showFilters from index.html.
+  const FILTERS_URL = (() => {
+    const v = String(new URLSearchParams(window.location.search).get('filters') || '').trim().toLowerCase();
+    if (['1', 'true', 'on', 'yes'].includes(v)) return '1';
+    if (['0', 'false', 'off', 'no'].includes(v)) return '0';
+    return '';
+  })();
+  if (FILTERS_URL) cfg.showFilters = FILTERS_URL === '1';
   const S = cfg.strings;
   const F = cfg.fields;
 
@@ -439,14 +480,14 @@ const version = "20261201-113500";
           <div class="section-label">${escH(S.searchLabel)}</div>
           <input id="search-input" type="text" placeholder="${escH(S.searchPlaceholder)}" />
 
-          ${F.status ? `<div id="status-wrap" style="display:none">
+          ${cfg.showStatus && F.status ? `<div id="status-wrap" style="display:none">
             <div class="section-label">${escH(S.statusLabel)}</div>
             <select id="status-select" class="side-select"></select>
           </div>` : ''}
 
-          <div class="section-label">${escH(S.mapStyle)}</div>
-          <select id="basemap-select"></select>
-          <label id="names-row"><input type="checkbox" id="names-toggle" /> <span>${escH(S.showNames)}</span></label>
+          ${cfg.showMapStyle ? `<div class="section-label">${escH(S.mapStyle)}</div>
+          <select id="basemap-select"></select>` : ''}
+          <label id="names-row"${cfg.showMapStyle ? '' : ' class="no-style"'}><input type="checkbox" id="names-toggle" /> <span>${escH(S.showNames)}</span></label>
 
           <div class="section-label with-badge">${escH(S.layers)} <span id="count-badge"></span></div>
           <div id="sel-controls">
@@ -454,10 +495,7 @@ const version = "20261201-113500";
             <button class="sel-btn" id="btn-deselect-all" type="button">${escH(S.deselectAll)}</button>
           </div>
           <ul id="layer-list"></ul>
-          ${F.region ? `<div id="region-wrap" style="display:none">
-            <div class="section-label">${escH(S.regionLabel)}</div>
-            <select id="region-select" class="side-select"></select>
-          </div>` : ''}
+          ${cfg.showFilters ? filterPanelHtml() : ''}
           <div id="loading-msg">${escH(S.loading)}</div>
           <button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>
           ${cfg.svgExport ? `<button id="svg-btn" class="side-btn" type="button" title="${escH(S.svgTitle)}">${escH(S.svgButton)}</button>` : ''}
@@ -488,11 +526,39 @@ const version = "20261201-113500";
         </div>
       </div>` : ''}`;
     const sel = document.getElementById('basemap-select');
-    Object.keys(BASEMAPS).forEach(key => {
+    if (sel) Object.keys(BASEMAPS).forEach(key => {
       const o = document.createElement('option');
       o.value = key; o.textContent = BASEMAPS[key].label;
       sel.appendChild(o);
     });
+  }
+
+  // Region dropdown (options follow the active layers); only inside the Filters panel.
+  function regionHtml() {
+    return F.region ? `<div id="region-wrap" style="display:none">
+            <div class="section-label">${escH(S.regionLabel)}</div>
+            <select id="region-select" class="side-select"></select>
+          </div>` : '';
+  }
+  // Folding "Filters" panel (closed on load): rating and review ranges + Region. Rows without data stay hidden.
+  function filterPanelHtml() {
+    const range = (id, label, step, max) => `<div id="${id}-row" class="filter-row" style="display:none">
+              <div class="section-label">${escH(label)}</div>
+              <div class="range-inputs">
+                <input type="number" id="${id}-min" inputmode="decimal" min="0"${max ? ` max="${max}"` : ''} step="${step}" placeholder="${escH(S.filterMin)}" aria-label="${escH(label + ' ' + S.filterMin)}" />
+                <span>${escH(S.filterTo)}</span>
+                <input type="number" id="${id}-max" inputmode="decimal" min="0"${max ? ` max="${max}"` : ''} step="${step}" placeholder="${escH(S.filterMax)}" aria-label="${escH(label + ' ' + S.filterMax)}" />
+              </div>
+            </div>`;
+    return `<details id="filter-panel" style="display:none">
+            <summary><span>${escH(S.filtersLabel)}</span> <span id="filter-badge"></span><svg class="filter-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+            <div id="filter-body">
+              ${range('f-rating', S.filterRating, '0.1', '5')}
+              ${range('f-reviews', S.filterReviews, '1', '')}
+              ${regionHtml()}
+              <button id="filter-reset" class="sel-btn" type="button">${escH(S.filterReset)}</button>
+            </div>
+          </details>`;
   }
 
   // Loading screen, shown immediately: only inline styles, so it needs no stylesheet. buildShell() replaces it.
@@ -788,11 +854,12 @@ const version = "20261201-113500";
     } else {
       basemapLayer = L.maplibreGL({ style, preserveDrawingBuffer: true }).addTo(map);  // buffer kept so the canvas is printable
     }
-    try { localStorage.setItem(cfg.storageKey + '-basemap', key); } catch (e) {}
+    if (cfg.showMapStyle) { try { localStorage.setItem(cfg.storageKey + '-basemap', key); } catch (e) {} }
   }
 
   function initBasemap() {
     const select = document.getElementById('basemap-select');
+    if (!select) { setBasemap(cfg.defaultBasemap); return; }   // no dropdown: always the city's default basemap
     let saved = cfg.defaultBasemap;
     try { saved = localStorage.getItem(cfg.storageKey + '-basemap') || saved; } catch (e) {}
     if (LEGACY_BASEMAP_KEYS[saved]) saved = LEGACY_BASEMAP_KEYS[saved];
@@ -1565,9 +1632,11 @@ const version = "20261201-113500";
     const base = cfg.qr.url || (window.location.origin + window.location.pathname);
     const u = new URL(base, window.location.href);
     u.search = '';
+    if (FILTERS_URL) u.searchParams.set('filters', FILTERS_URL);   // the QR opens the map with the same panel setting
     if (activeLayers.size) u.searchParams.set('layer', activeLayerParam());
     if (currentStatus()) u.searchParams.set('status', currentStatus());
     if (currentRegion()) u.searchParams.set('region', currentRegion());
+    Object.keys(RANGE_PARAMS).forEach(id => { const v = rangeValue(id); if (!isNaN(v)) u.searchParams.set(RANGE_PARAMS[id], String(v)); });
     return u.href;
   }
 
@@ -1833,18 +1902,94 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function printMap() { preparePrint(); setTimeout(() => window.print(), 1200); }
 
   // ── SEARCH, DEEPLINKS, RENDER ───────────────────────────────────────────────
-  // Filtering happens in two steps:
-  //   1. search + status            -> baseData  (decides which layers are listed)
-  //   2. region (on the active layers) -> filteredData (markers, list, counts, print)
+  // Filtering happens in three steps:
+  //   1. search + status                 -> baseData  (decides which layers are listed)
+  //   2. rating / review ranges          -> rangeData (Filters panel; decides the Region options)
+  //   3. region (on the active layers)   -> filteredData (markers, list, counts, print)
+  let rangeData = [];
   function applySearch() {
     const q = document.getElementById('search-input').value.toLowerCase();
     const keys = [F.category, F.sublayer, F.name, F.address, F.website, F.remarks, F.status, F.region].filter(Boolean);
     const st = currentStatus();
     const rows = st ? allData.filter(r => (r[F.status] || '') === st) : allData;
     baseData = q ? rows.filter(r => keys.some(k => (r[k] || '').toLowerCase().includes(q))) : [...rows];
+    rangeData = applyRanges(baseData);
     updateRegionOptions();
     const rg = currentRegion();
-    filteredData = rg ? baseData.filter(r => (r[F.region] || '') === rg) : [...baseData];
+    filteredData = rg ? rangeData.filter(r => (r[F.region] || '') === rg) : [...rangeData];
+    updateFilterBadge();
+  }
+
+  // ── FILTERS PANEL (rating / reviews ranges) ─────────────────────────────────
+  // An empty box = no limit. A place without a rating (or review count) is hidden as soon as a limit on that
+  // value is set. min > max is read as the range between the two (the boxes are not corrected while typing).
+  const RANGE_PARAMS = { 'f-rating-min': 'minrating', 'f-rating-max': 'maxrating', 'f-reviews-min': 'minreviews', 'f-reviews-max': 'maxreviews' };
+  function rangeValue(id) {
+    const el = document.getElementById(id);
+    if (!el || el.closest('.filter-row').style.display === 'none') return NaN;
+    return toFloat(String(el.value).trim());
+  }
+  function rangeOf(prefix) {
+    let lo = rangeValue(prefix + '-min'), hi = rangeValue(prefix + '-max');
+    if (!isNaN(lo) && !isNaN(hi) && lo > hi) [lo, hi] = [hi, lo];
+    return { lo, hi, on: !isNaN(lo) || !isNaN(hi) };
+  }
+  function inRange(v, rg) {
+    if (!rg.on) return true;
+    if (isNaN(v)) return false;
+    return (isNaN(rg.lo) || v >= rg.lo) && (isNaN(rg.hi) || v <= rg.hi);
+  }
+  function applyRanges(rows) {
+    if (!cfg.showFilters) return [...rows];
+    const rt = rangeOf('f-rating'), rv = rangeOf('f-reviews');
+    if (!rt.on && !rv.on) return [...rows];
+    return rows.filter(r => inRange(ratingOf(r), rt) && inRange(reviewsOf(r), rv));
+  }
+  function activeFilterCount() {
+    if (!cfg.showFilters) return 0;
+    return Object.keys(RANGE_PARAMS).filter(id => !isNaN(rangeValue(id))).length + (currentRegion() ? 1 : 0);
+  }
+  function updateFilterBadge() {
+    const badge = document.getElementById('filter-badge');
+    if (!badge) return;
+    const n = activeFilterCount();
+    badge.textContent = n ? S.filtersActive.replace('{n}', n) : '';
+    badge.style.display = n ? '' : 'none';
+    document.getElementById('filter-reset').style.display = n ? '' : 'none';
+  }
+  // The panel is only shown when it has something in it: a rating row, a review row or a visible Region dropdown.
+  function updateFilterPanelVisibility() {
+    const panel = document.getElementById('filter-panel');
+    if (!panel) return;
+    const shown = id => { const el = document.getElementById(id); return el && el.style.display !== 'none'; };
+    panel.style.display = (shown('f-rating-row') || shown('f-reviews-row') || shown('region-wrap')) ? '' : 'none';
+  }
+  // Called once the sheet is loaded and the rating / review columns are known.
+  function initRangeFilters() {
+    const panel = document.getElementById('filter-panel');
+    if (!panel) return;
+    document.getElementById('f-rating-row').style.display = tableCols.rating ? '' : 'none';
+    document.getElementById('f-reviews-row').style.display = tableCols.reviews ? '' : 'none';
+    const params = new URLSearchParams(window.location.search);
+    let fromUrl = !!params.get('region');
+    let timer = null;
+    Object.keys(RANGE_PARAMS).forEach(id => {
+      const el = document.getElementById(id);
+      const v = toFloat(String(params.get(RANGE_PARAMS[id]) || '').trim());
+      if (!isNaN(v) && el.closest('.filter-row').style.display !== 'none') { el.value = String(v); fromUrl = true; }
+      // Typing: wait until the visitor pauses; leaving the box or pressing Enter applies at once.
+      el.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => render(true), 450); });
+      el.addEventListener('change', () => { clearTimeout(timer); render(true); });
+    });
+    document.getElementById('filter-reset').addEventListener('click', () => {
+      clearTimeout(timer);
+      Object.keys(RANGE_PARAMS).forEach(id => { document.getElementById(id).value = ''; });
+      const sel = document.getElementById('region-select');
+      if (sel) sel.value = '';
+      render(true);
+    });
+    if (fromUrl) panel.open = true;   // a deeplinked filter is visible straight away
+    updateFilterPanelVisibility();
   }
 
   // Region options are the regions of the places in the active layers (after search + status), with counts.
@@ -1853,7 +1998,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function updateRegionOptions() {
     const sel = document.getElementById('region-select');
     if (!sel || !F.region) return;
-    const rows = baseData.filter(r => activeLayers.has(r._lk));
+    const rows = rangeData.filter(r => activeLayers.has(r._lk));
     const counts = new Map();
     rows.forEach(r => { const v = r[F.region]; if (v) counts.set(v, (counts.get(v) || 0) + 1); });
     const values = [...counts.keys()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
@@ -1873,6 +2018,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     });
     sel.value = current;
     document.getElementById('region-wrap').style.display = values.length ? 'block' : 'none';
+    updateFilterPanelVisibility();
   }
 
   // Selected value of the Status / Region dropdowns ('' = ALL).
@@ -1930,7 +2076,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function initFilters() {
     resolveFieldName('status');
     resolveFieldName('region');
-    initFilterSelect(F.status, 'status-select', 'status-wrap', S.statusAll, 'status');
+    if (cfg.showStatus) initFilterSelect(F.status, 'status-select', 'status-wrap', S.statusAll, 'status');
     const regionSel = document.getElementById('region-select');
     if (regionSel) {
       pendingRegion = new URLSearchParams(window.location.search).get('region');
@@ -1975,6 +2121,10 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     params.delete('layers');
     currentStatus() ? params.set('status', currentStatus()) : params.delete('status');
     currentRegion() ? params.set('region', currentRegion()) : params.delete('region');
+    Object.keys(RANGE_PARAMS).forEach(id => {
+      const v = rangeValue(id);
+      isNaN(v) ? params.delete(RANGE_PARAMS[id]) : params.set(RANGE_PARAMS[id], String(v));
+    });
     history.replaceState(null, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
   }
 
@@ -2128,6 +2278,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       resolveFieldAny('reviews');
       resolveFieldAny('ratingDate');
       detectTableCols();
+      initRangeFilters();
 
       const wanted = getLayersFromURL();
       if (wanted) {
@@ -2153,6 +2304,11 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   }
 
   async function boot() {
+    if (!CITY_FOUND && !isPlainObject(window.CITYMAP_CONFIG)) {
+      return showFatal(Object.keys(CITIES).length
+        ? `city "${CITY_KEY}" not found in citymap/config.js (set window.CITYMAP_CITY or add a block with that name).`
+        : 'no settings found: load citymap/config.js before citymap.js, or set window.CITYMAP_CONFIG.');
+    }
     if (!Array.isArray(cfg.center) || cfg.center.length !== 2 || cfg.center.some(v => typeof v !== 'number' || isNaN(v))) {
       return showFatal('"center" must be [latitude, longitude].');
     }

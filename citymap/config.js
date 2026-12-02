@@ -1,0 +1,460 @@
+/* version = "20261202-102500"
+   config.js — settings of every city map in one file.
+   Each city's index.html only says which city it is:
+       <script>window.CITYMAP_CITY = "chiangmai";</script>
+       <script src="../citymap/config.js"></script>
+       <script src="../citymap/citymap.js"></script>
+   (without CITYMAP_CITY the folder name is used: /chiangmai/ -> "chiangmai").
+
+   Order in which settings are applied (later wins):
+       defaults in citymap.js  ->  _all (below)  ->  the city's own block  ->  optional window.CITYMAP_CONFIG
+       in that city's index.html  ->  URL parameters such as ?filters=1
+   Every key is documented in README.md.
+   ⚠ One typo in this file (a missing comma or bracket) stops ALL city maps. Check the browser console after editing.
+
+   version history
+   # version : 20261202-101500 - Initial version: the configs of rome, berlin, hamburg, danang and chiangmai moved here
+                                 from their index.html files
+   # version : 20261202-102500 - File renamed from cities.js to config.js
+*/
+window.CITYMAP_CITIES = {
+  // ══ settings shared by every city (a city's own block overrules them) ══════
+  _all: {
+    // e.g. showFilters: true, allMapsLink: { url: "https://rcsmit.github.io/citymap/", text: "ALL CITYMAPS" }
+  },
+
+  // ══ rome ═══════════════════════════════════════════════════════════════════
+  rome: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "Renato in Rome",
+    accentWord: "in",                           // shown in italic gold in the title
+    tagline: "A curated map of the Eternal City",
+    city:"Rome",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [41.9028, 12.4964],                 // [lat, lon]
+    zoom: 12,
+
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_ROME",
+      layersTab: "L_ROME"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    theme: {
+      cream:          "#faf6f0",   // page + input background
+      warmWhite:      "#fffdf9",   // sidebar + table background
+      accent:         "#c0533a",   // buttons, links, checkmarks (terracotta)
+      accentDark:     "#a8432c",   // accent on hover
+      gold:           "#c9963e",   // italic word in the title, tooltip heading
+      deep:           "#1a1208",   // header background, main text
+      muted:          "#6b5c4a",   // secondary text
+      border:         "#e2d9cc",
+      disclaimerBg:   "#fdf5ec",
+      disclaimerText: "#8a6a4a",
+      warnBg:         "#fdf0e8",   // "layer not found" banner
+      warnBorder:     "#e8b89a",
+      warnText:       "#94502c",
+      popupWarn:      "#b06030"
+    },
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "All information dates from 2019 or earlier. The remarks are generated with AI. Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Info from 2019 or earlier — please verify",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "renato",                       // keeps existing 'renato-basemap' preference
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
+    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/rome/" },
+
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1",  Layer:"Gelato",    naam:"Giolitti",                  address:"Via degli Uffici del Vicario 40",  LON:"12.477356", LAT:"41.901011", website:"http://www.giolitti.it/",            remarks:"Classic Roman gelateria since 1900" },
+      { Id:"2",  Layer:"Gelato",    naam:"Fatamorgana",               address:"Via Laurina 10",                   LON:"12.477762", LAT:"41.908757", website:"",                                    remarks:"Unusual creative flavours" },
+      { Id:"3",  Layer:"Gelato",    naam:"Otaleg",                    address:"Viale dei Colli Portuensi 594",    LON:"12.443049", LAT:"41.861870", website:"http://www.otaleg.com/",              remarks:"Best in Rome per Dissapore 2015" },
+      { Id:"4",  Layer:"Pizza2",    naam:"Antico Forno Roscioli",     address:"Via dei Chiavari 34",              LON:"12.474292", LAT:"41.894567", website:"http://www.anticofornoroscioli.it/",  remarks:"Famous Roman bakery-pizzeria" },
+      { Id:"5",  Layer:"Pizza2",    naam:"Pizzarium Bonci",           address:"Via della Meloria 43",             LON:"12.446624", LAT:"41.906787", website:"http://www.bonci.it/",                remarks:"Pizza al taglio legend" },
+      { Id:"6",  Layer:"Pizza2",    naam:"Dar Poeta",                 address:"Vicolo del Bologna 45",            LON:"12.468463", LAT:"41.891411", website:"http://www.darpoeta.com/",            remarks:"Trastevere favourite" },
+      { Id:"7",  Layer:"Aperitivo", naam:"Freni e Frizioni",          address:"Via del Politeama 4",              LON:"12.470686", LAT:"41.891297", website:"http://www.freniefrizioni.com/",      remarks:"Legendary Trastevere aperitivo spot" },
+      { Id:"8",  Layer:"Aperitivo", naam:"Doppiozeroo",               address:"Via Ostiense 68",                  LON:"12.479637", LAT:"41.870754", website:"http://doppiozeroo.com/",             remarks:"Stylish aperitivo near Ostiense" },
+      { Id:"9",  Layer:"Yoga",      naam:"ZEM Yoga Studio",           address:"Corso Vittorio Emanuele II 184",   LON:"12.470681", LAT:"41.897217", website:"http://www.zemyogastudio.com/",       remarks:"Hot vinyasa €18 drop-in / €145 month" },
+      { Id:"10", Layer:"Yoga",      naam:"Yoga Aventino",             address:"Via delle Terme Deciane 10",       LON:"12.485132", LAT:"41.883367", website:"http://www.yogaaventino.com",         remarks:"" },
+      { Id:"11", Layer:"Enoteche",  naam:"Cavour 313",                address:"Via Cavour 313",                   LON:"12.489153", LAT:"41.893735", website:"http://cavour313.it/",                remarks:"Great wine bar near the Colosseum" },
+      { Id:"12", Layer:"Enoteche",  naam:"Roscioli",                  address:"Via dei Giubbonari 21",            LON:"12.474242", LAT:"41.894237", website:"http://www.roscioli.com/",            remarks:"Deli and wine bar combined" },
+      { Id:"13", Layer:"Vega",      naam:"Il Margutta",               address:"Via Margutta 118",                 LON:"12.478375", LAT:"41.909483", website:"http://www.ilmargutta.bio/",          remarks:"Oldest vegetarian restaurant in Rome" },
+      { Id:"14", Layer:"Vega",      naam:"Flower Burger",             address:"Via dei Gracchi 87",               LON:"12.462157", LAT:"41.907841", website:"http://www.flowerburger.it/",         remarks:"Vegan fast food" },
+      { Id:"15", Layer:"Parking",   naam:"Parcheggio Villa Borghese", address:"Viale del Galoppatoio 33",         LON:"12.484273", LAT:"41.909646", website:"http://www.sabait.it/",               remarks:"€18/day, €2.20/hour" }
+    ],
+    fallbackMeta: {
+      "Gelato":    { description: "Artisan ice cream shops, ranked and reviewed.", source: "Dissapore 2015" },
+      "Pizza2":    { description: "Pizza al taglio and Roman-style pizzerias.",    source: "Local knowledge" },
+      "Aperitivo": { description: "Best spots for an evening aperitivo.",          source: "Local knowledge" },
+      "Yoga":      { description: "Yoga studios in Rome.",                         source: "Various" },
+      "Enoteche":  { description: "Wine bars and enotecas.",                       source: "Local knowledge" },
+      "Vega":      { description: "Vegan and vegetarian restaurants.",             source: "Local knowledge" },
+      "Parking":   { description: "Parking garages in central Rome.",              source: "060608.it" }
+    }
+  },
+
+  // ══ berlin ═════════════════════════════════════════════════════════════════
+  berlin: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René in Berlin",
+    accentWord: "in",                           // shown in italic gold in the title
+    tagline: "A curated map of Berlin",
+    city:"Berlin",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [52.518898, 13.401797],             // [lat, lon]
+    zoom: 12,
+
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_BERLIN",
+      layersTab: "L_BERLIN"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Berlin: concrete-black header, light "Plattenbau" greys, Ampelmann/Berlin-bear red as accent, BVG-yellow highlight
+    theme: {
+      cream:          "#f3f2ee",   // page + input background (light concrete)
+      warmWhite:      "#fbfbf9",   // sidebar + table background
+      accent:         "#c8102e",   // buttons, links, checkmarks (Berlin red)
+      accentDark:     "#9d0c24",   // accent on hover
+      gold:           "#f2c200",   // italic word in the title, tooltip heading (BVG yellow)
+      deep:           "#14171c",   // header background, main text (concrete black)
+      muted:          "#5b6168",   // secondary text
+      border:         "#d8d8d2",
+      borderSoft:     "#e9e9e4",
+      subtle:         "#9a9fa5",   // placeholders, small print
+      headerSub:      "#9aa1a9",   // tagline in the header
+      disclaimerBg:   "#f4f1e8",
+      disclaimerText: "#5f5a4a",
+      warnBg:         "#fdf3d6",   // "layer not found" banner
+      warnBorder:     "#ecd28a",
+      warnText:       "#7a5a00",
+      popupWarn:      "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background: signal red, Spree blue,
+    // Tiergarten green, DDR orange, Kreuzberg purple, brick, concrete slate ...
+    palette: [
+      "#C8102E","#1F6FB2","#2E8B57","#D96F00","#7A3E9D","#00868B","#B8860B","#D6457B","#4A5568","#8B4513",
+      "#0B3C7A","#6AA121","#A61E4D","#0E7CA8","#6B7F1F","#C2562B","#5B4FB0","#B0307A","#1F6B4F","#8A8A00",
+      "#5E7FA8","#7D2733","#7C8A99","#E0524D","#5F6F52","#8E6C8A","#996515","#00A07A","#4F7942","#2B2B2B"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "berlin",                       // own basemap preference (separate from the Rome map)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
+    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/berlin/" },
+
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Sights",  naam:"Brandenburger Tor",  address:"Pariser Platz, 10117 Berlin",        LON:"13.377704", LAT:"52.516275", website:"", remarks:"Neoclassical gate, symbol of Berlin" },
+      { Id:"2", Layer:"Sights",  naam:"East Side Gallery",  address:"Mühlenstraße, 10243 Berlin",         LON:"13.439700", LAT:"52.505000", website:"", remarks:"Longest remaining stretch of the Wall, covered in murals" },
+      { Id:"3", Layer:"Sights",  naam:"Berliner Dom",       address:"Am Lustgarten, 10178 Berlin",        LON:"13.401000", LAT:"52.519100", website:"", remarks:"Cathedral on Museum Island" },
+      { Id:"4", Layer:"Markets", naam:"Markthalle Neun",    address:"Eisenbahnstraße 42, 10997 Berlin",   LON:"13.431000", LAT:"52.502000", website:"", remarks:"Historic market hall in Kreuzberg" },
+      { Id:"5", Layer:"Parks",   naam:"Tempelhofer Feld",   address:"Tempelhofer Damm, 12101 Berlin",     LON:"13.404000", LAT:"52.473300", website:"", remarks:"Former airport turned giant public park" },
+      { Id:"6", Layer:"Parks",   naam:"Mauerpark",          address:"Bernauer Straße 63, 13355 Berlin",   LON:"13.402000", LAT:"52.543500", website:"", remarks:"Sunday flea market and karaoke" }
+    ],
+    fallbackMeta: {
+      "Sights":  { description: "Landmarks and historic places.", source: "Demo data" },
+      "Markets": { description: "Markets and market halls.",      source: "Demo data" },
+      "Parks":   { description: "Parks and open spaces.",         source: "Demo data" }
+    }
+  },
+
+  // ══ hamburg ════════════════════════════════════════════════════════════════
+  hamburg: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René in Hamburg",
+    accentWord: "in",                           // shown in italic gold in the title
+    tagline: "A curated map of Hamburg",
+    city:"Hamburg",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [53.5503, 9.9937],                  // [lat, lon]
+    zoom: 12,
+
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_HH",
+      layersTab: "L_HH"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Hamburg: harbour-navy header, sea-mist greys, harbour-blue accent, brass-gold highlight
+    theme: {
+      cream: "#eef2f5",
+      warmWhite: "#fafcfd",
+      accent: "#0a6c9b",
+      accentDark: "#08587e",
+      gold: "#e3b04b",
+      deep: "#0c1f33",
+      muted: "#56626e",
+      border: "#d3dbe2",
+      borderSoft: "#e6ebef",
+      subtle: "#97a3ae",
+      headerSub: "#93a4b5",
+      disclaimerBg: "#eef1f4",
+      disclaimerText: "#52606d",
+      warnBg: "#fbf1d9",
+      warnBorder: "#e6cf8f",
+      warnText: "#74560a",
+      popupWarn: "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background: Elbe blue, Speicherstadt brick, brass, harbour teal, park green ...
+    palette: [
+      "#0B5A8C","#A8322D","#B8860B","#00868B","#2E6F4E","#C2562B","#7D2733","#5E7FA8","#C8102E","#2E8B57",
+      "#D96F00","#7A3E9D","#D6457B","#4A5568","#8B4513","#0B3C7A","#6AA121","#A61E4D","#6B7F1F","#B0307A",
+      "#8A8A00","#7C8A99","#E0524D","#5F6F52","#8E6C8A","#996515","#2B2B2B","#9C6644","#B5838D","#4361EE"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "hamburg",                      // own basemap preference (separate per city)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
+    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/hamburg/" },
+
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Sights", naam:"Elbphilharmonie", address:"Platz der Deutschen Einheit 4, 20457 Hamburg", LON:"9.984100", LAT:"53.541300", website:"", remarks:"Concert hall on the harbour, with a public plaza" },
+      { Id:"2", Layer:"Sights", naam:"Speicherstadt", address:"Am Sandtorkai, 20457 Hamburg", LON:"9.988500", LAT:"53.543600", website:"", remarks:"Historic brick warehouse district (UNESCO)" },
+      { Id:"3", Layer:"Sights", naam:"Miniatur Wunderland", address:"Kehrwieder 2, 20457 Hamburg", LON:"9.988900", LAT:"53.543800", website:"", remarks:"World's largest model railway" },
+      { Id:"4", Layer:"Markets", naam:"Fischmarkt", address:"Große Elbstraße 9, 22767 Hamburg", LON:"9.950500", LAT:"53.544800", website:"", remarks:"Sunday morning fish market" },
+      { Id:"5", Layer:"Parks", naam:"Planten un Blomen", address:"Marseiller Str., 20355 Hamburg", LON:"9.980700", LAT:"53.561900", website:"", remarks:"Central park with gardens" },
+      { Id:"6", Layer:"Parks", naam:"Jungfernstieg", address:"Jungfernstieg, 20354 Hamburg", LON:"9.991700", LAT:"53.553200", website:"", remarks:"Promenade on the Binnenalster" }
+    ],
+    fallbackMeta: {
+      "Sights": { description: "Sights (demo data).", source: "Demo data" },
+      "Markets": { description: "Markets (demo data).", source: "Demo data" },
+      "Parks": { description: "Parks (demo data).", source: "Demo data" }
+    }
+  },
+
+  // ══ danang ═════════════════════════════════════════════════════════════════
+  danang: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René in Da Nang",
+    accentWord: "in",                           // shown in italic gold in the title
+    tagline: "A curated map of Da Nang",
+    city:"Da Nang",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [16.0600, 108.2280],                // [lat, lon] – Han River, between the centre and My Khe beach
+    zoom: 13,
+    listPosition: "right",
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_DN",
+      layersTab: "L_DN"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Da Nang: night-sea navy header, beach-sand cream, ocean-blue accent (Han River / My Khe), Dragon Bridge gold highlight
+    theme: {
+      cream: "#f5f0e6",
+      warmWhite: "#fbf8f2",
+      accent: "#0f6e94",
+      accentDark: "#0a5675",
+      gold: "#e8b23a",
+      deep: "#0b2540",
+      muted: "#5a5f6b",
+      border: "#ddd5c4",
+      borderSoft: "#ece6da",
+      subtle: "#9a978c",
+      headerSub: "#a9bccd",
+      disclaimerBg: "#f2ece0",
+      disclaimerText: "#5e5a4a",
+      warnBg: "#fdf0d5",
+      warnBorder: "#ecce8a",
+      warnText: "#7a5200",
+      popupWarn: "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background: ocean blue, dragon fire, bridge gold, lotus pink, lantern red ...
+    palette: [
+      "#0F6E94","#C2410C","#A87A0A","#C2185B","#5B3FA8","#0B3C7A","#8B4513","#1F6FB2","#C8102E","#C86400",
+      "#4A5568","#0E7CA8","#7A3E9D","#B0307A","#7D2733","#996515","#2B2B2B","#9C6644","#4361EE","#E0524D",
+      "#5E7FA8","#8E6C8A","#A0522D","#3D405B","#6B4E9B","#A06A76","#7C8A99","#A23B72","#3A5A80","#CC5500"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Beaches": "#0F6E94" },   // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "danang",                       // own basemap preference (separate per city)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
+    defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/danang/" },
+
+
+    // ── Reference points for svg export ---
+    referencePoints: {
+      name: "Landmarks",
+      points: [
+        { name: "NW – Thuận Phước Bridge",  lat: 16.092,    lon: 108.222 },
+        { name: "NE – Linh Ứng Pagoda (Sơn Trà)", lat: 16.099, lon: 108.277 },
+        { name: "SE – Marble Mountains (Thủy Sơn)", lat: 16.003358, lon: 108.264020 },
+        { name: "SW – Dragon Bridge",       lat: 16.061111, lon: 108.226667 },
+      ]
+    },
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Sights", naam:"Dragon Bridge", address:"Nguyễn Văn Linh, Hải Châu, Đà Nẵng", LON:"108.226667", LAT:"16.061111", website:"", remarks:"Breathes fire and water on weekend nights at 21:00" },
+      { Id:"2", Layer:"Sights", naam:"Han River Bridge", address:"Bạch Đằng, Hải Châu, Đà Nẵng", LON:"108.226722", LAT:"16.072278", website:"", remarks:"Swing bridge, opens late on weekend nights" },
+      { Id:"3", Layer:"Sights", naam:"Da Nang Cathedral", address:"156 Trần Phú, Hải Châu, Đà Nẵng", LON:"108.223300", LAT:"16.066800", website:"", remarks:"The pink church" },
+      { Id:"4", Layer:"Markets", naam:"Han Market", address:"119 Trần Phú, Hải Châu, Đà Nẵng", LON:"108.224300", LAT:"16.068200", website:"", remarks:"Central market near the river" },
+      { Id:"5", Layer:"Beaches", naam:"My Khe Beach", address:"Võ Nguyên Giáp, Sơn Trà, Đà Nẵng", LON:"108.247500", LAT:"16.061000", website:"", remarks:"Long city beach, best early morning" },
+      { Id:"6", Layer:"Temples", naam:"Linh Ung Pagoda (Son Tra)", address:"Bãi Bụt, Thọ Quang, Sơn Trà, Đà Nẵng", LON:"108.277000", LAT:"16.099000", website:"", remarks:"Lady Buddha statue facing the sea" },
+      { Id:"7", Layer:"Temples", naam:"Marble Mountains", address:"81 Huyền Trân Công Chúa, Ngũ Hành Sơn, Đà Nẵng", LON:"108.264020", LAT:"16.003358", website:"", remarks:"Caves and pagodas inside marble hills" }
+    ],
+    fallbackMeta: {
+      "Sights": { description: "Sights (demo data).", source: "Demo data" },
+      "Markets": { description: "Markets (demo data).", source: "Demo data" },
+      "Beaches": { description: "Beaches (demo data).", source: "Demo data" },
+      "Temples": { description: "Temples (demo data).", source: "Demo data" }
+    }
+  },
+
+  // ══ chiangmai ══════════════════════════════════════════════════════════════
+  chiangmai: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René in Chiang Mai",
+    accentWord: "in",                           // shown in italic gold in the title
+    tagline: "A curated map of Chiang Mai",
+    city:"Chiang Mai",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [18.7883, 98.9853],                 // [lat, lon]
+    zoom: 13,
+    listPosition: "right",
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_CM",
+      layersTab: "L_CM"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Chiang Mai: teak-green header, rice-paper cream, saffron accent (monk robes), temple-gold highlight
+    theme: {
+      cream: "#f7f3e8",
+      warmWhite: "#fffdf6",
+      accent: "#b8470a",
+      accentDark: "#933a08",
+      gold: "#f0b429",
+      deep: "#12301f",
+      muted: "#5d5a45",
+      border: "#ddd6bf",
+      borderSoft: "#ece7d6",
+      subtle: "#a39e86",
+      headerSub: "#a5b8aa",
+      disclaimerBg: "#f4efdd",
+      disclaimerText: "#665f3d",
+      warnBg: "#fdf0d5",
+      warnBorder: "#ecce8a",
+      warnText: "#7a5200",
+      popupWarn: "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background: saffron, rice-field green, lotus pink, temple gold, jade ...
+    palette: [
+      "#B8470A","#2E7D4F","#C2185B","#B8860B","#00796B","#7A3E9D","#8B4513","#1F6FB2","#C8102E","#D96F00",
+      "#4A5568","#0B3C7A","#6AA121","#0E7CA8","#6B7F1F","#B0307A","#8A8A00","#7D2733","#7C8A99","#E0524D",
+      "#5F6F52","#8E6C8A","#996515","#00A07A","#2B2B2B","#9C6644","#B5838D","#4361EE","#5B4FB0","#5E7FA8"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "chiangmai",                    // own basemap preference (separate per city)
+    scores: {                                       // Q and P columns per layer; remove this block (or set both to false) to hide them
+      quality: false,
+      popularity: true,
+      weight: 'auto',                                    // 50, 'auto' (median reviews per layer) or per layer: { default: 50, Coffee: 20, Temples: 'auto' }
+    },
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: true,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
+    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/chiangmai/" },
+
+
+  // ── Reference points for svg export ---
+
+    referencePoints: {
+    name: "Moat corners",
+    points: [
+      { name: "NW – Hua Lin",   lat: 18.795672, lon: 98.978594 },
+      { name: "NE – Si Phum",   lat: 18.7952,   lon: 98.99362 },
+      { name: "SE – Katam",     lat: 18.781558, lon: 98.9927394 },
+      { name: "SW – Ku Hueang", lat: 18.781629077882428,  lon:  98.97797096943061 },
+    ]
+  },
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Temples", naam:"Wat Phra That Doi Suthep", address:"Mueang Chiang Mai, Chiang Mai 50200", LON:"98.921700", LAT:"18.804800", website:"", remarks:"Hilltop temple with views over the city" },
+      { Id:"2", Layer:"Temples", naam:"Wat Phra Singh", address:"Singharat Rd, Phra Sing, Chiang Mai 50200", LON:"98.981800", LAT:"18.788200", website:"", remarks:"Major temple in the old city" },
+      { Id:"3", Layer:"Temples", naam:"Wat Chedi Luang", address:"Phra Pok Klao Rd, Phra Sing, Chiang Mai 50200", LON:"98.986700", LAT:"18.787000", website:"", remarks:"Ruined 14th-century chedi" },
+      { Id:"4", Layer:"Markets", naam:"Warorot Market", address:"Chang Moi, Mueang Chiang Mai 50300", LON:"99.000000", LAT:"18.790500", website:"", remarks:"Big local market by the Ping river" },
+      { Id:"5", Layer:"Old city", naam:"Tha Phae Gate", address:"Tha Phae Rd, Phra Sing, Chiang Mai 50200", LON:"98.993100", LAT:"18.787700", website:"", remarks:"Eastern gate of the old city wall" },
+      { Id:"6", Layer:"Neighbourhoods", naam:"Nimmanhaemin Road", address:"Suthep, Mueang Chiang Mai 50200", LON:"98.968000", LAT:"18.799600", website:"", remarks:"Cafés and boutiques" }
+    ],
+    fallbackMeta: {
+      "Temples": { description: "Temples (demo data).", source: "Demo data" },
+      "Markets": { description: "Markets (demo data).", source: "Demo data" },
+      "Old city": { description: "Old city (demo data).", source: "Demo data" },
+      "Neighbourhoods": { description: "Neighbourhoods (demo data).", source: "Demo data" }
+    }
+  }
+};
