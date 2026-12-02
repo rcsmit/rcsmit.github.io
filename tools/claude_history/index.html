@@ -1,0 +1,3809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- version = "20261202-123356" -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What I built with Claude, day by day</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<style>
+  :root{--bg:#f7f6f2;--card:#fff;--ink:#1d2433;--muted:#6b7280;--line:#e5e3dc;--accent:#1d2433}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+  main{max-width:1280px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 16px;font-size:.95rem;max-width:880px}
+  .bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .row+.row{margin-top:6px}
+  .lbl{font-size:.8rem;color:var(--muted);margin-right:4px;min-width:64px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:.82rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+  .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .chip.off{opacity:.35}
+  .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  input[type=date]{font:inherit;font-size:.82rem;border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:#fff}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .tile b{display:block;font-size:1.45rem;line-height:1.15;overflow-wrap:anywhere}
+  .tile span{color:var(--muted);font-size:.82rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+  .card h2{font-size:1.05rem;margin:0 0 2px}
+  .card p.note{margin:0 0 8px;color:var(--muted);font-size:.85rem}
+  .plot{width:100%}
+  .err{display:none;background:#fff4e5;border:1px solid #f5c27a;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  table{border-collapse:collapse;width:100%;font-size:.85rem}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;cursor:pointer;white-space:nowrap;position:sticky;top:0;background:#fff}
+  td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+  td a{color:inherit}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
+  .src{font-size:.75rem;color:var(--muted)}
+  .tablewrap{max-height:560px;overflow:auto}
+  #q{font:inherit;font-size:.85rem;border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:min(320px,100%);margin-bottom:8px}
+  footer{color:var(--muted);font-size:.8rem;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1>What I built with Claude, day by day</h1>
+  <p class="sub" id="intro"></p>
+
+  <div class="bar">
+    <div class="row" id="ranges"><span class="lbl">Period</span></div>
+    <div class="row" id="chips"><span class="lbl">Category</span></div>
+  </div>
+
+  <div class="err" id="err">The chart library could not be loaded (no internet, or the CDN is blocked). The table at the bottom still works.</div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Calendar</h2>
+    <p class="note">Every square is a day; the darker, the more build sessions. Hover to see the projects.</p>
+    <div id="calendar"></div>
+  </div>
+
+  <div class="card">
+    <h2>Timeline: which project on which day</h2>
+    <p class="note">One row per project, one dot per chat session. Hollow diamonds: Claude Projects, only the day of the last change is known. Drag on the chart to zoom, double-click to reset.</p>
+    <div id="timeline" class="plot"></div>
+  </div>
+
+  <div class="card">
+    <h2 id="sessTitle">Sessions over time</h2>
+    <p class="note">Build sessions per period, by category.</p>
+    <div id="perday" class="plot" style="height:340px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Active days per project</h2>
+    <p class="note" id="ppNote">On how many different days each project came up.</p>
+    <div id="perproject" class="plot"></div>
+  </div>
+
+  <div class="card">
+    <h2>All sessions</h2>
+    <input id="q" type="search" placeholder="Search project or description">
+    <div class="tablewrap"><table id="tbl"><thead><tr>
+      <th data-k="t">Date (Bangkok)</th><th data-k="cat">Category</th><th data-k="p">Project</th><th data-k="title">What I did</th>
+    </tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <footer>Source: my full Claude chat history plus the last-change dates of projects kept in Claude Projects (chats inside Projects are not in the searchable history). Quick questions without anything built (news, trivia, travel tips) are left out. A chat that ran over several days only counts on its last day. Times are Thailand time (UTC+7).</footer>
+</main>
+
+<script>
+// version = "20261202-123356"
+const CATS = {
+  "Maps & travel":"#2563eb", "Money & admin":"#f59e0b", "Data & analysis":"#7c3aed", "Websites":"#e11d48",
+  "Design & infographics":"#f97316", "Music & media":"#0891b2", "Acroyoga":"#db2777", "Other tools":"#64748b"
+};
+const catOrder = Object.keys(CATS);
+// [utc time, category, project, what, src (chat|project), url]
+const RAW = [
+[
+"2024-03-28T06:20:47.339065Z",
+"Data & analysis",
+"Life expectancy / pension sim",
+"Optimized Streamlit pension simulation on Dutch mortality data",
+"chat",
+"https://claude.ai/chat/7849a24b-703e-4f53-8a73-257287a101d4"
+],
+[
+"2024-06-04T10:58:10.946326Z",
+"Websites",
+"rene-smit.com",
+"Blog post on Vacansoleil acquisition and financial restructuring",
+"chat",
+"https://claude.ai/chat/09da44d0-4ca6-4729-810b-ee59de1a8763"
+],
+[
+"2024-06-07T11:17:53.451356Z",
+"Other tools",
+"Annika Timer",
+"Converted React timer component to single-file HTML page",
+"chat",
+"https://claude.ai/chat/6efe6631-dfba-4e64-b863-0ccecde0b97a"
+],
+[
+"2024-07-21T21:58:59.905214Z",
+"Data & analysis",
+"Feels-like temperature app",
+"Review/optimize heat index and wind chill app",
+"chat",
+"https://claude.ai/chat/d2960459-dc62-4c12-846a-529e0a54251e"
+],
+[
+"2024-07-25T09:27:23.257200Z",
+"Data & analysis",
+"Height & life expectancy regression",
+"Height dataset ISO country codes; OOP RPS game",
+"chat",
+"https://claude.ai/chat/5b19c52e-fb5f-467a-9029-26591e485b6c"
+],
+[
+"2024-07-25T09:52:09.774546Z",
+"Data & analysis",
+"Height & life expectancy regression",
+"Interpret WLS regression outputs",
+"chat",
+"https://claude.ai/chat/5437a2d9-70a2-46b7-b12e-8bf51ddc9a78"
+],
+[
+"2024-07-26T13:15:32.482208Z",
+"Data & analysis",
+"Ogimet weather app",
+"Feedback on Ogimet weather Streamlit script",
+"chat",
+"https://claude.ai/chat/931fde03-9d3c-4775-8d1a-aba4b13ed2cf"
+],
+[
+"2024-08-12T07:51:19.483892Z",
+"Other tools",
+"Enigma algorithm",
+"Python Enigma machine implementation",
+"chat",
+"https://claude.ai/chat/9b7734de-6e42-448f-9664-3c06dd051deb"
+],
+[
+"2024-08-12T11:50:09.381446Z",
+"Money & admin",
+"Masterfinance",
+"Apply Excel RULES categories to INVOER in Python",
+"chat",
+"https://claude.ai/chat/11d6f4ae-bced-4e17-936e-017801be0660"
+],
+[
+"2024-08-19T20:27:22.216545Z",
+"Data & analysis",
+"KNMI weather app",
+"Code review of KNMI weather Streamlit app",
+"chat",
+"https://claude.ai/chat/53345f22-e5a5-471e-9257-99437a5db7cd"
+],
+[
+"2024-09-01T16:09:34.212298Z",
+"Other tools",
+"Code cleanup",
+"Identify unused functions in script",
+"chat",
+"https://claude.ai/chat/7f8f674d-eb97-44ee-8fba-6137e63054e6"
+],
+[
+"2024-09-10T12:01:31.869660Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Logistic regression expected mortality by age/sex",
+"chat",
+"https://claude.ai/chat/ee977786-8e48-4c49-837c-92ef0114e054"
+],
+[
+"2024-09-10T22:27:25.705244Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Fix Poisson model straight line, add seasonality",
+"chat",
+"https://claude.ai/chat/ddbdf00a-beb3-45d5-ad25-36cebef4e436"
+],
+[
+"2024-09-12T20:23:49.208040Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Pythonize and refactor Poisson analysis code",
+"chat",
+"https://claude.ai/chat/164c1d6e-faf6-4ab5-835f-0f58f7788537"
+],
+[
+"2024-09-13T20:05:11.283727Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Combine male/female mortality probability CSVs",
+"chat",
+"https://claude.ai/chat/c8ef8902-721a-496a-adf9-44e748976983"
+],
+[
+"2024-09-16T22:44:47.913945Z",
+"Other tools",
+"Annika Timer",
+"Fix timer not working on iPhone",
+"chat",
+"https://claude.ai/chat/dce27139-5364-4f58-ad27-dec489fbb176"
+],
+[
+"2024-09-18T09:21:10.445027Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Implement pandemic baseline forecasting model",
+"chat",
+"https://claude.ai/chat/8c720e6f-eb4e-45a4-9d35-cdfac86df65f"
+],
+[
+"2024-09-22T12:05:01.979035Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Merge population age/sex datasets",
+"chat",
+"https://claude.ai/chat/467c298a-027f-49ac-ae9e-9bd43ef92d8e"
+],
+[
+"2024-09-23T19:09:07.276395Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Find errors and optimize Streamlit mortality script",
+"chat",
+"https://claude.ai/chat/ceeccc07-326d-4b46-8887-9c84031aa151"
+],
+[
+"2024-09-25T11:52:53.231705Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Replicate Bayesian vaccination mortality analysis",
+"chat",
+"https://claude.ai/chat/b094998c-3398-446e-997f-83e34832e41f"
+],
+[
+"2024-09-26T23:12:47.476166Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Scientific article on quadratic-fit excess mortality",
+"chat",
+"https://claude.ai/chat/f411e59a-c25e-4207-a4fa-eca250ee6c11"
+],
+[
+"2024-09-27T11:49:42.555258Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Add confidence-interval selectbox and plotting",
+"chat",
+"https://claude.ai/chat/d31fdfee-b3e3-442a-bf6b-5cb084df1779"
+],
+[
+"2024-09-27T13:27:11.389567Z",
+"Websites",
+"rene-smit.com",
+"Humorous scientific article about household chores script",
+"chat",
+"https://claude.ai/chat/c20153b4-5dcb-4b3d-81b3-cd0d83bebdb3"
+],
+[
+"2024-09-30T23:04:16.636529Z",
+"Money & admin",
+"Masterfinance",
+"Debug annotated Plotly sunburst of expenses",
+"chat",
+"https://claude.ai/chat/620c901d-93b5-407c-b4fa-b7149bc4f0af"
+],
+[
+"2024-10-01T16:30:42.738265Z",
+"Data & analysis",
+"Curve fitting Streamlit",
+"Refactored curve_fit functions and docstrings",
+"chat",
+"https://claude.ai/chat/cf0db1f2-cae0-4ac4-94bd-d965f201f736"
+],
+[
+"2024-10-05T22:29:57.949057Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Reviewed mortality analysis Python script",
+"chat",
+"https://claude.ai/chat/e76497c6-0c73-472a-8fcc-b80811cf90da"
+],
+[
+"2024-10-06T10:41:42.287648Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Sorted age groups by starting age in Streamlit",
+"chat",
+"https://claude.ai/chat/7c9fbc7f-4a51-4c53-9518-cbc0274bffab"
+],
+[
+"2024-10-07T11:12:15.140082Z",
+"Other tools",
+"Code cleanup",
+"Optimized code, added docstrings and type hints",
+"chat",
+"https://claude.ai/chat/a7f34bf0-91c4-4817-ac23-b06f0c7690fd"
+],
+[
+"2024-10-10T17:23:54.700318Z",
+"Other tools",
+"Annika Timer",
+"Added wait overlay until audio context initialised",
+"chat",
+"https://claude.ai/chat/aa8a8196-a499-4659-b25d-da38e4eb079b"
+],
+[
+"2024-10-10T23:25:52.942585Z",
+"Data & analysis",
+"Python data analysis",
+"Translated APL code to Python",
+"chat",
+"https://claude.ai/chat/83047b13-f069-4530-8c56-cbf65bd991e2"
+],
+[
+"2024-10-12T23:47:16.622361Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Wrote article intro, methods, conclusion on COVID impacts",
+"chat",
+"https://claude.ai/chat/5e1765f7-cb41-411e-aa4e-4e36c25df7c4"
+],
+[
+"2024-10-14T15:33:10.681936Z",
+"Other tools",
+"Image & PDF processing app",
+"Refactored Streamlit image/PDF app, all functions interactive",
+"chat",
+"https://claude.ai/chat/c4127c35-cdeb-4499-8eb1-9bcd9ced3403"
+],
+[
+"2024-10-16T09:14:49.186127Z",
+"Other tools",
+"Image & PDF processing app",
+"Reviewed Streamlit image/PDF processing app",
+"chat",
+"https://claude.ai/chat/6c14dc65-6703-4d7e-9d4a-b6b74176269e"
+],
+[
+"2024-10-18T00:31:45.943538Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Sine/cosine regression for seasonal mortality curve",
+"chat",
+"https://claude.ai/chat/ac9fc1a1-213b-4a47-bf00-e90e6ba2aaee"
+],
+[
+"2024-10-18T19:55:55.003346Z",
+"Data & analysis",
+"Python data analysis",
+"Fixed Polars date column from year and month",
+"chat",
+"https://claude.ai/chat/9e40720d-4fba-4592-bd24-2a86d3b52a34"
+],
+[
+"2024-10-19T23:26:36.499550Z",
+"Data & analysis",
+"Pension & viager simulation",
+"Reviewed Monte Carlo pension projection code",
+"chat",
+"https://claude.ai/chat/267ecd44-e5bc-4c93-9b29-6a6037b703e9"
+],
+[
+"2024-10-20T13:46:22.532704Z",
+"Data & analysis",
+"KNMI extreme rainfall",
+"Approach for testing rising extreme rain, 16M rows",
+"chat",
+"https://claude.ai/chat/c2a34286-7bac-4595-8d50-cef03e6eb405"
+],
+[
+"2024-10-20T18:48:35.960412Z",
+"Data & analysis",
+"KNMI extreme rainfall",
+"Scientific article from extreme rainfall code",
+"chat",
+"https://claude.ai/chat/137ab55d-7e7f-4367-a15e-80a7199af57a"
+],
+[
+"2024-10-20T23:34:46.450657Z",
+"Data & analysis",
+"Pension & viager simulation",
+"Popular-science article on viager Monte Carlo script",
+"chat",
+"https://claude.ai/chat/79b134fc-f062-4554-ad73-7381e583a8fb"
+],
+[
+"2024-10-20T23:47:22.391767Z",
+"Data & analysis",
+"Pension & viager simulation",
+"Optimized pension calculator simulation loops",
+"chat",
+"https://claude.ai/chat/f54d350c-98ea-402f-a520-2a62ba476af5"
+],
+[
+"2024-10-21T09:48:49.923086Z",
+"Data & analysis",
+"Pension & viager simulation",
+"Refactored simulated persons into objects",
+"chat",
+"https://claude.ai/chat/b18f9428-4436-4348-98ac-bf4bb273cd41"
+],
+[
+"2024-10-25T00:22:55.774004Z",
+"Data & analysis",
+"Excess mortality & climate",
+"STL/LOESS decomposition for weekly data",
+"chat",
+"https://claude.ai/chat/1ed6d026-655e-4acd-a79f-4010820426c2"
+],
+[
+"2024-10-26T11:27:50.576687Z",
+"Data & analysis",
+"Epidemic simulation models",
+"Converted R COVID-19 ODE simulation to Python",
+"chat",
+"https://claude.ai/chat/8fff8b6c-db02-413d-951f-e23d36e5cbee"
+],
+[
+"2024-10-26T22:47:14.474221Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Farrington z-score like EuroMOMO for mortality",
+"chat",
+"https://claude.ai/chat/582b7489-b889-4167-8a09-82b1213853e6"
+],
+[
+"2024-10-28T11:11:59.398895Z",
+"Data & analysis",
+"Epidemic simulation models",
+"Translated J epidemiological model to Python",
+"chat",
+"https://claude.ai/chat/3f325f38-3c82-422b-aac8-8663026581cb"
+],
+[
+"2024-10-28T15:19:43.348215Z",
+"Data & analysis",
+"Pension & viager simulation",
+"Sped up agent simulation script",
+"chat",
+"https://claude.ai/chat/6baf6492-755a-433a-afd2-9e9329237eed"
+],
+[
+"2024-10-29T00:55:45.608461Z",
+"Data & analysis",
+"Epidemic simulation models",
+"Fixed SIR model days with no new infections",
+"chat",
+"https://claude.ai/chat/a99c9c38-8d45-4938-b708-6ee09a9404a5"
+],
+[
+"2024-10-29T19:13:33.504989Z",
+"Data & analysis",
+"Python data analysis",
+"Translated Streamlit Python script to R",
+"chat",
+"https://claude.ai/chat/112eabb4-09b6-4d47-a93c-41c091574858"
+],
+[
+"2024-10-31T13:45:02.459913Z",
+"Data & analysis",
+"Python data analysis",
+"Debugged pandas filtering leaving other columns None",
+"chat",
+"https://claude.ai/chat/8c1f9667-6dbc-4309-bd27-25fe745c86e5"
+],
+[
+"2024-11-07T23:03:42.220546Z",
+"Other tools",
+"Annika Timer",
+"Edited Annika Timer 2.0 HTML page",
+"chat",
+"https://claude.ai/chat/83c7cb48-fbc7-42a1-8cea-24b6c0e25916"
+],
+[
+"2024-11-12T05:00:00.067665Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Forecast death rates per 100k 2000-2024 in dataframe",
+"chat",
+"https://claude.ai/chat/6e66dfdb-9b05-4223-b5e1-6ef25798c1c5"
+],
+[
+"2024-12-26T02:51:27.673491Z",
+"Other tools",
+"Number guessing game sim",
+"Wrote popular-science article on guessing game script",
+"chat",
+"https://claude.ai/chat/d4a9076e-ec53-416a-a938-f8b0fe68ac6e"
+],
+[
+"2025-01-03T15:23:39.761469Z",
+"Data & analysis",
+"Chiang Mai PM2.5 heatmap",
+"Plotly monthly PM2.5 heatmap for Chiang Mai, normalised months",
+"chat",
+"https://claude.ai/chat/cdcbf63a-ecf4-440e-9370-f12e4c5f1ea3"
+],
+[
+"2025-02-11T13:45:24.921216Z",
+"Data & analysis",
+"Euro-baht seasonality",
+"Python seasonal decomposition of EUR/THB exchange rate CSV",
+"chat",
+"https://claude.ai/chat/f6606c01-386b-4dd9-a6f9-2471160e6990"
+],
+[
+"2025-02-25T09:41:33.921694Z",
+"Other tools",
+"Annika Timer",
+"Fixed iOS audio context and touch handling in timer app",
+"chat",
+"https://claude.ai/chat/7df0815b-bbfd-4e27-9761-e329725d9998"
+],
+[
+"2025-02-25T17:21:20.746559Z",
+"Other tools",
+"Annika Timer",
+"Fixed missing menu/start button layout, click-to-start overlay",
+"chat",
+"https://claude.ai/chat/5dae146b-e2f0-4ad9-8992-28fead5ce4ef"
+],
+[
+"2025-02-26T17:27:20.309159Z",
+"Money & admin",
+"Masterfinance",
+"Fixed week ordering on x-axis of Plotly filtered/excluded chart, pivot",
+"chat",
+"https://claude.ai/chat/1aa49a8a-77f1-4bde-8fda-67c671d26cfa"
+],
+[
+"2025-03-04T07:55:15.359068Z",
+"Other tools",
+"Eurocamp cleaning to-do table",
+"Made to-do table for mobile home cleaning",
+"chat",
+"https://claude.ai/chat/8f9e71e2-0b26-4523-86ee-f2926799713d"
+],
+[
+"2025-03-05T15:03:37.795679Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Monthly line graph of COVID deaths vs RNA flow",
+"chat",
+"https://claude.ai/chat/8d2f2e52-a236-4dfc-9b8a-18072a681136"
+],
+[
+"2025-03-12T17:46:34.177217Z",
+"Data & analysis",
+"VIX trading strategy blog",
+"Wrote weblog post from VIX strategy backtest code",
+"chat",
+"https://claude.ai/chat/7df70120-7cbb-4679-a914-1a928aabcbb0"
+],
+[
+"2025-03-16T10:03:05.142564Z",
+"Maps & travel",
+"GPX file analyzer",
+"Code review of GPX file analyzer script",
+"chat",
+"https://claude.ai/chat/89ed3d4f-9cb8-428f-9791-e1a0fdbb9086"
+],
+[
+"2025-03-19T09:26:53.939739Z",
+"Data & analysis",
+"Strava grade adjusted pace",
+"Derived a formula for the Strava grade-adjusted pace curve",
+"chat",
+"https://claude.ai/chat/e2803f99-8c98-4af8-a113-c7ecaefd859d"
+],
+[
+"2025-03-25T06:30:16.339346Z",
+"Acroyoga",
+"Acroyoga level framework",
+"Built a framework to assess acroyoga level (solar, lunar, attitude)",
+"chat",
+"https://claude.ai/chat/cdc1855d-e07b-4f3e-a42c-4c8049e1ea2b"
+],
+[
+"2025-04-04T05:19:49.703701Z",
+"Data & analysis",
+"Lintjes per capita NL",
+"Calculated royal decorations (lintjes) per inhabitant from a map",
+"chat",
+"https://claude.ai/chat/173237d6-e5b7-40f8-be83-12b5d8c91652"
+],
+[
+"2025-05-16T11:27:38.170954Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Fixed pandas DataFrame concat for yearly/period series",
+"chat",
+"https://claude.ai/chat/b3e05ea7-cb05-4cd7-ac64-efb6dd4cc929"
+],
+[
+"2025-05-19T13:36:46.953026Z",
+"Music & media",
+"Mixxx controller mapping",
+"Explained Numark PartyMix MIDI mapping script",
+"chat",
+"https://claude.ai/chat/0700f4e8-ae1c-4153-a530-075981e6d834"
+],
+[
+"2025-05-20T09:15:50.763627Z",
+"Music & media",
+"Mixxx controller mapping",
+"Prevented setting a new loop endpoint while loop runs",
+"chat",
+"https://claude.ai/chat/895e02bc-1a31-4766-9278-ba53a2d0db59"
+],
+[
+"2025-05-20T21:16:16.456051Z",
+"Music & media",
+"Mixxx controller mapping",
+"Lit up effect pad LEDs when effects are enabled",
+"chat",
+"https://claude.ai/chat/856c6ac5-59e6-4225-8358-cd4516dbe5c9"
+],
+[
+"2025-05-22T10:48:33.562964Z",
+"Music & media",
+"Mixxx controller mapping",
+"Troubleshot LOOP pad LEDs on deck 1 and 2",
+"chat",
+"https://claude.ai/chat/82286cc6-43fc-4c4c-9d32-06c827b32478"
+],
+[
+"2025-05-24T22:09:53.690005Z",
+"Music & media",
+"Mixxx controller mapping",
+"Debugged flash timer errors in controller script",
+"chat",
+"https://claude.ai/chat/07eed9a0-8154-428a-87a9-11e4acba29fa"
+],
+[
+"2025-05-24T22:42:57.647222Z",
+"Music & media",
+"Mixxx controller mapping",
+"Fixed inconsistent LOOP pad LED behavior between decks",
+"chat",
+"https://claude.ai/chat/d92971d9-bfec-4030-9289-ecc6e47f9aef"
+],
+[
+"2025-06-01T20:15:18.043870Z",
+"Other tools",
+"Streamlit PDF custom font",
+"Used own TTF font from GitHub in Streamlit PyMuPDF PDF",
+"chat",
+"https://claude.ai/chat/40d3a105-51b3-4b4d-ad0a-6124581c59ff"
+],
+[
+"2025-06-24T08:52:59.023432Z",
+"Acroyoga",
+"Acro pose flowchart",
+"Reviewed interactive SVG acro yoga pose flowchart code",
+"chat",
+"https://claude.ai/chat/932cedaa-024d-40d4-adb6-6fe7ea1e39b2"
+],
+[
+"2025-07-04T20:50:13.286134Z",
+"Data & analysis",
+"Dutch population survival app",
+"Added 85+ in 2060 projection to Streamlit survival app",
+"chat",
+"https://claude.ai/chat/eca77a87-7148-4e7a-9bc6-6c766c0ba2c5"
+],
+[
+"2025-07-22T12:14:34.344087Z",
+"Data & analysis",
+"KNMI weather app",
+"Sped up daily normal/gamma distribution fitting loop",
+"chat",
+"https://claude.ai/chat/0ffc8f39-51fd-4249-a577-b13c5edb4baf"
+],
+[
+"2025-08-03T06:20:09.936472Z",
+"Data & analysis",
+"Cleaning quality incentive",
+"Statistical sampling and 5-tier scoring report for cleaning team",
+"chat",
+"https://claude.ai/chat/87bcafbc-cd5e-4cf8-8a54-8e0b81a00640"
+],
+[
+"2025-09-22T11:31:08.844233Z",
+"Other tools",
+"Streamlit RSS newsreader",
+"Built Streamlit newsreader from an OPML file",
+"chat",
+"https://claude.ai/chat/d06f6722-cf00-47b9-aa7c-3b23fe322fd0"
+],
+[
+"2025-10-02T11:18:14.765786Z",
+"Other tools",
+"Streamlit portfolio",
+"Animated timeline and sticky header components in Streamlit",
+"chat",
+"https://claude.ai/chat/77125036-aeb7-4253-9f53-d5c441c27b77"
+],
+[
+"2025-10-13T12:27:11.164407Z",
+"Other tools",
+"Gmail bulk delete script",
+"Gmail API script deleting social mails with a label",
+"chat",
+"https://claude.ai/chat/5cd4267a-c924-4307-872a-ec1ceb58d972"
+],
+[
+"2025-10-23T19:20:16.672368Z",
+"Other tools",
+"Gmail bulk delete script",
+"Selenium script to select and delete all mails in a label",
+"chat",
+"https://claude.ai/chat/32a3e390-530b-4b17-941e-4967d9439dbb"
+],
+[
+"2025-10-25T11:25:27.458200Z",
+"Other tools",
+"Gmail automation (Playwright)",
+"Debugged Playwright Chrome profile launch hanging",
+"chat",
+"https://claude.ai/chat/702b1222-165b-483e-b107-eb5dd9357709"
+],
+[
+"2025-10-25T17:47:18.315808Z",
+"Maps & travel",
+"PDOK buildings to SVG",
+"Fixed script fetching PDOK BAG buildings/streets into an SVG",
+"chat",
+"https://claude.ai/chat/a3441078-ca90-472d-8003-54f3533b9bc6"
+],
+[
+"2025-11-08T04:15:24.160577Z",
+"Websites",
+"Didier website",
+"Fixed broken CSS blocking footer styles",
+"chat",
+"https://claude.ai/chat/f7cae8d2-3c36-4575-90bf-11d63334de89"
+],
+[
+"2025-11-22T05:25:56.445139Z",
+"Data & analysis",
+"Municipality votes map",
+"Code review and fixed duplicate-index bug in Folium party map",
+"chat",
+"https://claude.ai/chat/70abb31b-ff3a-405b-89d2-fc8c6a0967fa"
+],
+[
+"2025-12-12T07:18:09.145322Z",
+"Acroyoga",
+"Handstand analyzer",
+"Fixed OpenCV libGL error, requirements and Render deploy",
+"chat",
+"https://claude.ai/chat/085f38ac-404a-4f57-84b4-fa04299734b9"
+],
+[
+"2025-12-14T03:46:07.413391Z",
+"Acroyoga",
+"Handstand analyzer",
+"Fixed broken frame output on video; added angle graphs",
+"chat",
+"https://claude.ai/chat/3bb7cf6c-3266-4c6b-8749-f427d9afc5c9"
+],
+[
+"2025-12-16T05:45:46.668483Z",
+"Acroyoga",
+"Handstand analyzer",
+"Added wrist-shoulder-hip angle option and skeleton toggle",
+"chat",
+"https://claude.ai/chat/03911b50-f607-4f0b-8d82-732e50fc7a26"
+],
+[
+"2025-12-18T03:47:57.064750Z",
+"Acroyoga",
+"Handstand analyzer",
+"Refactored Streamlit score/feedback display into helper functions",
+"chat",
+"https://claude.ai/chat/da20dd06-3738-4931-9e1a-6d84e4f9331d"
+],
+[
+"2026-01-20T13:40:23.572585Z",
+"Maps & travel",
+"Map poster generator",
+"Fixed Streamlit paths/fonts/themes, added Acroyoga theme",
+"chat",
+"https://claude.ai/chat/dad12d6e-eec2-4eeb-9cb7-5eaf5686fff3"
+],
+[
+"2026-01-21T13:06:56.899674Z",
+"Maps & travel",
+"Map poster generator",
+"Streamlit theme editor, session-state fix, new JSON theme",
+"chat",
+"https://claude.ai/chat/44391c7a-4504-4e53-bd6f-4899e7f05592"
+],
+[
+"2026-01-25T08:17:45.946528Z",
+"Maps & travel",
+"Map poster generator",
+"Python script grouping SVG map elements into color layers",
+"chat",
+"https://claude.ai/chat/10724b90-d07e-437e-ab6b-9b4f80073770"
+],
+[
+"2026-01-27T07:12:11.546029Z",
+"Money & admin",
+"Masterfinance",
+"Sankey 2025 from INVOER sheet, new colors, profit/loss table",
+"chat",
+"https://claude.ai/chat/9d26843d-6db3-4cd8-893a-cd62f0f399f7"
+],
+[
+"2026-01-28T05:15:09.241343Z",
+"Acroyoga",
+"Acroyoga pose gallery",
+"Dynamic HTML pose gallery, load-video buttons, search fix",
+"chat",
+"https://claude.ai/chat/ffd7efc0-e050-4a5b-b7f7-f1264f640668"
+],
+[
+"2026-02-02T05:01:22.778132Z",
+"Maps & travel",
+"Map poster generator",
+"Folder-based theme loading in st_create_map_poster.py",
+"chat",
+"https://claude.ai/chat/9a0c6332-20e6-4032-b22a-4c839260ed7f"
+],
+[
+"2026-02-02T08:12:12.720694Z",
+"Other tools",
+"Bundle reverse engineering",
+"Reverse engineered minified React/Vite bundle",
+"chat",
+"https://claude.ai/chat/314ea2e4-c09f-401d-af2c-084848503596"
+],
+[
+"2026-02-08T03:39:05.284124Z",
+"Data & analysis",
+"Letter count word lists",
+"Streamlit app: word with most of each letter (NL/FR/DE)",
+"chat",
+"https://claude.ai/chat/09017b15-b974-4f91-bcc7-4e88487e0158"
+],
+[
+"2026-02-10T07:04:56.040943Z",
+"Other tools",
+"Interval timer",
+"Added pre-countdown, beep, fixed defaults in index.html",
+"chat",
+"https://claude.ai/chat/f356710f-3398-46ab-9f21-db8ea3118e85"
+],
+[
+"2026-02-12T03:37:00.548337Z",
+"Other tools",
+"DJ Rider Builder",
+"Next.js/Vercel DJ rider builder with auth and Postgres",
+"chat",
+"https://claude.ai/chat/d19e586f-b139-4cd5-bfdd-26aa998822e5"
+],
+[
+"2026-02-13T06:12:04.563303Z",
+"Other tools",
+"Interval timer",
+"Mobile-friendly HTML countdown timer with spoken numbers",
+"chat",
+"https://claude.ai/chat/925fa8b2-4ef4-48b8-a63a-4c3958be97d5"
+],
+[
+"2026-02-14T07:02:29.381379Z",
+"Other tools",
+"Streamlit portfolio",
+"Scripts finding unused input files and requirements packages",
+"chat",
+"https://claude.ai/chat/e58f01d0-8cff-4bff-8fb8-96122a4c0c7c"
+],
+[
+"2026-02-17T07:07:34.576769Z",
+"Websites",
+"Frank The Ropeman website",
+"Built flow rope artist site with shop, booking, hero video",
+"chat",
+"https://claude.ai/chat/59959ecd-46d6-43fb-91f2-ba39a4dec545"
+],
+[
+"2026-02-18T02:53:58.192786Z",
+"Websites",
+"Frank The Ropeman website",
+"Hero video background, lighter palette, full-height video CSS",
+"chat",
+"https://claude.ai/chat/bf1808f2-0921-4a5b-aa07-8c8a0e2a4094"
+],
+[
+"2026-02-19T03:53:19.935885Z",
+"Websites",
+"YepCheck redesign",
+"Modern single-file redesign of Dutch checklist site YepCheck",
+"chat",
+"https://claude.ai/chat/ddc1609b-179f-499e-ab44-abbdcef8cf96"
+],
+[
+"2026-02-23T07:12:15.223701Z",
+"Websites",
+"Evgeny Panov yoga website",
+"Bilingual EN/RU video-hero yoga teacher site, second video",
+"chat",
+"https://claude.ai/chat/8056bb8d-71c5-4256-b6b5-4878af8d7499"
+],
+[
+"2026-02-24T04:02:01.289251Z",
+"Websites",
+"Luiza Paixao website",
+"Bilingual PT/EN single-file site for astrologer/yoga teacher",
+"chat",
+"https://claude.ai/chat/69e272e6-785a-4219-ab9c-9757b9449705"
+],
+[
+"2026-02-24T06:23:09.254966Z",
+"Maps & travel",
+"Map poster generator",
+"Streamlit wrapper app for create_map_poster.py, fixed paths",
+"chat",
+"https://claude.ai/chat/eda459bb-3225-4f49-afbd-ac0d8df7c646"
+],
+[
+"2026-02-25T05:17:23.903289Z",
+"Other tools",
+"Gmail filters XML",
+"Consolidated Gmail mailFilters.xml entries using OR statements",
+"chat",
+"https://claude.ai/chat/23ff26d6-3209-4b2b-ad37-6bbdb74f7750"
+],
+[
+"2026-02-25T06:52:35.521836Z",
+"Music & media",
+"Suno prompt generator",
+"HTML random Suno prompt generator with lockable blocks",
+"chat",
+"https://claude.ai/chat/5aa1cb1d-5eea-48bb-81c5-093b462d9d78"
+],
+[
+"2026-02-26T07:21:15.100911Z",
+"Data & analysis",
+"Weather charts (WeatherSpark)",
+"Plotly WeatherSpark-style temperature and precipitation charts",
+"chat",
+"https://claude.ai/chat/35de2308-5d8c-4050-a5bd-bee2520e1413"
+],
+[
+"2026-03-01T04:50:49.150188Z",
+"Design & infographics",
+"Algorithmic art",
+"p5.js celestial mycelium generative art",
+"chat",
+"https://claude.ai/chat/fd19aec8-23c2-473b-a9fc-6f9bd1dcd14f"
+],
+[
+"2026-03-02T05:41:24.705075Z",
+"Maps & travel",
+"NL land cover 3D map",
+"Isometric ESA WorldCover land cover map of Netherlands",
+"chat",
+"https://claude.ai/chat/19ee7f48-7d1d-4219-8c2b-3cfa09a175f6"
+],
+[
+"2026-03-04T04:14:50.468272Z",
+"Design & infographics",
+"Algorithmic art",
+"p5.js Tidal Memory generative art piece",
+"chat",
+"https://claude.ai/chat/2b4db2ab-2c51-41a3-9d29-3ccaae34133a"
+],
+[
+"2026-03-05T05:06:37.565008Z",
+"Other tools",
+"HS Drills app",
+"Fixed drill sort and footer link; Excel row shading",
+"chat",
+"https://claude.ai/chat/d2cc9490-5325-4673-b0b7-ecfd74fef959"
+],
+[
+"2026-03-06T07:37:49.662544Z",
+"Websites",
+"rene-smit.com",
+"Positioning analysis, redesign, rewrite, 3 landing concepts",
+"chat",
+"https://claude.ai/chat/494a63a7-172b-4694-a686-2b3e34bf0d47"
+],
+[
+"2026-03-06T22:47:42.688467Z",
+"Other tools",
+"Claude skills",
+"Created academic-paper-evaluator skill",
+"chat",
+"https://claude.ai/chat/e2e7d266-9151-4054-a926-58dba674187e"
+],
+[
+"2026-03-07T07:15:56.367175Z",
+"Other tools",
+"Claude skills",
+"Updated python-patterns skill rules",
+"chat",
+"https://claude.ai/chat/ee2d4906-fe25-4fd3-a838-70877c3b9dba"
+],
+[
+"2026-03-07T17:06:14.644596Z",
+"Other tools",
+"HS Drills app",
+"Mobile handstand drills app with drills.js database",
+"chat",
+"https://claude.ai/chat/c1916d87-51fb-4d64-b64a-bd70fee09903"
+],
+[
+"2026-03-08T00:45:49.952311Z",
+"Websites",
+"Disneyland Paris case",
+"Harvard-style Disneyland Paris case study (docx/md)",
+"chat",
+"https://claude.ai/chat/97decc85-3225-4cd1-83b1-55d0b7fe4f74"
+],
+[
+"2026-03-09T06:09:25.423261Z",
+"Websites",
+"rene-smit.com",
+"Blog text extraction, brand voice doc, homepage rewrite",
+"chat",
+"https://claude.ai/chat/95057c79-90da-4393-ac53-197e2fd9d832"
+],
+[
+"2026-03-10T06:40:54.844340Z",
+"Other tools",
+"Claude skills",
+"Merged Streamlit best practices into design skill",
+"chat",
+"https://claude.ai/chat/f838edfc-7840-4e75-9045-4b4ce097b630"
+],
+[
+"2026-03-11T06:07:09.987525Z",
+"Design & infographics",
+"AcroHouse moodboard",
+"HTML moodboard (v1, v2) and image prompt for AcroHouse",
+"chat",
+"https://claude.ai/chat/ed23f60d-2fea-4f33-93fd-06d901cc7724"
+],
+[
+"2026-03-12T05:13:37.660371Z",
+"Other tools",
+"Streamlit dashboard templates",
+"Reviewed duplicate functions and quality of dashboards",
+"chat",
+"https://claude.ai/chat/89067530-afc5-4c3a-bb72-d62448fcebf3"
+],
+[
+"2026-03-12T09:36:01.200982Z",
+"Maps & travel",
+"Astrocartography calculator",
+"Leaflet astrocartography with zones and line toggles",
+"chat",
+"https://claude.ai/chat/0bc4262f-6181-4771-ab5a-d291b25d241a"
+],
+[
+"2026-03-12T10:53:58.173025Z",
+"Data & analysis",
+"Weather spaghetti app",
+"Fixed Plotly spaghetti plot; astro angles HTML table",
+"chat",
+"https://claude.ai/chat/64adddaf-ff37-4953-852a-43f78a9fa2f0"
+],
+[
+"2026-03-12T17:12:19.287362Z",
+"Websites",
+"Foodlog article",
+"LNG shortage analysis rewritten as Dutch Foodlog article",
+"chat",
+"https://claude.ai/chat/38e05d93-a669-4bd1-ba48-258ef7b615af"
+],
+[
+"2026-03-12T17:20:52.093427Z",
+"Websites",
+"Foodlog article",
+"Foodlog-style article on LNG, fertilizer, hunger (md)",
+"chat",
+"https://claude.ai/chat/527fca64-2710-45bb-9afa-2924b57bc012"
+],
+[
+"2026-03-17T22:09:21.081084Z",
+"Money & admin",
+"Pension from 1974 calc",
+"Pension payout calculation with Chart.js HTML charts",
+"chat",
+"https://claude.ai/chat/78d37771-422e-40d0-862b-aaa40c0d1407"
+],
+[
+"2026-03-18T06:41:37.638520Z",
+"Data & analysis",
+"Charity director salaries",
+"Updated charity salary overview as HTML with bars",
+"chat",
+"https://claude.ai/chat/c92d7653-d5b9-4fc6-b2a1-a75e810ad882"
+],
+[
+"2026-03-18T14:48:01.927340Z",
+"Music & media",
+"VJ Loop Forge",
+"Built browser VJ loop generator with presets and recording",
+"chat",
+"https://claude.ai/chat/c3e02608-746c-4344-9aee-c1d8985788b3"
+],
+[
+"2026-03-19T05:13:59.506126Z",
+"Music & media",
+"VJ Loop Forge",
+"v2 visuals, MP4 export via WebCodecs, bug fixes",
+"chat",
+"https://claude.ai/chat/1156b36b-9b1b-46d4-b427-ef08a52a2de1"
+],
+[
+"2026-03-22T05:18:32.105864Z",
+"Money & admin",
+"Bloomberg trading dashboard",
+"Multi-file Streamlit dashboard and backtest, look-ahead fix",
+"chat",
+"https://claude.ai/chat/ba40a727-7537-4736-af45-6603d82762b2"
+],
+[
+"2026-03-23T06:29:05.034139Z",
+"Data & analysis",
+"Birthday heatmap",
+"Streamlit birthday/conception heatmaps, chi-square map",
+"chat",
+"https://claude.ai/chat/4dbc2ca3-2425-4b89-8100-b9646bad4080"
+],
+[
+"2026-03-23T07:19:33.895046Z",
+"Money & admin",
+"Bloomberg trading dashboard",
+"Import of dashboard from subfolder, __init__.py",
+"chat",
+"https://claude.ai/chat/e475310a-3ae4-40d1-b8e5-37d896a26af3"
+],
+[
+"2026-03-24T05:22:49.684940Z",
+"Money & admin",
+"Pension calculator",
+"Excel pension model to Streamlit cohort simulation",
+"chat",
+"https://claude.ai/chat/ce113c35-ede7-48dd-9968-255d751ca6d5"
+],
+[
+"2026-03-24T05:58:38.504910Z",
+"Money & admin",
+"Pension calculator",
+"Found and fixed 6 bugs in pension simulator",
+"chat",
+"https://claude.ai/chat/8c941ae3-6f25-48d2-87e1-1bd5d5c30e71"
+],
+[
+"2026-03-24T07:15:13.511315Z",
+"Websites",
+"Blog viewer",
+"Fixed usecols error loading Google Sheet blog",
+"chat",
+"https://claude.ai/chat/a0b2b3a6-be04-45b6-80ff-1e7dc8f2dc5d"
+],
+[
+"2026-03-24T18:17:00.250064Z",
+"Other tools",
+"Integral visualizer",
+"Interactive Plotly integral of x squared",
+"chat",
+"https://claude.ai/chat/c70f50a2-80ba-4376-a5cc-d42e6c473d17"
+],
+[
+"2026-03-25T06:42:15.136534Z",
+"Websites",
+"Blog viewer",
+"Streamlit blog viewer: RSS, filters, stats tab",
+"chat",
+"https://claude.ai/chat/56adb2b2-bd97-4c11-857e-f514e8f85f77"
+],
+[
+"2026-03-26T05:18:29.271891Z",
+"Websites",
+"Portal / bio site",
+"Glassmorphism columns, label font size, clamp()",
+"chat",
+"https://claude.ai/chat/355c1185-7d5b-4ae6-93ba-bbc52eb95ba7"
+],
+[
+"2026-03-26T05:39:10.765720Z",
+"Websites",
+"Portal / bio site",
+"Favicon as low-opacity background CSS",
+"chat",
+"https://claude.ai/chat/a1a7b46e-59a4-4e15-a249-aee932ab5c1b"
+],
+[
+"2026-03-26T06:56:11.935553Z",
+"Other tools",
+"Claude skills",
+"Created feynman-explainer skill, fixed YAML",
+"chat",
+"https://claude.ai/chat/710909c8-4ff7-4e49-b0f5-31d8d48dff6c"
+],
+[
+"2026-03-28T03:52:24.377309Z",
+"Other tools",
+"Claude skills",
+"Created web-app-security skill, fixed YAML",
+"chat",
+"https://claude.ai/chat/0d3a77ed-efc9-42d8-a287-5388f93daf13"
+],
+[
+"2026-03-28T05:46:57.239439Z",
+"Data & analysis",
+"ZZP rates bullshit score",
+"ZZP rates CSV, scatterplot and Streamlit app",
+"chat",
+"https://claude.ai/chat/a1abae08-b2ab-4d58-974f-9c1ce52d3018"
+],
+[
+"2026-03-28T06:12:27.373604Z",
+"Other tools",
+"Claude skills",
+"Streamlit width='stretch' rule across skills",
+"chat",
+"https://claude.ai/chat/dff09e41-4355-4e75-a543-05c52c377ca7"
+],
+[
+"2026-03-28T06:28:46.142842Z",
+"Maps & travel",
+"Radius map tool",
+"Leaflet radius circle tool, geodesic, mobile UI",
+"chat",
+"https://claude.ai/chat/b194bc2e-706e-4883-adf2-f752008c67a4"
+],
+[
+"2026-03-28T17:12:26.009287Z",
+"Other tools",
+"Claude skills",
+"Created minto-pyramid skill",
+"chat",
+"https://claude.ai/chat/835bb66b-afff-45b1-9360-7aaf947baf64"
+],
+[
+"2026-03-29T05:31:26.231208Z",
+"Money & admin",
+"Bollinger strategy app",
+"Removed look-ahead bias, new charts in Streamlit",
+"chat",
+"https://claude.ai/chat/e3e7b76c-978e-4aaf-956e-826b1c8f435c"
+],
+[
+"2026-03-30T07:40:54.438851Z",
+"Maps & travel",
+"GeoQuest",
+"Fixed zoom scaleExtent, continent pool, theme toggle",
+"chat",
+"https://claude.ai/chat/30b63457-50d8-4f4c-a801-02807551efc3"
+],
+[
+"2026-03-31T04:00:25.856551Z",
+"Maps & travel",
+"GeoQuest",
+"Fixed Europe zoom cap in fitBounds",
+"chat",
+"https://claude.ai/chat/3448088b-f535-403d-96dc-cd12e0a7602c"
+],
+[
+"2026-03-31T04:18:49.198295Z",
+"Other tools",
+"Claude skills",
+"Added main() entry-point rule to python-patterns skill",
+"chat",
+"https://claude.ai/chat/1e717742-f5ea-43f3-9e3a-9aeb8494aece"
+],
+[
+"2026-03-31T04:29:56.270950Z",
+"Money & admin",
+"Stock rules backtest",
+"Streamlit backtest of buy-the-dip rules, SPY/SP500TR",
+"chat",
+"https://claude.ai/chat/0fa4b4bc-fc84-4d96-9abd-5e472289c7a1"
+],
+[
+"2026-03-31T18:50:26.425642Z",
+"Maps & travel",
+"GeoQuest",
+"Built React version of GeoQuest as demo",
+"chat",
+"https://claude.ai/chat/3fdc9e01-b255-4d88-9cd4-93670348df78"
+],
+[
+"2026-04-01T04:11:05.819190Z",
+"Maps & travel",
+"GeoQuest",
+"D3 geography quiz game with US states, themes",
+"chat",
+"https://claude.ai/chat/d0b8893e-f165-4dcd-ba07-521fbff9777c"
+],
+[
+"2026-04-01T06:58:05.326263Z",
+"Other tools",
+"Claude skills",
+"Color-temperature UI skill, fixed YAML",
+"chat",
+"https://claude.ai/chat/ca27990b-0403-4c13-852f-195d74aad11c"
+],
+[
+"2026-04-01T07:22:23.852556Z",
+"Other tools",
+"Streamlit portfolio",
+"Welcome page and README from real catalogue data",
+"chat",
+"https://claude.ai/chat/72377d60-f1f8-42f1-8048-dc83b6342f05"
+],
+[
+"2026-04-02T09:00:55.901038Z",
+"Other tools",
+"Streamlit portfolio",
+"Category accordion menu, welcome.py, two READMEs",
+"chat",
+"https://claude.ai/chat/ad1a266f-851a-4b50-ad72-ce3bf9362c78"
+],
+[
+"2026-04-03T04:08:51.932758Z",
+"Money & admin",
+"Bitcoin weekly backtest",
+"Backtest script and Streamlit dashboard for BTC pattern",
+"chat",
+"https://claude.ai/chat/d755812b-2825-467d-8aa4-756c67b27043"
+],
+[
+"2026-04-03T06:22:27.905617Z",
+"Acroyoga",
+"Handstand analyzer",
+"Built analyzer v1 plus hand-ball game with MediaPipe",
+"chat",
+"https://claude.ai/chat/f405b0dd-b58e-4a09-af86-d98f86e34742"
+],
+[
+"2026-04-04T06:15:01.271123Z",
+"Acroyoga",
+"Acro transitions table",
+"Searchable tables of acro transitions, people, poses",
+"chat",
+"https://claude.ai/chat/357d1db9-fef8-4a55-9ca2-428328363852"
+],
+[
+"2026-04-04T06:20:18.193226Z",
+"Acroyoga",
+"Handstand analyzer",
+"Mobile overlay panel, 100dvh fix, early detection",
+"chat",
+"https://claude.ai/chat/944b0c00-9812-43e1-97ba-aa5287e9dd65"
+],
+[
+"2026-04-04T08:19:14.781617Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Wide-to-long CBS population CSV, missing 2024 bug",
+"chat",
+""
+],
+[
+"2026-04-05T04:40:50.256179Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Fixed double-counting of age groups, added 2024-25",
+"chat",
+"https://claude.ai/chat/93fd9f28-1aed-419a-8024-23401e45e37d"
+],
+[
+"2026-04-05T14:51:40.309659Z",
+"Data & analysis",
+"Excess mortality & climate",
+"CBS and Eurostat oversterfte apps with CSV cache",
+"chat",
+"https://claude.ai/chat/e84b5973-7633-4d56-a87b-c85fdfb2320c"
+],
+[
+"2026-04-06T04:39:57.170383Z",
+"Websites",
+"Charlotte shadow work site",
+"Built coaching website, rebuilt in reference style",
+"chat",
+"https://claude.ai/chat/c778b1af-3be9-4a69-ae06-f5bb5efba245"
+],
+[
+"2026-04-06T05:43:15.445827Z",
+"Data & analysis",
+"Excess mortality & climate",
+"CBS local-file loader, four baseline fit types",
+"chat",
+"https://claude.ai/chat/8397fca7-655b-4007-b859-2a057c2c282a"
+],
+[
+"2026-04-06T06:22:58.006961Z",
+"Other tools",
+"Streamlit portfolio",
+"COVID scripts menu, welcome page and README",
+"chat",
+"https://claude.ai/chat/591df8e8-cbb0-4d7e-80e2-20e4bf8f94e4"
+],
+[
+"2026-04-06T07:32:23.568484Z",
+"Acroyoga",
+"Handstand analyzer",
+"Controls bar, Pose reset bug, angle overlay, credits",
+"chat",
+"https://claude.ai/chat/21d73b07-e41e-49f9-a690-843661c05919"
+],
+[
+"2026-04-06T07:47:28.980237Z",
+"Acroyoga",
+"Handstand analyzer",
+"Added shoulder/wrist torque overlay",
+"chat",
+"https://claude.ai/chat/06252b30-8560-4688-a6b6-c050b20018ca"
+],
+[
+"2026-04-06T16:55:03.873201Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Log vs exponential baseline fit in fit_baseline()",
+"chat",
+"https://claude.ai/chat/49141793-77c6-48fb-a28c-cf652196007f"
+],
+[
+"2026-04-07T06:52:24.157588Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Fixed zero-padded week periodenr in sterftedata",
+"chat",
+"https://claude.ai/chat/24ab0358-97e8-4d3e-b125-7043ef842d2c"
+],
+[
+"2026-04-08T05:41:08.451974Z",
+"Data & analysis",
+"Plotly dashboard template",
+"Stdlib-only Plotly dashboard script with fake data",
+"chat",
+"https://claude.ai/chat/bd1ed14f-67f4-4429-b851-be2b8b308054"
+],
+[
+"2026-04-08T06:50:23.799680Z",
+"Other tools",
+"Beauty rater",
+"MediaPipe FaceMesh golden-ratio rater, webcam, mobile",
+"chat",
+"https://claude.ai/chat/57ddaf9e-0b60-47ad-9ce6-1aae1652fcb0"
+],
+[
+"2026-04-08T07:05:10.736281Z",
+"Data & analysis",
+"Palantir Streamlit dashboard",
+"Dark tactical Streamlit dashboard with pydeck map",
+"chat",
+"https://claude.ai/chat/4132c902-7729-478a-bcf7-605558c5ab7d"
+],
+[
+"2026-04-10T03:47:19.801736Z",
+"Data & analysis",
+"SMA vs LOESS app",
+"Built Streamlit app matching SMA windows to LOESS span",
+"chat",
+"https://claude.ai/chat/27cd997e-ccfc-4e1a-abe3-e42bd5dc8f2a"
+],
+[
+"2026-04-10T06:13:01.787743Z",
+"Data & analysis",
+"SMA vs LOESS app",
+"Streamlit SMA/LOESS batch analysis, early stopping",
+"chat",
+"https://claude.ai/chat/20247fd5-fa37-4cf5-aa75-90f6ceaec7e8"
+],
+[
+"2026-04-10T06:19:36.933982Z",
+"Websites",
+"CV tools",
+"Python-syntax HTML CV; to_year_float helper",
+"chat",
+"https://claude.ai/chat/786787cc-7094-4c07-987a-c84e275237fd"
+],
+[
+"2026-04-10T07:39:09.556838Z",
+"Websites",
+"rene-smit.com",
+"Article on SMA window vs LOESS span, bilingual",
+"chat",
+"https://claude.ai/chat/5b37e3ee-cadb-42be-9467-8b3d4a6f17df"
+],
+[
+"2026-04-11T06:01:17.219789Z",
+"Websites",
+"rene-smit.com",
+"LOESS article infoboxes (WordPress HTML blocks)",
+"chat",
+"https://claude.ai/chat/3df59845-66ea-4200-a007-f199f9d8607d"
+],
+[
+"2026-04-12T05:11:36.902628Z",
+"Data & analysis",
+"AEX meltdown dashboard",
+"Streamlit AEX table with sparklines and heatmap",
+"chat",
+"https://claude.ai/chat/d8c6594f-ebf3-48e2-bc71-26c192d9255e"
+],
+[
+"2026-04-12T06:33:54.457808Z",
+"Money & admin",
+"Housing buy vs rent model",
+"Built Streamlit home-purchase model vs saving/investing",
+"chat",
+"https://claude.ai/chat/bef152ba-4e2b-47fb-975c-be5d7f9f12e5"
+],
+[
+"2026-04-12T07:32:28.232376Z",
+"Money & admin",
+"Housing buy vs rent model",
+"Net return lines and CAGR in huis_model.py",
+"chat",
+"https://claude.ai/chat/508207b9-784c-4886-b9d3-e438cf7623d8"
+],
+[
+"2026-04-13T06:45:37.670464Z",
+"Websites",
+"CV tools",
+"Fluid Gantt CV from JSON Resume with logos",
+"chat",
+"https://claude.ai/chat/283eaa20-8e50-4732-bcc1-2c1e4368b179"
+],
+[
+"2026-04-13T07:30:39.970709Z",
+"Websites",
+"CV tools",
+"Fixed row order, group colors and year axis in Gantt",
+"chat",
+"https://claude.ai/chat/06526896-ec9f-4c6a-b3c4-dcb1536941db"
+],
+[
+"2026-04-13T07:44:18.363021Z",
+"Websites",
+"CV tools",
+"Added skills block and flag images to Gantt CV",
+"chat",
+"https://claude.ai/chat/6ec0be57-d9db-41dd-9011-14fcf82e3e92"
+],
+[
+"2026-04-14T06:35:40.665251Z",
+"Websites",
+"rene-smit.com",
+"WordPress Beehiiv subscriber gate for calendar page",
+"chat",
+"https://claude.ai/chat/15263152-7991-47b9-a21e-62f481e9a392"
+],
+[
+"2026-04-14T07:01:30.209015Z",
+"Other tools",
+"Claude skills",
+"Created output-quality-reminder skill",
+"chat",
+"https://claude.ai/chat/a6277933-e48c-4a05-b77c-4573ba113f69"
+],
+[
+"2026-04-14T07:22:03.812831Z",
+"Websites",
+"CV tools",
+"PDF CV generator with JSON Resume data and config",
+"chat",
+"https://claude.ai/chat/55ce85fe-e2eb-4da2-92a7-e0470bb34013"
+],
+[
+"2026-04-14T08:38:18.088511Z",
+"Websites",
+"rcsmit.github.io",
+"GitHub bio, README and combined HTML index page",
+"chat",
+"https://claude.ai/chat/6029b70a-1d09-4fd4-b30b-e48ac5df3f10"
+],
+[
+"2026-04-15T04:33:18.257363Z",
+"Websites",
+"CV tools",
+"Fixed dark mode contrast and inverted logos in Gantt CV",
+"chat",
+"https://claude.ai/chat/20486c81-d59a-479f-b4e5-ad3006bac51a"
+],
+[
+"2026-04-15T05:38:27.099969Z",
+"Websites",
+"rcsmit.github.io",
+"Data-driven index.html from items.json",
+"chat",
+"https://claude.ai/chat/270ab9f4-5ec5-46c5-8031-d5f40273f232"
+],
+[
+"2026-04-15T07:37:01.882079Z",
+"Other tools",
+"Geslacht animal counter",
+"Merged modes, info modal, modern grid in geslacht.html",
+"chat",
+"https://claude.ai/chat/6e958731-5783-43ee-874d-d9ec522f2ed8"
+],
+[
+"2026-04-15T07:45:14.085690Z",
+"Other tools",
+"Streamlit portfolio",
+"Catalogue modules, category fixes, generate_readme.py",
+"chat",
+"https://claude.ai/chat/fd50558f-94a2-4d02-a46e-ca480b5d8b42"
+],
+[
+"2026-04-16T09:02:00.063667Z",
+"Money & admin",
+"Masterfinance",
+"Debugged double-entry cash withdrawal booking",
+"chat",
+"https://claude.ai/chat/f2e67faf-79e3-4406-90e0-f2a58a3ae2aa"
+],
+[
+"2026-04-17T06:31:18.704700Z",
+"Design & infographics",
+"Palantir dashboard skill",
+"Design-system skill with dark and light modes",
+"chat",
+"https://claude.ai/chat/989c5899-9fea-4936-96a4-6870676af8bd"
+],
+[
+"2026-04-17T06:44:54.684586Z",
+"Maps & travel",
+"Trip command center",
+"Converted React trip planner to vanilla JS + Leaflet",
+"chat",
+"https://claude.ai/chat/b9de8bd0-638d-4576-ac9a-be020e34ebf1"
+],
+[
+"2026-04-17T08:47:45.045589Z",
+"Acroyoga",
+"FestFlow / AcroFest",
+"Built organizer Command Center and participant portal HTML",
+"chat",
+"https://claude.ai/chat/c03923f1-24a9-4e56-a331-c83fb50bdb64"
+],
+[
+"2026-04-17T18:40:53.545722Z",
+"Acroyoga",
+"Handstand analyzer",
+"Video export with pose overlay, mobile layout, PWA",
+"chat",
+"https://claude.ai/chat/d23b18a2-120c-483a-8d58-08066cea9b76"
+],
+[
+"2026-04-18T04:18:41.846398Z",
+"Acroyoga",
+"FestFlow / AcroFest",
+"Documentation hub HTML shell with mockups",
+"chat",
+"https://claude.ai/chat/1a5a5015-6f58-4b8f-a4b5-5719c5e4b1cf"
+],
+[
+"2026-04-18T04:28:57.122236Z",
+"Acroyoga",
+"FestFlow / AcroFest",
+"Built working 8-tab Command Center dashboard HTML",
+"chat",
+"https://claude.ai/chat/07b442fd-aaf8-4819-9049-ebe4646efe8a"
+],
+[
+"2026-04-18T15:30:44.881897Z",
+"Acroyoga",
+"FestFlow / AcroFest",
+"Welcome page, crowdfunding copy, nav logo CSS",
+"chat",
+"https://claude.ai/chat/0319ab5e-d5c9-41b2-88f7-3912143f24e3"
+],
+[
+"2026-04-18T17:46:52.953077Z",
+"Maps & travel",
+"War globe",
+"D3 interactive conflict globe like war-watch",
+"chat",
+"https://claude.ai/chat/97d0901d-380b-46e9-a5f6-2b9940862108"
+],
+[
+"2026-04-21T06:22:57.795160Z",
+"Acroyoga",
+"FestFlow / AcroFest",
+"Django skeleton, models, world data loader, debugging",
+"chat",
+"https://claude.ai/chat/0914bcf9-cf4f-427d-83ff-32e0bed00813"
+],
+[
+"2026-04-23T04:24:44.056069Z",
+"Other tools",
+"RSS reader",
+"Vanilla JS OPML RSS reader, Google Reader style",
+"chat",
+"https://claude.ai/chat/8da809a0-5c90-45de-9a39-c8546d257a01"
+],
+[
+"2026-04-23T04:58:24.137350Z",
+"Maps & travel",
+"Conscious communities map",
+"Leaflet map with clustering, sheet config, Cloudflare worker",
+"chat",
+"https://claude.ai/chat/f3943964-8e98-4eba-ba84-a9ede45a2cd4"
+],
+[
+"2026-04-23T13:43:34.712905Z",
+"Maps & travel",
+"Conscious communities map",
+"Fixed duplicate markers, date filter, mobile drawer, event types",
+"chat",
+"https://claude.ai/chat/eae61acd-05f9-4aea-a9b0-02e6a4220f85"
+],
+[
+"2026-04-23T15:39:25.272821Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Cluster colors by continent, simplified sidebar pills",
+"chat",
+"https://claude.ai/chat/214590b0-c64a-41fb-86f9-eebc3741542d"
+],
+[
+"2026-04-23T16:09:16.584298Z",
+"Maps & travel",
+"Conscious communities map",
+"Added mobile sidebar/FAB to consciouscomm.html",
+"chat",
+"https://claude.ai/chat/87ffa677-aa79-4979-8cd9-ea20a967af2b"
+],
+[
+"2026-04-25T03:51:49.917818Z",
+"Design & infographics",
+"Civilian casualty infographic",
+"Sourced HTML infographic on civilian/combatant ratios",
+"chat",
+"https://claude.ai/chat/643ebcea-a558-4c66-96a4-86c71d6109db"
+],
+[
+"2026-04-25T07:32:13.875755Z",
+"Other tools",
+"Claude skills",
+"Merged 8 Streamlit skills into one condensed skill",
+"chat",
+"https://claude.ai/chat/df514342-34a6-4108-9428-21412a43f885"
+],
+[
+"2026-04-25T07:39:06.042371Z",
+"Other tools",
+"DoDek Thai flashcards",
+"Fixed bugs, mobile-friendly redesign",
+"chat",
+"https://claude.ai/chat/8fa59e5a-f8fa-40ee-bdaf-4a307875e8bf"
+],
+[
+"2026-04-25T07:43:06.989566Z",
+"Other tools",
+"DoDek Thai flashcards",
+"Redesign, light/dark theme toggle",
+"chat",
+"https://claude.ai/chat/5fdcd894-d27d-46b4-bb66-63ad33029bfc"
+],
+[
+"2026-04-26T07:13:51.109748Z",
+"Other tools",
+"Hostel scorecard",
+"Built weighted hostel scoring form (HTML)",
+"chat",
+"https://claude.ai/chat/28765adb-8760-4f4e-8c4f-7074ce3b69d6"
+],
+[
+"2026-04-26T07:21:35.061127Z",
+"Data & analysis",
+"Travel spending dashboard",
+"Chart.js dashboard of daily travel costs 2016-2026",
+"chat",
+"https://claude.ai/chat/f9c22f8e-83bd-4d52-be60-ea483ae41174"
+],
+[
+"2026-04-26T08:15:36.549823Z",
+"Other tools",
+"Hostel scorecard",
+"Enriched JSON export, review/caption, Instagram carousel HTML",
+"chat",
+"https://claude.ai/chat/a9af514a-8ba8-4445-b6c9-25b0636d2648"
+],
+[
+"2026-04-26T17:53:44.264085Z",
+"Websites",
+"Vacansoleil article",
+"Longread on Vacansoleil bankruptcy with claims matrix",
+"chat",
+"https://claude.ai/chat/3dba209f-bb4d-4f42-82b8-c6f25de024c9"
+],
+[
+"2026-04-27T04:50:19.954134Z",
+"Websites",
+"Disneyland Paris case",
+"Stripped CSS from case HTML, added TOC anchor links",
+"chat",
+"https://claude.ai/chat/92a30115-83de-4efb-ac85-cb98c9db90ec"
+],
+[
+"2026-04-27T06:36:03.019359Z",
+"Data & analysis",
+"Excess mortality & climate",
+"CBS cause-of-death scatter viewer with OData API, per 100k",
+"chat",
+"https://claude.ai/chat/03b34e89-c0fe-4771-a740-a660d3734058"
+],
+[
+"2026-04-27T06:58:11.087996Z",
+"Other tools",
+"Claude skills",
+"Dutch version of humanizer skill (SKILL_NL.md)",
+"chat",
+"https://claude.ai/chat/a4a2085a-28eb-4978-b7b7-5a68dd5d7cff"
+],
+[
+"2026-04-27T07:17:11.418315Z",
+"Design & infographics",
+"Facial beauty report",
+"Minimal facial beauty report HTML with SVG contour",
+"chat",
+"https://claude.ai/chat/c563ac98-b286-4e47-ab99-fa2fb3fa069f"
+],
+[
+"2026-04-28T02:33:25.884541Z",
+"Design & infographics",
+"Color analysis poster",
+"Personal color analysis infographic poster (HTML)",
+"chat",
+"https://claude.ai/chat/1c9de3ee-daa1-432d-8f96-c6d6c788bc68"
+],
+[
+"2026-04-28T18:14:11.060258Z",
+"Other tools",
+"Ball collision simulation",
+"HTML ball-collision sim with live chart, 3 start balls",
+"chat",
+"https://claude.ai/chat/cb567904-d76b-4264-ab33-ec39a811cc83"
+],
+[
+"2026-04-29T18:41:13.029790Z",
+"Other tools",
+"Hostel scorecard",
+"Added new rating points, deal breakers and penalty logic",
+"chat",
+"https://claude.ai/chat/ae4ffb1a-1d9e-47e4-97ff-bc8d639821f2"
+],
+[
+"2026-04-30T07:29:51.963484Z",
+"Websites",
+"rene-smit.com",
+"SEO audit report (HTML), redone location-neutral",
+"chat",
+"https://claude.ai/chat/2d68de20-aded-4496-a4f2-c3a2e94dbc9f"
+],
+[
+"2026-04-30T17:29:55.957369Z",
+"Other tools",
+"Hostel scorecard",
+"Wrote hostel reviews from scorecard JSON export",
+"chat",
+"https://claude.ai/chat/9e7df3ab-9172-44a2-8a09-60e2d98323b5"
+],
+[
+"2026-05-01T06:51:18.799913Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Meat vs lifespan article: PCA analysis code in Streamlit",
+"chat",
+"https://claude.ai/chat/7ac73dce-c54d-4e2c-9089-5a5619238fc6"
+],
+[
+"2026-05-01T13:28:24.182295Z",
+"Design & infographics",
+"CRM design styles",
+"Same CRM UI recreated in Win98, DOS, 2050 styles as HTML",
+"chat",
+"https://claude.ai/chat/58cdeb54-f580-4302-acf6-c66c401e497a"
+],
+[
+"2026-05-01T16:43:16.667510Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Planned events viewer map view, filters, pagination",
+"chat",
+"https://claude.ai/chat/f153d670-d211-4232-894b-bb2e1bcd451b"
+],
+[
+"2026-05-03T03:24:12.468083Z",
+"Money & admin",
+"Dismissal letter template",
+"Dutch ontslag op staande voet docx template",
+"chat",
+"https://claude.ai/chat/c52ee914-fe57-4982-9d9b-354d4584b8c1"
+],
+[
+"2026-05-03T08:26:37.597106Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Acromap list/calendar/map views, Cloudflare Worker, guides",
+"chat",
+"https://claude.ai/chat/5a477259-1990-49a8-8fd4-cf0f36597ebf"
+],
+[
+"2026-05-03T18:35:19.083075Z",
+"Other tools",
+"Color guessing game",
+"Mastermind-style drag and drop color game",
+"chat",
+"https://claude.ai/chat/c5939519-16d4-4ac8-9f91-8e2139d22397"
+],
+[
+"2026-05-05T16:26:47.055490Z",
+"Websites",
+"rcsmit.github.io",
+"Fixed Pages build failure from ghost submodule",
+"chat",
+"https://claude.ai/chat/323ec60c-b533-4fb5-b972-dc9a3aa3d3f2"
+],
+[
+"2026-05-06T07:32:13.114317Z",
+"Websites",
+"rcsmit.github.io",
+"Fixed GitHub Pages deployment stuck in queue",
+"chat",
+"https://claude.ai/chat/f30ccbd5-7da0-40a5-a8e0-231090928c2b"
+],
+[
+"2026-05-06T08:21:21.871327Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Event digest page with filters and recursive grouping",
+"chat",
+"https://claude.ai/chat/26d51ec0-cc93-4fb3-af68-145fea6906eb"
+],
+[
+"2026-05-07T07:37:30.586854Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Updated code guide and WordPress show-event page docs",
+"chat",
+"https://claude.ai/chat/61f70224-5184-4f10-9fd5-5e9893e377e1"
+],
+[
+"2026-05-07T18:13:32.985447Z",
+"Data & analysis",
+"SEIR epidemic simulator",
+"Interactive SEIR HTML model with RK4/Euler",
+"chat",
+"https://claude.ai/chat/fca655e7-4191-4c9d-8383-05e4f373c6c5"
+],
+[
+"2026-05-09T06:31:55.403567Z",
+"Data & analysis",
+"SEIR epidemic simulator",
+"Fixed and rewrote age-structured SEIR Streamlit app",
+"chat",
+"https://claude.ai/chat/e3289753-4449-485b-a1c7-26426a563a95"
+],
+[
+"2026-05-09T19:34:31.363563Z",
+"Data & analysis",
+"Big Mac wage charts",
+"D3 charts of McDonald's wages vs Big Mac price",
+"chat",
+"https://claude.ai/chat/e32f160c-4b35-4fd7-92da-16b89f26515e"
+],
+[
+"2026-05-12T04:17:18.016320Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"CSS fix for map link on small screens",
+"chat",
+"https://claude.ai/chat/bdc62e4c-756b-486b-b611-e6ee2cb7f52c"
+],
+[
+"2026-05-14T15:20:38.965242Z",
+"Design & infographics",
+"Dutch land use infographic",
+"HTML treemap of Netherlands land use with house reference box",
+"chat",
+"https://claude.ai/chat/3e483aa5-8632-45d7-8a50-b36a77c56ef2"
+],
+[
+"2026-05-14T19:23:05.351089Z",
+"Other tools",
+"Personal bookshelf page",
+"Interactive HTML bookshelf of recommendations, light theme",
+"chat",
+"https://claude.ai/chat/27837c57-85cc-4b6b-831f-4dfa986cd9fe"
+],
+[
+"2026-05-16T10:19:27.991034Z",
+"Data & analysis",
+"Weather explorer (Open-Meteo)",
+"At a glance tab, empty state, tooltip date fixes",
+"chat",
+"https://claude.ai/chat/064bf9f4-f986-4400-b181-b779d7983cf2"
+],
+[
+"2026-05-16T11:22:33.008442Z",
+"Websites",
+"rcsmit.github.io",
+"Switched tools directory from JSON to CSV",
+"chat",
+"https://claude.ai/chat/8281a1d0-43f1-4698-b24b-e980c02d486c"
+],
+[
+"2026-05-17T09:51:10.860131Z",
+"Data & analysis",
+"Weather explorer (Open-Meteo)",
+"Collapsible sidebar, reload logic, rate-limit handling",
+"chat",
+"https://claude.ai/chat/72e0ceef-e4b2-478e-babd-b2b767908d37"
+],
+[
+"2026-05-17T18:43:54.731069Z",
+"Other tools",
+"GitHub repo cleanup",
+"Fixed push rejection, scrubbed large files and secrets with filter-repo",
+"chat",
+"https://claude.ai/chat/03862463-2c70-4269-bdb9-36d5cc8846e2"
+],
+[
+"2026-05-19T23:07:03.318681Z",
+"Acroyoga",
+"FestFlow / AcroFest",
+"Reviewed Django CountlessPage paginator code",
+"chat",
+"https://claude.ai/chat/16c795a7-14f2-4279-9d99-3cb7896a259d"
+],
+[
+"2026-05-20T11:55:55.934922Z",
+"Websites",
+"Blog viewer",
+"Translated Streamlit blog viewer to single HTML with Plotly",
+"chat",
+"https://claude.ai/chat/c70ab6cd-d0da-49bb-8b2c-668be993b2ea"
+],
+[
+"2026-05-21T07:30:50.704053Z",
+"Other tools",
+"Claude skills",
+"Added personal coding rules to python-patterns skill",
+"chat",
+"https://claude.ai/chat/daec458b-884f-4e95-88a6-f7ecf804b80c"
+],
+[
+"2026-05-21T09:57:53.084008Z",
+"Other tools",
+"Word 6 file recovery",
+"XOR analysis script to recover old password-protected .doc",
+"chat",
+"https://claude.ai/chat/d19ea733-2ac3-45ba-810b-d89b3a824746"
+],
+[
+"2026-05-21T10:15:53.728896Z",
+"Maps & travel",
+"GPX navigation PWA",
+"GPX upload live-location map with rotation, PWA on GitHub Pages",
+"chat",
+"https://claude.ai/chat/5f5b6b9b-af4e-41da-835b-2b1f575ec0da"
+],
+[
+"2026-05-22T09:08:15.150251Z",
+"Other tools",
+"Claude skills",
+"Added tqdm progress section to python-patterns skill",
+"chat",
+"https://claude.ai/chat/084d4b1e-be45-48cd-bc40-f4150b0ca51f"
+],
+[
+"2026-05-22T09:23:39.677914Z",
+"Other tools",
+"Claude skills",
+"Added progress indicators section to streamlit-master skill",
+"chat",
+"https://claude.ai/chat/8738c030-bf7d-47f9-840c-cad1ab3b66cc"
+],
+[
+"2026-05-22T16:53:44.328754Z",
+"Data & analysis",
+"SEIR epidemic simulator",
+"JS SEIR simulator with three intervention scenarios",
+"chat",
+"https://claude.ai/chat/48b10ec6-9af0-4963-968a-4e0082821bf7"
+],
+[
+"2026-05-22T17:00:01.516606Z",
+"Data & analysis",
+"Spreidingswet map",
+"Debugged D3 choropleth of asylum housing per municipality",
+"chat",
+"https://claude.ai/chat/3ccdeccb-ade0-4a9a-ab4f-d19f3b90b2aa"
+],
+[
+"2026-05-23T10:40:24.609568Z",
+"Other tools",
+"Restaurant scorecard",
+"Built restaurant rater HTML from hostel scorecard and Excel form",
+"chat",
+"https://claude.ai/chat/c612e1af-933c-44fe-97ee-c32c42105540"
+],
+[
+"2026-05-23T19:25:15.275779Z",
+"Other tools",
+"File sorter by topic",
+"Added Claude Vision image classification, rate limit fixes",
+"chat",
+"https://claude.ai/chat/3a6c4606-4f7b-4faf-9935-3818f63caab5"
+],
+[
+"2026-05-23T20:25:52.638001Z",
+"Data & analysis",
+"Excess mortality & climate",
+"Wrote causality follow-up article on temperature and mortality",
+"chat",
+"https://claude.ai/chat/06b78eeb-6deb-425d-8917-824c274d0540"
+],
+[
+"2026-05-23T23:44:54.130889Z",
+"Other tools",
+"File sorter by topic",
+"Fixed batch state, JSON parsing, crash-safe progress saving",
+"chat",
+"https://claude.ai/chat/99e108f3-855b-46bd-a1a0-b30f7cc35785"
+],
+[
+"2026-05-24T11:27:08.535201Z",
+"Other tools",
+"File sorter by topic",
+"Vision API cost analysis, image resize, LinkedIn post",
+"chat",
+"https://claude.ai/chat/b2d05ff8-c903-4084-a297-293fff621c8c"
+],
+[
+"2026-05-25T13:47:05.943074Z",
+"Other tools",
+"Claude skills",
+"Version numbering rule added to python and frontend skills",
+"chat",
+"https://claude.ai/chat/29a2c8cf-93d2-4cdd-bac9-4ac8fb1089c2"
+],
+[
+"2026-05-25T13:51:24.487130Z",
+"Other tools",
+"Claude skills",
+"Added mandatory version history to python-patterns skill",
+"chat",
+"https://claude.ai/chat/5073bea0-3f60-4b0f-a604-e1169f5c55ca"
+],
+[
+"2026-05-25T13:54:21.391718Z",
+"Other tools",
+"Claude skills",
+"Added mandatory version history to frontend-design skill",
+"chat",
+"https://claude.ai/chat/bd472e6d-6bc4-45d9-bc17-009c6afa1e41"
+],
+[
+"2026-05-25T20:04:59.458419Z",
+"Design & infographics",
+"Rhododendron infographic",
+"HTML anatomy infographic, botanical label corrections",
+"chat",
+"https://claude.ai/chat/67e9adfb-8683-4237-bea1-2214fe54c62b"
+],
+[
+"2026-05-25T22:42:30.812107Z",
+"Other tools",
+"Claude skills",
+"Refined version history format in python-patterns skill",
+"chat",
+"https://claude.ai/chat/66c2598f-e55a-4a36-b6b0-33020a85f0af"
+],
+[
+"2026-05-25T22:44:36.290394Z",
+"Other tools",
+"Claude skills",
+"Version history block rule in frontend-design skill",
+"chat",
+"https://claude.ai/chat/6ac284b3-c7f7-43c3-9a93-41a21c2cded5"
+],
+[
+"2026-05-25T22:47:00.575710Z",
+"Other tools",
+"Claude skills",
+"Version history block rule in streamlit-master skill",
+"chat",
+"https://claude.ai/chat/93c059c3-6068-447f-9d66-ff713241512e"
+],
+[
+"2026-05-26T12:11:47.702749Z",
+"Money & admin",
+"Receipt OCR and viewer",
+"Claude Haiku receipt parser to SQLite plus Streamlit CRUD viewer",
+"chat",
+"https://claude.ai/chat/001a706b-97aa-4513-a44d-db7f52fe3143"
+],
+[
+"2026-05-26T18:12:13.996711Z",
+"Design & infographics",
+"Cone of plausibility graphic",
+"Whiteboard cone diagram recreated as SVG and HTML",
+"chat",
+"https://claude.ai/chat/b2b29d5c-5511-4fd0-a451-45808c5d2b0c"
+],
+[
+"2026-05-27T09:56:07.177484Z",
+"Data & analysis",
+"WBGT toolbox",
+"Built Streamlit WBGT tool with KNMI hourly data and blog post",
+"chat",
+"https://claude.ai/chat/c286c5f3-74e0-4af2-8412-789744b15f62"
+],
+[
+"2026-05-27T11:00:50.275939Z",
+"Data & analysis",
+"WBGT toolbox",
+"Solar radiation function and Streamlit wrapper, 23 locations",
+"chat",
+"https://claude.ai/chat/bf798c2b-a7cb-49c3-ad0b-7b9b43716916"
+],
+[
+"2026-05-28T09:18:39.259364Z",
+"Data & analysis",
+"WBGT toolbox",
+"Converted to 10-level KNMI hittekracht colors and HTML table",
+"chat",
+"https://claude.ai/chat/3ca6fe51-39d2-4206-851a-c2ba624e14af"
+],
+[
+"2026-05-29T11:53:13.916005Z",
+"Data & analysis",
+"WBGT toolbox",
+"Debugged Streamlit WBGT app, heatmap helper, appendix table",
+"chat",
+"https://claude.ai/chat/29fbb69d-2e9a-48c9-822d-c2bb17a13563"
+],
+[
+"2026-05-29T18:54:50.250039Z",
+"Data & analysis",
+"WBGT toolbox",
+"Fixed WordPress block HTML for appendices, HK 0 chart bug",
+"chat",
+"https://claude.ai/chat/ebf35832-e313-40df-a06c-67f927ca4cce"
+],
+[
+"2026-05-30T09:45:01.790212Z",
+"Other tools",
+"Claude skills",
+"Light background and version rules in frontend-design skill",
+"chat",
+"https://claude.ai/chat/c9c4946b-db49-4c3a-9591-95bd1c71c4db"
+],
+[
+"2026-05-30T09:53:12.152169Z",
+"Other tools",
+"Claude skills",
+"Added never-show-version rule to streamlit-master skill",
+"chat",
+"https://claude.ai/chat/b22dc1ac-dec1-4c69-8517-f289a9c109a9"
+],
+[
+"2026-05-30T09:55:04.232197Z",
+"Other tools",
+"Claude skills",
+"Reviewed python-patterns skill with skill-creator",
+"chat",
+"https://claude.ai/chat/96133623-961e-4a4e-ae13-ac2eeb0aeef4"
+],
+[
+"2026-05-30T10:33:41.419038Z",
+"Data & analysis",
+"WBGT toolbox",
+"Heat index table HTML and Bijlage E appendix for blog",
+"chat",
+"https://claude.ai/chat/9f8eed0f-5a7b-47ea-96ee-ae389f204d3d"
+],
+[
+"2026-05-30T15:44:04.234733Z",
+"Design & infographics",
+"Scandinavian stereotypes table",
+"HTML tables of Nordic stereotypes with flag colors",
+"chat",
+"https://claude.ai/chat/462d40e7-fd55-4646-9bc4-8b38825da793"
+],
+[
+"2026-05-30T19:20:06.756673Z",
+"Data & analysis",
+"WBGT toolbox",
+"WBGT index.html: default time, hide result, thermobar removed",
+"chat",
+"https://claude.ai/chat/6df2b541-5c9f-4fb7-8305-fde3369d59a7"
+],
+[
+"2026-05-31T22:59:35.107200Z",
+"Websites",
+"CV tools",
+"Dynamic JSON-driven HTML CV with Gantt timeline",
+"chat",
+"https://claude.ai/chat/8a83924d-5e8c-4a7b-9c18-495940954c65"
+],
+[
+"2026-06-01T19:51:40.518249Z",
+"Websites",
+"CV tools",
+"JSON resume to CV page and browser CV editor with themes",
+"chat",
+"https://claude.ai/chat/128f1223-baae-4aef-9c62-185420c2d9bf"
+],
+[
+"2026-06-02T11:07:53.460485Z",
+"Data & analysis",
+"Gas use parents",
+"Gas meter CSV, refactored gas vs temperature Streamlit script",
+"chat",
+"https://claude.ai/chat/588b689a-cf6d-4fcd-b6b7-300c91ade3c2"
+],
+[
+"2026-06-04T00:10:00.841433Z",
+"Data & analysis",
+"WBGT toolbox",
+"Debugged Liljegren WBGT vs KNMI Hittekracht differences",
+"chat",
+"https://claude.ai/chat/2592ac75-8206-4688-870e-962a9a2c7a70"
+],
+[
+"2026-06-04T11:58:34.930033Z",
+"Websites",
+"Freelance terms page",
+"Bilingual NL/EN HTML terms and conditions page",
+"chat",
+"https://claude.ai/chat/63325651-9f8f-4a98-b012-fba02f6171be"
+],
+[
+"2026-06-05T10:27:19.079399Z",
+"Data & analysis",
+"WBGT toolbox",
+"Python wrapper around WBGT_Liljegren Cython function",
+"chat",
+"https://claude.ai/chat/3f08f6e8-5eff-4f58-ac41-cae2f8f01733"
+],
+[
+"2026-06-05T11:15:26.988545Z",
+"Data & analysis",
+"WBGT toolbox",
+"Converted Cython Liljegren code to Python, compared versions",
+"chat",
+"https://claude.ai/chat/c1750e0d-df26-4b31-a695-877ab85a1db1"
+],
+[
+"2026-06-05T11:57:33.593494Z",
+"Data & analysis",
+"WBGT toolbox",
+"Architecture diagram and README for WBGT codebase",
+"chat",
+"https://claude.ai/chat/3ba18c0e-34c5-4f26-85cf-e70542494cfb"
+],
+[
+"2026-06-06T12:04:12.611888Z",
+"Websites",
+"rene-smit.com",
+"WordPress theme choice, Kadence hero mockup and CSS",
+"chat",
+"https://claude.ai/chat/d60c4148-5ef1-44ac-938b-2c13078e5f99"
+],
+[
+"2026-06-06T17:20:05.094937Z",
+"Data & analysis",
+"WBGT toolbox",
+"Multiple regression Streamlit app for WBGT, residual analysis",
+"chat",
+"https://claude.ai/chat/3102e314-e8f6-43c4-b73f-6072666753c0"
+],
+[
+"2026-06-07T12:32:38.191947Z",
+"Other tools",
+"Claude skills",
+"Collapsible sidebar constants and z-index in frontend-design skill",
+"chat",
+"https://claude.ai/chat/7436c056-6a59-47a1-87e4-c12e7c7afb1c"
+],
+[
+"2026-06-07T19:43:01.044250Z",
+"Other tools",
+"Claude skills",
+"Expanded frontend-design skill with sidebar fixes",
+"chat",
+"https://claude.ai/chat/5773fe8e-99b9-484c-b9bc-d897e6e34914"
+],
+[
+"2026-06-07T21:45:54.690433Z",
+"Other tools",
+"Duplicate file cleaner",
+"Script moving duplicate files to trash across two folders",
+"chat",
+"https://claude.ai/chat/ac6fccd7-4b78-46d8-bc17-abfc55f930fa"
+],
+[
+"2026-06-07T21:47:05.795168Z",
+"Other tools",
+"File sorter by topic",
+"Built Claude-API multi-format file sorter script",
+"chat",
+"https://claude.ai/chat/61117d5b-047a-446a-897c-d251a0b236e9"
+],
+[
+"2026-06-09T09:43:01.458721Z",
+"Acroyoga",
+"Handstand analyzer",
+"Drag-to-edit pose landmarks in photo mode, bug fixes",
+"chat",
+"https://claude.ai/chat/d5489352-4bd7-4967-92e0-5dc868b438fa"
+],
+[
+"2026-06-15T22:40:45.290980Z",
+"Data & analysis",
+"COVID Levitt/Gompertz tools",
+"Ported Levitt model Streamlit app to single-file HTML",
+"chat",
+"https://claude.ai/chat/954675f9-fa36-4f8f-bfee-22f10c273c76"
+],
+[
+"2026-06-16T17:51:02.207716Z",
+"Data & analysis",
+"COVID Levitt/Gompertz tools",
+"ICU occupation Gompertz-derivative fit animation in HTML",
+"chat",
+"https://claude.ai/chat/0bd1f24f-369c-49a0-bb5e-c02869fe397f"
+],
+[
+"2026-06-16T20:32:06.800630Z",
+"Design & infographics",
+"Gombrich poster",
+"Built A3/A4 HTML poster for Eeuwige Schoonheid",
+"chat",
+"https://claude.ai/chat/6d796f14-4dc4-4114-9bc0-1174a9acd653"
+],
+[
+"2026-06-17T12:18:47.265481Z",
+"Maps & travel",
+"Fabulous Village map",
+"Fact-checked custom Rome-to-campsite transit map",
+"chat",
+"https://claude.ai/chat/790e1918-27bf-4f64-a4a8-3b0844bb657d"
+],
+[
+"2026-06-22T13:32:35.400544Z",
+"Maps & travel",
+"Renato in Rome",
+"Converted to single-file Leaflet map; sidebar, deeplinks, rollback",
+"chat",
+"https://claude.ai/chat/d928842d-9e4e-426a-b978-61f7c5dec2b4"
+],
+[
+"2026-06-22T13:56:06.697018Z",
+"Maps & travel",
+"Renato in Rome",
+"Print map, basemap selector, fixed Voyager tiles",
+"chat",
+"https://claude.ai/chat/6127e073-3f9d-4430-a37d-17727223d712"
+],
+[
+"2026-06-23T22:39:43.729507Z",
+"Other tools",
+"Linen label tool",
+"Refined printable linen card generator layout and print CSS",
+"chat",
+"https://claude.ai/chat/cbdcec3d-9da8-4c29-b00e-e1b2ea0fcb38"
+],
+[
+"2026-06-27T09:05:07.086765Z",
+"Data & analysis",
+"KNMI weather app",
+"Fixed warming stripes error, added Plotly stripes mode",
+"chat",
+"https://claude.ai/chat/41cc106e-d523-40ee-8348-54da9f3fa1db"
+],
+[
+"2026-06-28T19:04:33.356776Z",
+"Other tools",
+"Claude skills",
+"Added library-use rules to python-patterns skill",
+"chat",
+"https://claude.ai/chat/e51752dd-b772-405d-ab80-4e46210556b9"
+],
+[
+"2026-07-02T22:18:00.881788Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Country flags and uppercase names in event list",
+"chat",
+"https://claude.ai/chat/a4d5221f-1a45-4467-9f80-0e61e9dc509a"
+],
+[
+"2026-07-03T16:10:46.049721Z",
+"Data & analysis",
+"Gas bottle tracker",
+"Designed gas bottle level tracking and depletion forecast",
+"chat",
+"https://claude.ai/chat/bcc98bac-615b-4b96-b915-21a6d82683d6"
+],
+[
+"2026-07-04T21:23:47.686458Z",
+"Other tools",
+"Streamlit portfolio",
+"Streamlit sidebar date range filter, staff mean",
+"chat",
+"https://claude.ai/chat/e42149b2-7872-4bb0-8116-3c141a3518af"
+],
+[
+"2026-07-04T21:47:10.206116Z",
+"Data & analysis",
+"Guest reviews CSV parser",
+"Converted PDF-extracted guest reviews to CSV (162 rows)",
+"chat",
+"https://claude.ai/chat/2e791a39-d9ae-47da-8226-4ec74433c131"
+],
+[
+"2026-07-06T16:51:49.935524Z",
+"Data & analysis",
+"Guest reviews CSV parser",
+"Python parser turning PDF review text into clean CSV",
+"chat",
+"https://claude.ai/chat/0361fcae-5586-4037-ade9-f8ccccfaf4a2"
+],
+[
+"2026-07-06T17:51:29.905576Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"insta_story.html date range filter and socials box",
+"chat",
+"https://claude.ai/chat/daf328ea-03c1-4760-8bc1-c4c427a26475"
+],
+[
+"2026-07-08T08:53:36.546876Z",
+"Other tools",
+"Daily tabs Apps Script",
+"Apps Script creating 115 daily Google Sheets tabs",
+"chat",
+"https://claude.ai/chat/7194d845-c651-4e4a-9dd7-ed60127ef2fb"
+],
+[
+"2026-07-08T11:53:41.125789Z",
+"Websites",
+"rene-smit.com",
+"English blog post on cleaning quality measurement method",
+"chat",
+"https://claude.ai/chat/6a176d9a-9257-45c1-a408-14ee261ac1ba"
+],
+[
+"2026-07-09T13:08:05.354894Z",
+"Other tools",
+"Go archive tool",
+"Archive.ph clipboard redirect tool on GitHub Pages",
+"chat",
+"https://claude.ai/chat/2724cd52-3b7a-41ed-9349-92217683f53a"
+],
+[
+"2026-07-12T18:14:52.852947Z",
+"Acroyoga",
+"AcroInsiders / AcroMap",
+"Dynamic insider deals page from Google Sheets data",
+"chat",
+"https://claude.ai/chat/f533e2b3-f56c-434b-9ff3-c5604419ddc9"
+],
+[
+"2026-07-13T23:35:04.777252Z",
+"Data & analysis",
+"Cleaning QC (BS EN 13549)",
+"HTML sample size calculator, demerit checker, whitepaper",
+"chat",
+"https://claude.ai/chat/e7302156-1687-4db7-9941-9e502f15c949"
+],
+[
+"2026-07-15T14:10:10.541490Z",
+"Data & analysis",
+"Cleaning QC (BS EN 13549)",
+"Sample size lookup, hypergeometric Streamlit app, PAQ/PLQ",
+"chat",
+"https://claude.ai/chat/b2e4c0f2-c6cd-4a25-93e5-27397c906979"
+],
+[
+"2026-07-16T11:49:30.647076Z",
+"Other tools",
+"Meterkasten spreadsheet",
+"Excel of meter cabinet locations with English translation",
+"chat",
+"https://claude.ai/chat/c313f3f8-5a0d-432c-8e00-81cb16aa4ac9"
+],
+[
+"2026-07-20T12:29:45.888203Z",
+"Data & analysis",
+"Cleaning QC (BS EN 13549)",
+"Streamlit AQL sampling app: tables C.2/C.3, PAQ/PLQ, OC chart",
+"chat",
+"https://claude.ai/chat/3fea2737-8c45-4b1c-be58-4618ac98c141"
+],
+[
+"2026-07-20T23:53:02.458687Z",
+"Data & analysis",
+"Cleaning QC (BS EN 13549)",
+"Streamlit OC-curve app, WordPress bonus/malus article",
+"chat",
+"https://claude.ai/chat/7a9db2dd-12be-46aa-a298-4358fcc5fdf6"
+],
+[
+"2026-07-21T17:37:43.593740Z",
+"Other tools",
+"Staff rota planner",
+"ILP restructure of weekly rota to 5x8h, Excel output",
+"chat",
+"https://claude.ai/chat/6436385e-13ff-4147-9823-0b6f360767ea"
+],
+[
+"2026-07-28T17:22:29.643793Z",
+"Maps & travel",
+"St Peter's floor plan",
+"SVG floor plan of St Peter's chapels, fixed numbering",
+"chat",
+"https://claude.ai/chat/43ded7da-d59c-4a25-9f8b-bbb76fff39c3"
+],
+[
+"2026-07-29T10:52:39.475858Z",
+"Data & analysis",
+"P13 rainfall analysis",
+"Streamlit app comparing P13 vs KNMI stations, blog post",
+"chat",
+"https://claude.ai/chat/4c8d7a4b-2a47-4232-bbb1-7445fff8e38a"
+],
+[
+"2026-07-30T22:30:56.373434Z",
+"Other tools",
+"Streamlit portfolio",
+"Fixed Streamlit Cloud deps (numpy, GDAL, calheatmap)",
+"chat",
+"https://claude.ai/chat/e10a7495-947b-42e3-9d8f-dbd1e5f4fa14"
+],
+[
+"2026-07-31T12:51:34.818089Z",
+"Other tools",
+"Staff rota planner",
+"Built OR-Tools Streamlit rota app, forms, constraints, tabs",
+"chat",
+"https://claude.ai/chat/8d87b7a6-a6dc-4c5c-93d7-d7901bdf975a"
+],
+[
+"2026-08-02T13:31:12.492578Z",
+"Other tools",
+"Streamlit portfolio",
+"Debugged Plotly chunk import error on Streamlit app",
+"chat",
+"https://claude.ai/chat/d79a7c94-849c-4635-87d9-6bc6e727ac20"
+],
+[
+"2026-08-04T07:01:53.918271Z",
+"Websites",
+"CV Iris Kocks",
+"Dutch guide to host HTML CV and edit JSON data",
+"chat",
+"https://claude.ai/chat/6d15a9b1-490f-45d2-b07f-3650a3c11816"
+],
+[
+"2026-08-04T09:43:05.162248Z",
+"Maps & travel",
+"Leaflet places map",
+"Mobile popup width, table synced to map viewport",
+"chat",
+"https://claude.ai/chat/0ecc3718-c7b4-430a-bbe7-a734e04a3c12"
+],
+[
+"2026-08-04T23:58:51.862131Z",
+"Websites",
+"rene-smit.com",
+"Cleaning contract KPI article: rejection rate vs score",
+"chat",
+"https://claude.ai/chat/ce2dc733-dc07-456a-9283-2c0a14c0cab8"
+],
+[
+"2026-08-09T16:16:20.880333Z",
+"Websites",
+"Iris under construction page",
+"Built single-page under-construction site for Iris",
+"chat",
+"https://claude.ai/chat/555496ef-5e06-493c-9246-bb170db15afc"
+],
+[
+"2026-08-15T17:47:28.125963Z",
+"Maps & travel",
+"Fabulous Village map",
+"Fixed SVG XML error and split map into 8 layer SVGs",
+"chat",
+"https://claude.ai/chat/1a3a0c44-0407-47ae-b9ef-847ff83ec786"
+],
+[
+"2026-08-17T14:03:27.317790Z",
+"Other tools",
+"SimCamping game",
+"Built isometric Three.js camping tycoon in single HTML",
+"chat",
+"https://claude.ai/chat/512b243a-e3bb-47f6-8e0e-d4aa92937978"
+],
+[
+"2026-08-17T16:25:32.031859Z",
+"Data & analysis",
+"CV contracted days analysis",
+"Computed contracted days per year since 2012 from JSON CV, chart",
+"chat",
+"https://claude.ai/chat/bc3332c1-74d2-44f0-b93a-4a4c765a3703"
+],
+[
+"2026-08-17T20:05:14.774690Z",
+"Other tools",
+"SimSpiri",
+"Wrote game design prompt spec for SimSpiri",
+"chat",
+"https://claude.ai/chat/446ec3f9-5346-48b8-b2a6-e39b36d8f006"
+],
+[
+"2026-08-17T23:06:32.349881Z",
+"Other tools",
+"SimSpiri",
+"Fixed THREE loader, camera fit, terrain caps, dorm demand oscillation",
+"chat",
+"https://claude.ai/chat/b4ad849f-9596-4b3b-aaa2-dc49719eb5eb"
+],
+[
+"2026-08-20T21:28:36.742380Z",
+"Design & infographics",
+"Gelato infographic review",
+"Evaluated content and design of gelato quality infographic",
+"chat",
+"https://claude.ai/chat/82f0730b-c06c-44a9-8bb7-b2b86e2d6253"
+],
+[
+"2026-08-22T17:59:43.654582Z",
+"Other tools",
+"Linen label tool",
+"Added configurable columns/rows scaling to A4 card grid",
+"chat",
+"https://claude.ai/chat/85db27e8-de8f-471c-9afd-53d59031c11e"
+],
+[
+"2026-08-25T07:05:22.810211Z",
+"Other tools",
+"Drink calculator",
+"Built party drink planning calculator in HTML/JS",
+"chat",
+"https://claude.ai/chat/391f26e5-1f19-4fe4-8d7a-6f1c564a9e99"
+],
+[
+"2026-08-25T10:28:44.398931Z",
+"Maps & travel",
+"Fabulous Village map",
+"Found sage-green elements in the map SVG file",
+"chat",
+"https://claude.ai/chat/96f46eef-a8e9-4cf8-b1ae-a74ba1f9ace4"
+],
+[
+"2026-08-27T20:24:47.990193Z",
+"Music & media",
+"Vampbox",
+"First build of PSR-style auto-accompaniment with 16 styles and transport",
+"chat",
+"https://claude.ai/chat/9687d137-5824-4390-a875-b57946d02117"
+],
+[
+"2026-08-28T18:20:03.606722Z",
+"Music & media",
+"Vampbox",
+"Built arranger app: styles, arpeggios, camera gestures, audio fixes",
+"chat",
+"https://claude.ai/chat/63889820-199b-4f2a-a29d-b93bc0c67f08"
+],
+[
+"2026-08-30T21:45:05.552491Z",
+"Music & media",
+"XOX drum editor",
+"Built browser drum sequencer with presets, song mode, PDF/Strudel export",
+"chat",
+"https://claude.ai/chat/825861b2-55e9-4478-ab49-bd5ad35387ed"
+],
+[
+"2026-09-01T14:04:56.878625Z",
+"Websites",
+"Cocciniglia article",
+"Drafted NL/EN/IT article on pine scale insect and Fabulous Village",
+"chat",
+"https://claude.ai/chat/da85aba6-f3d8-449a-9850-71dcaabe792f"
+],
+[
+"2026-09-02T22:33:27.435828Z",
+"Other tools",
+"3D acupoint explorer",
+"Rebuilt acupoint model with landmark/cun measurement system",
+"chat",
+"https://claude.ai/chat/838f3ff5-0d5c-4a68-8211-a62eb9c58ccf"
+],
+[
+"2026-09-02T22:44:24.347996Z",
+"Other tools",
+"3D acupoint explorer",
+"Built Three.js 3D meridian figure with 66 clickable acupoints",
+"chat",
+"https://claude.ai/chat/a5fc6331-c47e-4d56-b9f9-8e90a265016b"
+],
+[
+"2026-09-08T19:43:31.577299Z",
+"Other tools",
+"Space Invaders game",
+"Built arcade-accurate Space Invaders in single HTML file",
+"chat",
+"https://claude.ai/chat/c99c3ff1-aa36-498a-ad6f-6f120872462c"
+],
+[
+"2026-09-10T21:31:29.376555Z",
+"Music & media",
+"Vampbox",
+"Added hand-tilt minor chord mode and keyboard chord modes",
+"chat",
+"https://claude.ai/chat/df631a18-67f1-493f-ab70-8c59a141e240"
+],
+[
+"2026-09-12T11:25:49.998811Z",
+"Other tools",
+"Guru Phangan skill",
+"Converted Guru Phangan persona prompt into SKILL.md",
+"chat",
+"https://claude.ai/chat/130677f7-bdcd-4389-97fe-aba03d1df655"
+],
+[
+"2026-09-12T12:43:15.980304Z",
+"Other tools",
+"Interval timer",
+"Refactored spoken interval timer to 3 files, PWA, TTS audio script, git fix",
+"chat",
+"https://claude.ai/chat/7716054a-e867-4323-95a7-744623430ce3"
+],
+[
+"2026-09-14T20:51:51.330310Z",
+"Other tools",
+"Travel defects table (Kemptener)",
+"Built searchable English HTML page of vermin/animal travel defect table",
+"chat",
+"https://claude.ai/chat/e4e2917c-a03f-445e-9077-fa1c0be57a47"
+],
+[
+"2026-09-16T20:12:54.846542Z",
+"Music & media",
+"VJ Loop Forge",
+"Rewrote engine to WebGL2 raymarching, 53 scenes, seam tests",
+"chat",
+"https://claude.ai/chat/44853df8-0fc0-42a5-a9ca-b0ac0ca8a8b2"
+],
+[
+"2026-09-18T08:52:59.088748Z",
+"Other tools",
+"Housekeeping board",
+"Wrote Opus prompt for housekeeping management mockup",
+"chat",
+"https://claude.ai/chat/c8eb761d-01b9-44c5-8d6d-4db286e3f227"
+],
+[
+"2026-09-18T13:53:27.245768Z",
+"Other tools",
+"Housekeeping board",
+"Built Changeover housekeeping tool, roles, tables, self-tests",
+"chat",
+"https://claude.ai/chat/02da2bf6-18b4-4b2f-95cb-8d2e41cf8383"
+],
+[
+"2026-09-21T11:32:10.203042Z",
+"Maps & travel",
+"Map basemap migration",
+"Migrated Leaflet map from CARTO tiles to OpenFreeMap vector",
+"chat",
+"https://claude.ai/chat/5025d7e7-4ca4-47b4-87de-f1570d524b94"
+],
+[
+"2026-09-24T15:04:01.520368Z",
+"Data & analysis",
+"CPI vs wage chart",
+"Plotly HTML of CPI and wages from Google Sheet, event lines",
+"chat",
+"https://claude.ai/chat/1aac1e48-027d-4707-b4fa-086757e665c5"
+],
+[
+"2026-09-25T11:06:23.540648Z",
+"Other tools",
+"Google Slides year script",
+"Apps Script generating 50 year slides, menu debugging",
+"chat",
+"https://claude.ai/chat/f69b10fd-3320-48e5-952a-0430a74c9c2e"
+],
+[
+"2026-09-25T11:48:52.735984Z",
+"Other tools",
+"Yoga philosophy animations",
+"Animated pages: Samkhya, Yoga Sutra, Gita; speed and narration",
+"chat",
+"https://claude.ai/chat/b2e05474-c14f-48dd-87e6-5f2fec1d81e8"
+],
+[
+"2026-09-26T17:13:48.236338Z",
+"Websites",
+"CV Iris Kocks",
+"Added PDF print layout and QR modal to HTML CV",
+"chat",
+"https://claude.ai/chat/d1af5ac1-366e-4c84-ad1b-14943054800d"
+],
+[
+"2026-09-26T20:19:07.962202Z",
+"Acroyoga",
+"Handstand analyzer",
+"Measured knee angles in photos with MediaPipe Pose",
+"chat",
+"https://claude.ai/chat/1e8c3f67-23d3-4688-a9f9-38ce2fa45065"
+],
+[
+"2026-09-27T17:38:33.188329Z",
+"Acroyoga",
+"Handstand analyzer",
+"MediaPipe handstand counter: settings, two-pass, MP4 export",
+"chat",
+"https://claude.ai/chat/caeb635a-31f9-40ba-992a-5e071082c150"
+],
+[
+"2026-09-27T20:17:39.395067Z",
+"Websites",
+"Wine cellar app review",
+"Security review of wine cellar web app, README, message",
+"chat",
+"https://claude.ai/chat/bce759df-a210-47e9-b96a-d9067a05ce7d"
+],
+[
+"2026-09-28T11:09:28.495214Z",
+"Websites",
+"Website launch checklist skill",
+"Created saved skill with 20-point website production checklist",
+"chat",
+"https://claude.ai/chat/7ade94bb-da13-49a2-9074-0bcd00120a70"
+],
+[
+"2026-09-28T13:50:39.551151Z",
+"Websites",
+"CV tools",
+"Added URL field, PDF and QR to CV editor and personal CV",
+"chat",
+"https://claude.ai/chat/0e017d43-3fbb-48e4-8a70-bba6bc4af74c"
+],
+[
+"2026-09-28T19:49:57.142566Z",
+"Data & analysis",
+"Crypto backtester",
+"Streamlit backtester with Binance data, strategies, train/test",
+"chat",
+"https://claude.ai/chat/e36a2a47-6726-4951-8724-1231b60a5b85"
+],
+[
+"2026-09-29T21:15:31.284505Z",
+"Websites",
+"rcsmit.github.io",
+"Explained items.csv data source of card index script",
+"chat",
+"https://claude.ai/chat/7b14dff5-ad1c-451f-9620-d4ae5e8c28de"
+],
+[
+"2026-09-30T12:46:53.609820Z",
+"Websites",
+"rcsmit.github.io",
+"Italian slaughter counter page; responsive fixes to Dutch one",
+"chat",
+"https://claude.ai/chat/021c3007-e668-4727-8294-fe2aed6b0de5"
+],
+[
+"2026-09-30T13:21:16.315600Z",
+"Other tools",
+"Insta Collections",
+"Telegram bot to Google Sheet plus HTML viewer, deployment",
+"chat",
+"https://claude.ai/chat/dee579a4-7cc5-4527-864d-8896d362b2b6"
+],
+[
+"2026-10-06T09:28:49.651773Z",
+"Other tools",
+"Housekeeping board",
+"Day theme, pitch article, Google Sheet/Apps Script backend",
+"chat",
+"https://claude.ai/chat/e8c3191a-4b38-48fd-b37b-5e42024745b5"
+],
+[
+"2026-10-06T09:30:14.280983Z",
+"Other tools",
+"Insta Collections",
+"Console snippet to collect repost URLs from profile",
+"chat",
+"https://claude.ai/chat/8d67f1ed-40a2-4eb0-86ed-35bfaf4be946"
+],
+[
+"2026-10-06T11:08:51.379388Z",
+"Other tools",
+"Insta Collections",
+"Fixed embeds, queue, CSV parsing, URL regex, row IDs",
+"chat",
+"https://claude.ai/chat/92f9fb34-f55e-4614-b987-9c23947d61e8"
+],
+[
+"2026-10-09T09:29:59.100079Z",
+"Design & infographics",
+"Gaza genocide infographic/column",
+"Infographic prompt and canvas, fact-checked columns, wrote column",
+"chat",
+"https://claude.ai/chat/0db96f11-fe59-44d6-88b7-a2bcfd56a215"
+],
+[
+"2026-10-09T11:44:45.843486Z",
+"Other tools",
+"Insta Collections",
+"Added search bar and QR code generator to viewer",
+"chat",
+"https://claude.ai/chat/d5ee0f2d-fe51-4481-a204-387359cb5788"
+],
+[
+"2026-10-09T12:32:09.432423Z",
+"Data & analysis",
+"KNMI weather app",
+"Fixed date bugs, added Fabulous Rome, weather model selector",
+"chat",
+"https://claude.ai/chat/b82bc3a4-e95b-42df-b227-18a1251b2c5f"
+],
+[
+"2026-10-12T11:12:48.542748Z",
+"Other tools",
+"Israel-Palestine border simulator",
+"Schematic border map and interactive settlement/swap simulator",
+"chat",
+"https://claude.ai/chat/4471692f-6f49-4d83-a1db-f7a400a234de"
+],
+[
+"2026-10-12T12:49:14.612909Z",
+"Data & analysis",
+"Camping valuation & blog",
+"Campsite price research, Excel exploitation model, blog rewrite",
+"chat",
+"https://claude.ai/chat/1df38276-a768-4ca9-ac8d-4e3886af2066"
+],
+[
+"2026-10-13T11:25:11.790433Z",
+"Design & infographics",
+"Awareness poster SVG (EN)",
+"English SVG poster, embedded Inter fonts, overflow checks",
+"chat",
+"https://claude.ai/chat/1b1d030a-2ca9-46bc-add4-31f5190c8f18"
+],
+[
+"2026-10-14T19:02:25.506042Z",
+"Design & infographics",
+"Acro safety poster SVG",
+"Vectorised painted acro safety infographic into layered live-text SVG",
+"chat",
+"https://claude.ai/chat/0c412cfb-40b8-45a9-a0ad-cc4e09cce316"
+],
+[
+"2026-10-15T08:16:06.571446Z",
+"Other tools",
+"Three.js house walkthrough",
+"Walkable 3D apartment from floor plan, lighting, exterior, trees",
+"chat",
+"https://claude.ai/chat/164c5ed6-09b2-4c22-8ee2-baa6777c2b5b"
+],
+[
+"2026-10-18T11:00:19.040891Z",
+"Maps & travel",
+"Forum Romanum 3D",
+"Three.js Roman Forum walkthrough, ancient/modern toggle, bug fixes",
+"chat",
+"https://claude.ai/chat/e87f5449-75bc-4052-abfb-0a2c8af4a17e"
+],
+[
+"2026-10-19T11:37:21.618036Z",
+"Other tools",
+"MII equipment list CSV",
+"CSV from photographed inventory sheet, uncertainty flags, pandas index fix",
+"chat",
+"https://claude.ai/chat/2acff3c4-1cf9-47be-ad6e-15209b83520a"
+],
+[
+"2026-10-19T12:44:34.072725Z",
+"Data & analysis",
+"Survey analysis Streamlit",
+"Streamlit OLS/ANOVA/histogram app for campsite satisfaction survey",
+"chat",
+"https://claude.ai/chat/e6771acb-67bc-42f0-afb9-de2dd9d01924"
+],
+[
+"2026-10-20T19:42:53.155001Z",
+"Design & infographics",
+"Duvet folding poster",
+"Printable housekeeping infographic with SVG fold illustrations",
+"chat",
+"https://claude.ai/chat/dbdab3e6-2690-4a4e-83d1-00e03eac9857"
+],
+[
+"2026-10-21T14:18:37.672391Z",
+"Websites",
+"rene-smit.com",
+"Wrote bus bunching infobox (HTML) for waiting-times article",
+"chat",
+"https://claude.ai/chat/89935c06-f1c6-409c-a7b1-70fc19dfd65d"
+],
+[
+"2026-10-22T11:15:43.013140Z",
+"Money & admin",
+"Grocery spend analysis",
+"Receipts to CSV with spend, protein per day, product analysis",
+"chat",
+"https://claude.ai/chat/97bd332e-dfe4-4db7-85f4-eaebb42b6692"
+],
+[
+"2026-10-25T19:35:44.909533Z",
+"Money & admin",
+"Masterfinance",
+"Wrote English blog post on kasboek bookkeeping system",
+"chat",
+"https://claude.ai/chat/16770e7e-2c8b-4ccf-abe2-09a84dc9e56f"
+],
+[
+"2026-10-26T10:43:53.769968Z",
+"Money & admin",
+"Payment app CSV export",
+"Turned transaction screenshot into CSV with EUR column, fee analysis",
+"chat",
+"https://claude.ai/chat/9b059ba6-15ce-4ca7-8490-a507306b8389"
+],
+[
+"2026-10-27T00:00:00Z",
+"Data & analysis",
+"Foodsim",
+"Nutrient similarity explorer (last change)",
+"project",
+""
+],
+[
+"2026-10-27T00:10:53.759443Z",
+"Data & analysis",
+"Foodsim",
+"Built Streamlit + HTML cosine-similarity NEVO replication, Plotly CDN fix",
+"chat",
+"https://claude.ai/chat/9560d111-e37f-4c07-b6d6-590ae4e82e83"
+],
+[
+"2026-10-27T11:07:48.292011Z",
+"Data & analysis",
+"Foodsim",
+"Added NZO talk tab, 25-nutrient subset, source link to NEVO explorer",
+"chat",
+"https://claude.ai/chat/317bcf37-e1e3-4257-b84f-27675c649480"
+],
+[
+"2026-10-28T12:05:20Z",
+"Music & media",
+"Envelope melody page",
+"Turned a sketched melody into a playable notation page",
+"chat",
+""
+],
+[
+"2026-10-28T14:08:47Z",
+"Music & media",
+"FM1 synth emulator",
+"M-VAVE FM1 synthesizer emulator in the browser",
+"chat",
+""
+],
+[
+"2026-10-29T19:39:04Z",
+"Maps & travel",
+"Fabulous Village map",
+"Route tour of every pitch, label fixes pushed to fab_route",
+"chat",
+""
+],
+[
+"2026-10-30T01:34:08Z",
+"Data & analysis",
+"Gas use parents",
+"Gas consumption vs max temperature page, old vs new house",
+"chat",
+""
+],
+[
+"2026-10-31T17:52:05Z",
+"Data & analysis",
+"OV-chip distances",
+"Added km per trip to the OV-chip transactions sheet",
+"chat",
+""
+],
+[
+"2026-10-31T19:55:38Z",
+"Design & infographics",
+"Rome scams infographic",
+"Tourist scam infographic, WordPress embed spacing fix",
+"chat",
+""
+],
+[
+"2026-11-01T12:16:47.666836Z",
+"Data & analysis",
+"NS fare formula analysis",
+"Fitted NS price table formula, wrote post with chart",
+"chat",
+"https://claude.ai/chat/95b2ff02-7d74-4c33-b8d4-17c8b1054b29"
+],
+[
+"2026-11-02T11:32:18.428783Z",
+"Maps & travel",
+"GPX route map Stadskanaal",
+"Rotated GPX loop, MapLibre map with route variants and geolocate",
+"chat",
+"https://claude.ai/chat/53213a92-0fed-4938-8c30-a690e73a697c"
+],
+[
+"2026-11-02T11:47:59.489491Z",
+"Data & analysis",
+"EU debt vs deficit bubble chart",
+"Python/Eurostat Maastricht bubble chart with auto label placement",
+"chat",
+"https://claude.ai/chat/08a13f2e-d6aa-4cd8-aff4-43a5fc63e041"
+],
+[
+"2026-11-02T20:05:17Z",
+"Data & analysis",
+"Who lived here? reel check",
+"Extracted all 1,034 years from the reel into CSV, chart page",
+"chat",
+""
+],
+[
+"2026-11-02T21:07:38Z",
+"Data & analysis",
+"Who lived here? reel check",
+"Restructured page, event markers, Plotly CDN fix",
+"chat",
+""
+],
+[
+"2026-11-03T08:42:35Z",
+"Data & analysis",
+"Vacansoleil bankruptcy",
+"Compared figures across the curator reports",
+"chat",
+""
+],
+[
+"2026-11-03T13:51:22Z",
+"Design & infographics",
+"Film shot types infographic",
+"50 video shot types in one poster",
+"chat",
+""
+],
+[
+"2026-11-03T22:19:34Z",
+"Maps & travel",
+"Hamburg trip",
+"Neighbourhood infographic and custom SVG map",
+"chat",
+""
+],
+[
+"2026-11-04T14:13:37Z",
+"Money & admin",
+"Payslips & tax script",
+"Checked payslips, rewrote inkomstenbelasting helpers",
+"chat",
+""
+],
+[
+"2026-11-05T16:08:23Z",
+"Data & analysis",
+"WhatsApp analyzer",
+"Ported the Streamlit chat analyzer to one HTML file",
+"chat",
+""
+],
+[
+"2026-11-06T11:51:03Z",
+"Acroyoga",
+"Acro safety & manifesto",
+"Safety message and ten-point manifesto poster",
+"chat",
+""
+],
+[
+"2026-11-07T16:43:15Z",
+"Maps & travel",
+"Citymaps (Rome, Berlin, Hamburg, CM)",
+"Maps-list extractor, link converter, citymaps portal",
+"chat",
+""
+],
+[
+"2026-11-07T17:48:33Z",
+"Websites",
+"Tina's fitness course page",
+"Fitness course webpage",
+"chat",
+""
+],
+[
+"2026-11-08T11:07:06Z",
+"Maps & travel",
+"Citymaps (Rome, Berlin, Hamburg, CM)",
+"Shared citymap engine, QR, locate button, city favicons",
+"chat",
+""
+],
+[
+"2026-11-08T13:20:15Z",
+"Maps & travel",
+"Hamburg trip",
+"CSV of 21 Hamburg highlights with coordinates",
+"chat",
+""
+],
+[
+"2026-11-08T15:17:00Z",
+"Money & admin",
+"Masterfinance",
+"Bookkeeping blog post, example workbook, dashboard tabs",
+"chat",
+""
+],
+[
+"2026-11-09T17:03:25Z",
+"Data & analysis",
+"Europe sunshine map",
+"Sunshine and weather map with GitHub Actions data pipeline",
+"chat",
+""
+],
+[
+"2026-11-10T00:00:00Z",
+"Websites",
+"FIT MIT MIR",
+"Protein & Genuss recipe book (last change)",
+"project",
+""
+],
+[
+"2026-11-10T10:56:12Z",
+"Money & admin",
+"Masterfinance",
+"Annual report tab with PDF, HTML and Excel export",
+"chat",
+""
+],
+[
+"2026-11-10T11:44:18Z",
+"Money & admin",
+"Masterfinance",
+"Management report on the ledger, sample-data version",
+"chat",
+""
+],
+[
+"2026-11-11T20:01:48Z",
+"Music & media",
+"Video metadata",
+"Video metadata extraction",
+"chat",
+""
+],
+[
+"2026-11-12T09:38:56Z",
+"Websites",
+"rene-smit.com",
+"Privacy statements and NL/EN legal page",
+"chat",
+""
+],
+[
+"2026-11-12T11:28:59Z",
+"Websites",
+"rene-smit.com",
+"DNS TXT record for Search Console",
+"chat",
+""
+],
+[
+"2026-11-12T11:56:49Z",
+"Websites",
+"rene-smit.com",
+"Getting blog posts indexed, all-posts page",
+"chat",
+""
+],
+[
+"2026-11-12T12:21:59Z",
+"Data & analysis",
+"KNMI Sint-Maarten LOESS",
+"LOESS smoothing of 70 years of KNMI data",
+"chat",
+""
+],
+[
+"2026-11-12T17:26:17Z",
+"Design & infographics",
+"Jetten cabinet infographic",
+"Positions and tactics infographic",
+"chat",
+""
+],
+[
+"2026-11-13T12:01:52Z",
+"Maps & travel",
+"Chiang Mai bus GPX",
+"Bus loop A1–A15 as a GPX file",
+"chat",
+""
+],
+[
+"2026-11-13T23:28:08Z",
+"Maps & travel",
+"GPX Drone Flyover",
+"GPX to 3D drone flyover video tool",
+"chat",
+""
+],
+[
+"2026-11-20T05:13:22Z",
+"Websites",
+"rene-smit.com",
+"robots.txt rules for AI crawlers",
+"chat",
+""
+],
+[
+"2026-11-21T05:37:54Z",
+"Acroyoga",
+"Acro platform landscape",
+"Article comparing 11 acroyoga platforms",
+"chat",
+""
+],
+[
+"2026-11-21T07:08:22Z",
+"Acroyoga",
+"Acro flowchart",
+"Fixed flowchart.js errors and YouTube embeds",
+"chat",
+""
+],
+[
+"2026-11-23T04:48:43Z",
+"Other tools",
+"claude-video skill",
+"Installed the claude-video repo",
+"chat",
+""
+],
+[
+"2026-11-25T01:58:40Z",
+"Money & admin",
+"Flight log & passport",
+"Flights from Gmail, Flighty-style passport page",
+"chat",
+""
+],
+[
+"2026-11-26T00:00:00Z",
+"Maps & travel",
+"Renato in Rome",
+"Rome city map (last change)",
+"project",
+""
+],
+[
+"2026-11-26T06:57:30Z",
+"Websites",
+"rene-smit.com",
+"Homepage redesign and coaching pages",
+"chat",
+""
+],
+[
+"2026-11-27T00:00:00Z",
+"Music & media",
+"DisarMarxin live counter",
+"TikTok/YouTube follower counter for Didier (last change)",
+"project",
+""
+],
+[
+"2026-11-27T04:34:54Z",
+"Design & infographics",
+"Go Vegan poster",
+"Poster review and print advice",
+"chat",
+""
+],
+[
+"2026-11-29T05:54:01Z",
+"Music & media",
+"ReneDAW",
+"Browser DAW, piano-roll fix, restored song",
+"chat",
+""
+],
+[
+"2026-11-29T06:47:15Z",
+"Maps & travel",
+"Chiang Mai map",
+"Maplinks tool: clear, paste and copy buttons",
+"chat",
+""
+],
+[
+"2026-11-29T10:12:52Z",
+"Music & media",
+"Social video edit",
+"Evaluated and re-edited a video for social media",
+"chat",
+""
+],
+[
+"2026-11-30T00:00:00Z",
+"Maps & travel",
+"Chiang Mai map",
+"Chiang Mai map (last change)",
+"project",
+""
+],
+[
+"2026-12-01T05:36:53Z",
+"Money & admin",
+"Masterfinance",
+"Checked LibreOffice/.ods compatibility of the scripts",
+"chat",
+""
+],
+[
+"2026-12-01T06:22:43Z",
+"Design & infographics",
+"2026 Rewind",
+"Year-in-review infographic, zine version",
+"chat",
+""
+],
+[
+"2026-12-02T05:10:20Z",
+"Design & infographics",
+"Golden-ratio palette",
+"Hex colour palette generator with SVG export",
+"chat",
+""
+]
+];
+
+const DAY = 86400000, OFFSET = 7 * 3600000;
+const pad = n => String(n).padStart(2, "0");
+const isoDay = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+const ROWS = RAW.map(([t, cat, p, title, src, url]) => {
+  if (src === "project") return {t, day: t.slice(0,10), time: "", cat, p, title, src, url};
+  const d = new Date(new Date(t).getTime() + OFFSET);
+  return {t, day: isoDay(d), time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`, cat, p, title, src, url};
+});
+const FIRST = ROWS.reduce((m, r) => r.day < m ? r.day : m, "9999");
+const LAST = ROWS.reduce((m, r) => r.day > m ? r.day : m, "0000");
+const fmt = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"UTC"});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+document.getElementById("intro").textContent =
+  `Every project, page or tool I worked on with Claude, from ${fmt(FIRST)} to ${fmt(LAST)}. Pick a period and categories at the top; every chart follows.`;
+
+// ---------- state ----------
+const hidden = new Set();
+let from = FIRST, to = LAST;
+const addDays = (d, n) => isoDay(new Date(new Date(d + "T00:00:00Z").getTime() + n * DAY));
+const years = [...new Set(ROWS.map(r => r.day.slice(0,4)))].sort();
+const RANGES = [["All", FIRST, LAST], ...years.map(y => [y, `${y}-01-01`, `${y}-12-31`]),
+  ["Last 3 months", addDays(LAST, -91), LAST], ["Last month", addDays(LAST, -30), LAST]];
+
+function visible(){ return ROWS.filter(r => !hidden.has(r.cat) && r.day >= from && r.day <= to); }
+
+function buildControls(){
+  const rEl = document.getElementById("ranges");
+  RANGES.forEach(([name, a, b], i) => {
+    const btn = document.createElement("button");
+    btn.className = "chip" + (i === 0 ? " on" : ""); btn.textContent = name;
+    btn.onclick = () => { from = a < FIRST ? FIRST : a; to = b > LAST ? LAST : b; syncDates();
+      rEl.querySelectorAll(".chip").forEach(c => c.classList.remove("on")); btn.classList.add("on"); render(); };
+    rEl.appendChild(btn);
+  });
+  const fi = Object.assign(document.createElement("input"), {type:"date", id:"from", min:FIRST, max:LAST});
+  const ti = Object.assign(document.createElement("input"), {type:"date", id:"to", min:FIRST, max:LAST});
+  const dash = document.createElement("span"); dash.textContent = "–"; dash.className = "src";
+  [fi, ti].forEach(inp => inp.addEventListener("change", () => {
+    from = fi.value || FIRST; to = ti.value || LAST; if (from > to) [from, to] = [to, from];
+    rEl.querySelectorAll(".chip").forEach(c => c.classList.remove("on")); syncDates(); render(); }));
+  rEl.append(fi, dash, ti); syncDates();
+
+  const cEl = document.getElementById("chips");
+  catOrder.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.innerHTML = `<i style="background:${CATS[c]}"></i>${c}`;
+    b.onclick = () => { hidden.has(c) ? hidden.delete(c) : hidden.add(c); b.classList.toggle("off", hidden.has(c)); render(); };
+    cEl.appendChild(b);
+  });
+}
+function syncDates(){ document.getElementById("from").value = from; document.getElementById("to").value = to; }
+
+// ---------- tiles ----------
+function tiles(rows){
+  const el = document.getElementById("tiles");
+  if (!rows.length){ el.innerHTML = `<div class="tile"><b>0</b><span>sessions in this selection</span></div>`; return; }
+  const perDay = {}, perProj = {};
+  rows.forEach(r => { perDay[r.day] = (perDay[r.day]||0) + 1; (perProj[r.p] ||= new Set()).add(r.day); });
+  const busiest = Object.entries(perDay).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]))[0];
+  const top = Object.entries(perProj).sort((a,b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))[0];
+  const span = Math.round((new Date(to) - new Date(from)) / DAY) + 1;
+  el.innerHTML = [
+    [Object.keys(perProj).length, "projects, pages and tools"],
+    [Object.keys(perDay).length, `active days (of ${span})`],
+    [rows.filter(r => r.src === "chat").length, "build chats"],
+    [fmt(busiest[0]), `busiest day (${busiest[1]} sessions)`],
+    [esc(top[0]), `most active days (${top[1].size})`]
+  ].map(([v,l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+
+// ---------- plotting helpers ----------
+const base = () => ({paper_bgcolor:"#fff", plot_bgcolor:"#fff",
+  font:{family:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', size:12, color:"#1d2433"},
+  hoverlabel:{bgcolor:"#1d2433", font:{color:"#fff"}, bordercolor:"#1d2433", align:"left"}, showlegend:false});
+const cfg = {displaylogo:false, responsive:true, modeBarButtonsToRemove:["select2d","lasso2d","autoScale2d"]};
+
+// ---------- calendar (one heatmap per year in range) ----------
+function calendar(rows){
+  const host = document.getElementById("calendar"); host.innerHTML = "";
+  const byDay = {};
+  rows.forEach(r => (byDay[r.day] ||= []).push(r));
+  const y0 = +from.slice(0,4), y1 = +to.slice(0,4);
+  for (let y = y1; y >= y0; y--){
+    const div = document.createElement("div"); div.style.height = "190px"; host.appendChild(div);
+    const jan1 = new Date(Date.UTC(y,0,1)), offset = (jan1.getUTCDay() + 6) % 7; // Monday = 0
+    const nW = 54, z = [...Array(7)].map(() => Array(nW).fill(null)),
+          txt = [...Array(7)].map(() => Array(nW).fill(""));
+    for (let d = new Date(jan1); d.getUTCFullYear() === y; d = new Date(d.getTime() + DAY)){
+      const key = isoDay(d), doy = Math.round((d - jan1) / DAY), w = Math.floor((doy + offset) / 7), wd = (d.getUTCDay() + 6) % 7;
+      const inRange = key >= from && key <= to;
+      const list = byDay[key] || [];
+      z[wd][w] = inRange ? list.length : null;
+      const projs = [...new Set(list.map(r => r.p))];
+      txt[wd][w] = `<b>${fmt(key)}</b>` + (list.length ? `<br>${list.length} session${list.length>1?"s":""}<br>` + projs.slice(0,8).map(esc).join("<br>") + (projs.length>8?`<br>+${projs.length-8} more`:"") : "<br>nothing built");
+    }
+    const ticks = [], labels = [];
+    for (let m = 0; m < 12; m++){ const d = new Date(Date.UTC(y,m,1)); ticks.push(Math.floor((Math.round((d-jan1)/DAY) + offset)/7)); labels.push(d.toLocaleDateString("en-GB",{month:"short",timeZone:"UTC"})); }
+    Plotly.react(div, [{type:"heatmap", z, text:txt, hovertemplate:"%{text}<extra></extra>", xgap:2, ygap:2,
+      colorscale:[[0,"#efece4"],[0.0001,"#fde7c4"],[0.35,"#f8b04f"],[0.7,"#ea6a1f"],[1,"#9a2f06"]], zmin:0, zmax:5, showscale:false,
+      hoverongaps:false}],
+      Object.assign(base(), {margin:{l:40,r:10,t:26,b:24}, title:{text:String(y), x:0, font:{size:13}},
+        xaxis:{tickvals:ticks, ticktext:labels, showgrid:false, zeroline:false, fixedrange:true, range:[-0.5, nW-0.5]},
+        yaxis:{tickvals:[0,2,4,6], ticktext:["Mon","Wed","Fri","Sun"], autorange:"reversed", showgrid:false, zeroline:false, fixedrange:true}}),
+      {displayModeBar:false, responsive:true});
+  }
+}
+
+// ---------- timeline ----------
+function timeline(rows){
+  const first = {};
+  rows.forEach(r => { if (!(r.p in first) || r.day < first[r.p].day) first[r.p] = r; });
+  const order = Object.values(first).sort((a,b) => catOrder.indexOf(a.cat) - catOrder.indexOf(b.cat) || a.day.localeCompare(b.day)).map(r => r.p);
+  const traces = [];
+  catOrder.forEach(c => ["chat","project"].forEach(src => {
+    const rs = rows.filter(r => r.cat === c && r.src === src); if (!rs.length) return;
+    traces.push({type:"scatter", mode:"markers", x:rs.map(r => r.day), y:rs.map(r => r.p),
+      text:rs.map(r => `<b>${esc(r.p)}</b><br>${r.day}${r.time ? " " + r.time : ""}<br>${esc(r.title)}`),
+      hovertemplate:"%{text}<extra></extra>",
+      marker: src === "chat" ? {size:11, color:CATS[c], line:{color:"#fff", width:1.2}, opacity:.9}
+                             : {size:12, symbol:"diamond-open", color:CATS[c], line:{width:2.5}}});
+  }));
+  const spanDays = (new Date(to) - new Date(from)) / DAY;
+  Plotly.react("timeline", traces, Object.assign(base(), {
+    height: Math.max(320, order.length * 19 + 90), margin:{l:10, r:16, t:10, b:46},
+    xaxis:{type:"date", range:[addDays(from,-2), addDays(to,2)], gridcolor:"#efeee9", zeroline:false,
+           tickformat: spanDays > 120 ? "%b %Y" : "%d %b"},
+    yaxis:{categoryorder:"array", categoryarray:order.slice().reverse(), automargin:true, gridcolor:"#f3f2ee", tickfont:{size:11}}
+  }), cfg);
+}
+
+// ---------- sessions over time ----------
+function sessions(rows){
+  const spanDays = (new Date(to) - new Date(from)) / DAY;
+  const unit = spanDays <= 70 ? "day" : spanDays <= 400 ? "week" : "month";
+  document.getElementById("sessTitle").textContent = `Sessions per ${unit}`;
+  const bucket = d => {
+    if (unit === "day") return d;
+    if (unit === "month") return d.slice(0,7) + "-01";
+    const dt = new Date(d + "T00:00:00Z"); return isoDay(new Date(dt.getTime() - ((dt.getUTCDay()+6)%7) * DAY));
+  };
+  const keys = [];
+  for (let d = bucket(from); d <= to; ){
+    keys.push(d);
+    if (unit === "day") d = addDays(d,1);
+    else if (unit === "week") d = addDays(d,7);
+    else { const dt = new Date(d + "T00:00:00Z"); d = isoDay(new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth()+1, 1))); }
+  }
+  const traces = catOrder.filter(c => !hidden.has(c)).map(c => {
+    const cnt = {}; rows.filter(r => r.cat === c).forEach(r => { const k = bucket(r.day); cnt[k] = (cnt[k]||0) + 1; });
+    return {type:"bar", name:c, marker:{color:CATS[c]}, x:keys, y:keys.map(k => cnt[k]||0),
+      hovertemplate:`${c}: %{y}<extra>${unit === "month" ? "%{x|%b %Y}" : unit === "week" ? "week of %{x|%d %b %Y}" : "%{x|%a %d %b %Y}"}</extra>`};
+  });
+  Plotly.react("perday", traces, Object.assign(base(), {barmode:"stack", showlegend:true, legend:{orientation:"h", y:-0.2, traceorder:"normal"},
+    margin:{l:40, r:10, t:10, b:30}, xaxis:{type:"date", gridcolor:"#efeee9"},
+    yaxis:{gridcolor:"#efeee9", rangemode:"tozero", title:{text:"sessions"}}, bargap:.15}), cfg);
+}
+
+// ---------- per project ----------
+function perProject(rows){
+  const map = {};
+  rows.forEach(r => { (map[r.p] ||= {cat:r.cat, days:new Set()}).days.add(r.day); });
+  let list = Object.entries(map).sort((a,b) => b[1].days.size - a[1].days.size || a[0].localeCompare(b[0]));
+  const total = list.length, TOP = 40;
+  list = list.slice(0, TOP).reverse();
+  document.getElementById("ppNote").textContent = total > TOP
+    ? `On how many different days each project came up. Showing the top ${TOP} of ${total}.`
+    : "On how many different days each project came up.";
+  Plotly.react("perproject", [{type:"bar", orientation:"h", x:list.map(e => e[1].days.size), y:list.map(e => e[0]),
+    marker:{color:list.map(e => CATS[e[1].cat])},
+    text:list.map(e => { const d = [...e[1].days].sort(); return d.length > 12 ? `${d[0]} … ${d[d.length-1]}` : d.join(", "); }),
+    hovertemplate:"<b>%{y}</b><br>%{x} day(s)<br>%{text}<extra></extra>", textposition:"none"}],
+    Object.assign(base(), {height:Math.max(260, list.length * 21 + 60), margin:{l:10, r:20, t:10, b:40},
+      xaxis:{gridcolor:"#efeee9", title:{text:"active days"}, rangemode:"tozero"}, yaxis:{automargin:true, tickfont:{size:11}}}), cfg);
+}
+
+// ---------- table ----------
+let sortKey = "t", sortDir = -1;
+function table(rows){
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const list = rows.filter(r => !q || (r.p + " " + r.title).toLowerCase().includes(q))
+    .sort((a,b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir);
+  document.querySelector("#tbl tbody").innerHTML = list.map(r => `<tr>
+    <td class="d">${r.day}${r.time ? " " + r.time : ""}</td>
+    <td><span class="dot" style="background:${CATS[r.cat]}"></span>${r.cat}</td>
+    <td>${esc(r.p)}</td>
+    <td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}${r.src === "project" ? ' <span class="src">(Claude Project, last change)</span>' : ""}</td></tr>`).join("");
+}
+document.querySelectorAll("#tbl th").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : 1; sortKey = k; table(visible());
+}));
+document.getElementById("q").addEventListener("input", () => table(visible()));
+
+// ---------- render ----------
+let plotlyReady = false;
+function render(){
+  const rows = visible();
+  tiles(rows); table(rows);
+  if (plotlyReady){ calendar(rows); timeline(rows); sessions(rows); perProject(rows); }
+}
+buildControls(); render();
+
+const CDNS = ["https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js",
+  "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js",
+  "https://unpkg.com/plotly.js-dist-min@2.35.2/plotly.min.js"];
+(function load(i){
+  if (window.Plotly){ plotlyReady = true; render(); return; }
+  if (i >= CDNS.length){ document.getElementById("err").style.display = "block"; return; }
+  const s = document.createElement("script"); s.src = CDNS[i];
+  s.onload = () => window.Plotly ? (plotlyReady = true, render()) : load(i+1);
+  s.onerror = () => load(i+1);
+  document.head.appendChild(s);
+})(0);
+</script>
+</body>
+</html>
