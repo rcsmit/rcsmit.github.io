@@ -5,11 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Golden Ratio Palette</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
-<!-- version = "20261129-231000" -->
+<!-- version = "20261202-121000" -->
 <style>
   :root{
-    --bg:#0e0e12; --panel:#17171d; --line:#2a2a33; --text:#f2f2f5; --muted:#9a9aa8; --accent:#f29f00;
+    --bg:#f5f5f7; --panel:#ffffff; --line:#e0e0e6; --text:#16161c; --muted:#62626e; --text2:#2e2e38;
+    --field:#fafafc; --btn:#efeff3; --btn-h:#e4e4ea; --err:#c62828; --wheel-fg:#2e2e38; --wheel-tick:#8a8a96;
+    --accent:#f29f00; color-scheme:light;
   }
+  :root[data-theme="dark"]{
+    --bg:#0e0e12; --panel:#17171d; --line:#2a2a33; --text:#f2f2f5; --muted:#9a9aa8; --text2:#d8d8e0;
+    --field:#0b0b0f; --btn:#26262f; --btn-h:#30303b; --err:#ff6b6b; --wheel-fg:#ffffff; --wheel-tick:#bbbbbb;
+    color-scheme:dark;
+  }
+  .wheel-fg{fill:var(--wheel-fg)} .wheel-stroke{stroke:var(--wheel-fg)} .wheel-tick{stroke:var(--wheel-tick)} .wheel-lbl{fill:var(--wheel-tick)} .wheel-sub{fill:var(--muted)}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .credit{color:var(--muted);font-size:.85rem;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+  .credit a{color:var(--text);font-weight:600}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
   .wrap{max-width:980px;margin:0 auto;padding:24px 16px 48px}
@@ -17,12 +28,12 @@
   .sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
   .input-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .input-row input[type=text]{flex:1;min-width:160px;background:#0b0b0f;border:1px solid var(--line);color:var(--text);
+  .input-row input[type=text]{flex:1;min-width:160px;background:var(--field);border:1px solid var(--line);color:var(--text);
     font:600 1.15rem ui-monospace,Menlo,Consolas,monospace;padding:12px 14px;border-radius:10px;text-transform:uppercase}
-  .input-row input[type=color]{width:52px;height:50px;border:1px solid var(--line);border-radius:10px;background:#0b0b0f;padding:4px;cursor:pointer}
-  .btn{background:#26262f;border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;cursor:pointer;font-weight:600}
-  .btn:hover{background:#30303b}
-  .err{color:#ff6b6b;font-size:.85rem;min-height:1.2em;margin-top:6px}
+  .input-row input[type=color]{width:52px;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:4px;cursor:pointer}
+  .btn{background:var(--btn);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+  .btn:hover{background:var(--btn-h)}
+  .err{color:var(--err);font-size:.85rem;min-height:1.2em;margin-top:6px}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
   @media (max-width:760px){.grid{grid-template-columns:1fr}}
   .wheel-box{display:flex;justify-content:center;align-items:center}
@@ -34,7 +45,7 @@
   .sw .role{font-size:.78rem;text-transform:uppercase;letter-spacing:1px;opacity:.85}
   .sw .hex{font:700 1.25rem ui-monospace,Menlo,Consolas,monospace}
   .sw .meta{font:.75rem ui-monospace,Menlo,Consolas,monospace;opacity:.85}
-  .formula{font:.88rem ui-monospace,Menlo,Consolas,monospace;color:#d8d8e0;margin-top:16px}
+  .formula{font:.88rem ui-monospace,Menlo,Consolas,monospace;color:var(--text2);margin-top:16px}
   .formula div{padding:5px 0;border-bottom:1px dashed var(--line)}
   .formula div:last-child{border-bottom:none}
   .formula b{color:var(--accent)}
@@ -47,7 +58,7 @@
   .pv-body{padding:18px 22px;display:flex;gap:12px;flex-wrap:wrap}
   .pv-card{flex:1;min-width:150px;border-radius:12px;padding:14px}
   .pv-card strong{display:block;margin-bottom:4px}
-  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#26262f;border:1px solid var(--line);
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--btn);color:var(--text);border:1px solid var(--line);
     padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;font-size:.9rem}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .note{color:var(--muted);font-size:.8rem;margin-top:12px}
@@ -56,7 +67,10 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Golden Ratio Palette</h1>
+  <div class="top">
+    <h1>Golden Ratio Palette</h1>
+    <button class="btn" id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button>
+  </div>
   <p class="sub">Enter a main colour. Accent = hue −137.5°, Complementary = saturation −61.8% &amp; brightness 81%, Contrast = main brightness × 0.382.</p>
 
   <div class="panel">
@@ -65,10 +79,11 @@
       <input id="picker" type="color" value="#00b2a9" aria-label="Colour picker">
       <button class="btn" id="randomBtn">Random</button>
       <button class="btn" id="copyAllBtn">Copy all</button>
+      <button class="btn" id="svgBtn">Export SVG</button>
     </div>
     <div class="err" id="err"></div>
     <label class="opt">Accent saturation &amp; brightness:
-      <select id="accentMode" style="background:#0b0b0f;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px">
+      <select id="accentMode" style="background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px">
         <option value="video" selected>Like the video (S 100%, B 95%)</option>
         <option value="keep">Same as main colour</option>
         <option value="full">Full (S 100%, B 100%)</option>
@@ -97,16 +112,17 @@
     </div>
     <div class="pv-body" id="pvBody">
       <div class="pv-card" id="pvCard1"><strong>Card one</strong>Contrast surface with complementary text.</div>
-      <div class="pv-card" id="pvCard2"><strong>Card two</strong>Main surface with complementary text.</div>
+      <div class="pv-card" id="pvCard2"><strong>Card two</strong>Main surface with accent border.</div>
       <div class="pv-card" id="pvCard3"><strong>Card three</strong>Accent light surface, accent dark text, accent 2 tag.<br><span id="pvTag" style="display:inline-block;margin-top:8px;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:700">New</span></div>
     </div>
   </div>
   <p class="note">Click a swatch to copy its hex code. Colours use the HSB (HSV) model, so “brightness” = V.</p>
+  <p class="credit">Method by <a href="https://www.instagram.com/harr.ysalce/" target="_blank" rel="noopener">@harr.ysalce</a> — see the original reel <a href="https://www.instagram.com/p/DgSvcZOxMfO/c/18318910675303619/" target="_blank" rel="noopener">on Instagram</a>.</p>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
-const version = "20261129-231000";
+const version = "20261202-121000";
 
 const PHI = 1.618;
 const GOLDEN_ANGLE = 360 - 360 / PHI; // ≈ 137.5°
@@ -204,27 +220,27 @@ function drawWheel(pal){
   for (let a = 0; a < 360; a += 10){
     const major = a % 30 === 0;
     const [x0,y0] = polar(cx,cy,rOut+6,a), [x1,y1] = polar(cx,cy,rOut+(major?18:11),a);
-    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#bbb" stroke-width="${major?1.6:1}"/>`;
+    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="wheel-tick" stroke-width="${major?1.6:1}"/>`;
     if (major){
       const [tx,ty] = polar(cx,cy,rOut+30,a);
-      s += `<text x="${tx}" y="${ty}" fill="#ddd" font-size="10" text-anchor="middle" dominant-baseline="middle">${a}°</text>`;
+      s += `<text x="${tx}" y="${ty}" class="wheel-lbl" font-size="10" text-anchor="middle" dominant-baseline="middle">${a}°</text>`;
     }
   }
   const main = pal[0], acc = pal[1], acc2 = pal[4];
   // arrow arc (counter-clockwise from main to accent, 137.5°)
   const rArc = rIn - 14, start = main.hsv.h, end = main.hsv.h + ROTATION;
   const [ax0,ay0] = polar(cx,cy,rArc,start), [ax1,ay1] = polar(cx,cy,rArc,end);
-  s += `<defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker></defs>`;
-  s += `<path d="M${ax0},${ay0} A${rArc},${rArc} 0 0 0 ${ax1},${ay1}" fill="none" stroke="#fff" stroke-width="3" marker-end="url(#arr)"/>`;
+  s += `<defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="wheel-fg"/></marker></defs>`;
+  s += `<path d="M${ax0},${ay0} A${rArc},${rArc} 0 0 0 ${ax1},${ay1}" fill="none" class="wheel-stroke" stroke-width="3" marker-end="url(#arr)"/>`;
   // center text
-  s += `<text x="${cx}" y="${cy-6}" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">${ROTATION}°</text>`;
-  s += `<text x="${cx}" y="${cy+16}" fill="#9a9aa8" font-size="10" text-anchor="middle">${deg(main.hsv.h)} → ${deg(acc.hsv.h)}</text>`;
+  s += `<text x="${cx}" y="${cy-6}" class="wheel-fg" font-size="22" font-weight="700" text-anchor="middle">${ROTATION}°</text>`;
+  s += `<text x="${cx}" y="${cy+16}" class="wheel-sub" font-size="10" text-anchor="middle" style="font-family:system-ui,sans-serif">${deg(main.hsv.h)} → ${deg(acc.hsv.h)}</text>`;
   // dots
   [[acc2,10,2],[main,15,3],[acc,15,3]].forEach(([c,r,w]) => {
     const [x,y] = polar(cx,cy,rMid,c.hsv.h);
     s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.hex}" stroke="#fff" stroke-width="${w}"/>`;
   });
-  s += `<text x="${cx}" y="18" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">${main.hex} → ${acc.hex}</text>`;
+  s += `<text x="${cx}" y="18" class="wheel-fg" font-size="13" font-weight="700" text-anchor="middle" style="font-family:system-ui,sans-serif">${main.hex} → ${acc.hex}</text>`;
   svg.innerHTML = s;
 }
 
@@ -261,7 +277,7 @@ function render(hex){
   $("pvHead").style.background = m.hex; $("pvHead").style.color = textOn(m.hex);
   $("pvBtn").style.background = a.hex; $("pvBtn").style.color = textOn(a.hex);
   $("pvCard1").style.background = k.hex; $("pvCard1").style.color = c.hex;
-  $("pvCard2").style.background = m.hex; $("pvCard2").style.color = c.hex;
+  $("pvCard2").style.background = m.hex; $("pvCard2").style.color = textOn(m.hex);
   $("pvCard2").style.border = `2px solid ${a.hex}`;
   $("pvCard3").style.background = al.hex; $("pvCard3").style.color = ad.hex;
   $("pvTag").style.background = a2.hex; $("pvTag").style.color = textOn(a2.hex);
@@ -310,6 +326,55 @@ $("copyAllBtn").addEventListener("click", () => {
   if (!window.__palette) return;
   copy(window.__palette.map(c => `${c.role}: ${c.hex}`).join("\n"));
 });
+
+// ---------- theme ----------
+function setTheme(t){
+  if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+  $("themeBtn").textContent = t === "dark" ? "☀️ Light" : "🌙 Dark";
+  try { localStorage.setItem("grp-theme", t); } catch(e){}
+}
+$("themeBtn").addEventListener("click", () => {
+  setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+});
+(() => { let t = "light"; try { t = localStorage.getItem("grp-theme") || "light"; } catch(e){} setTheme(t); })();
+
+// ---------- SVG export ----------
+function escXml(t){ return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c])); }
+function exportSvg(){
+  const pal = window.__palette; if (!pal) return;
+  const W = 220, H = 220, GAP = 20, PAD = 20, COLS = 4;
+  const width = PAD * 2 + COLS * W + (COLS - 1) * GAP;
+  const height = PAD * 2 + 2 * H + GAP;
+  const pos = i => ({x: PAD + (i % COLS) * (W + GAP), y: PAD + Math.floor(i / COLS) * (H + GAP)});
+  let boxes = "", labels = "";
+  pal.forEach((c, i) => {
+    const {x, y} = pos(i), fg = textOn(c.hex), id = c.role.replace(/\s+/g, "-").toLowerCase();
+    boxes += `    <rect id="box-${id}" x="${x}" y="${y}" width="${W}" height="${H}" rx="16" fill="${c.hex}"/>\n`;
+    labels += `    <g id="label-${id}" fill="${fg}" font-family="Helvetica, Arial, sans-serif">\n` +
+      `      <text x="${x + 18}" y="${y + 32}" font-size="14" font-weight="700" letter-spacing="1.5">${escXml(c.role.toUpperCase())}</text>\n` +
+      `      <text x="${x + 18}" y="${y + H - 22}" font-size="30" font-weight="700">${c.hex}</text>\n` +
+      `    </g>\n`;
+  });
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <title>Golden ratio palette ${pal[0].hex}</title>
+  <desc>Method by @harr.ysalce — https://www.instagram.com/p/DgSvcZOxMfO/c/18318910675303619/</desc>
+  <g id="Colours" inkscape:groupmode="layer" inkscape:label="Colours">
+${boxes}  </g>
+  <g id="Colour-codes" inkscape:groupmode="layer" inkscape:label="Colour codes">
+${labels}  </g>
+</svg>
+`;
+  const blob = new Blob([svg], {type: "image/svg+xml"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `palette-${pal[0].hex.slice(1)}.svg`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("SVG exported");
+}
+$("svgBtn").addEventListener("click", exportSvg);
 
 const fromUrl = normHex(location.hash || "");
 if (fromUrl) $("hexInput").value = fromUrl;
