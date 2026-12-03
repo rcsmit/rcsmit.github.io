@@ -112,8 +112,11 @@
    #                             window.CITYMAP_CITY or, without it, the folder name. An inline window.CITYMAP_CONFIG
    #                             still works and is applied on top
    # version : 20261202-102500 - The settings file is renamed citymap/config.js (was cities.js)
+   # version : 20261203-224000 - Edge hints: arrows with a count at the map edges for places of the active layers
+   #                             outside the view; click zooms out just enough (config.edgeHints, on by default).
+   #                             config.startBounds: open (and reset) on a fixed area instead of all places
    ========================================================================= */
-const version = "20261202-102500";
+const version = "20261203-224000";
 
 (function () {
   'use strict';
@@ -130,6 +133,9 @@ const version = "20261202-102500";
   ];
 
   const DEFAULTS = {
+    startBounds: null,          // [[south, west], [north, east]]: the map opens on this area (also the reset view);
+                                // null = open on all places of the active layers. A ?layer= deeplink still fits its places.
+    edgeHints: true,            // arrows with a count at the map edges for places out of view; false = off
     documentTitle: '',          // <title>; falls back to `name`
     name: 'City map',           // sidebar title
     accentWord: '',             // word inside `name` shown in italic gold, e.g. "in"
@@ -175,6 +181,8 @@ const version = "20261202-102500";
     showStatus: false,          // true = "Status" dropdown (from the sheet's Status column)
     showFilters: false,         // true = folding "Filters" panel: min/max rating, min/max reviews and the Region dropdown
     strings: {
+      edgeHint: '{n} more {what} to the {dir} – click to show', edgePlace: 'place', edgePlaces: 'places',
+      edgeDirs: { n: 'north', ne: 'north-east', e: 'east', se: 'south-east', s: 'south', sw: 'south-west', w: 'west', nw: 'north-west' },
       searchLabel: 'Search',
       searchPlaceholder: 'Filter by name, address, remarks…',
       mapStyle: 'Map style',
@@ -887,6 +895,7 @@ const version = "20261202-102500";
     initBasemap();
     initLocate();
     initResetView();
+    initEdgeHints();
   }
 
   function fitMapToVisible(data) {
@@ -1602,8 +1611,66 @@ const version = "20261202-102500";
     map.closePopup();
     const hasPoints = filteredData.some(r => activeLayers.has(r._lk) &&
       !isNaN(toFloat(r[F.lat])) && !isNaN(toFloat(r[F.lon])));
-    if (hasPoints) fitMapToVisible(filteredData);
+    if (startBoundsValid() && !hasLayerDeeplink()) map.fitBounds(cfg.startBounds, { padding: [0, 0] });
+    else if (hasPoints) fitMapToVisible(filteredData);
     else map.setView(cfg.center, cfg.zoom);
+  }
+
+  function startBoundsValid() {
+    const b = cfg.startBounds;
+    return Array.isArray(b) && b.length === 2 && b.every(c => Array.isArray(c) && c.length === 2 && c.every(v => typeof v === 'number' && !isNaN(v)));
+  }
+  function hasLayerDeeplink() {
+    const q = new URLSearchParams(window.location.search);
+    return !!(q.get('layer') || q.get('layers'));
+  }
+
+  // ── EDGE HINTS ──────────────────────────────────────────────────────────────
+  // Places of the active layers outside the view are counted per direction (N, NE, E, SE, S, SW, W, NW).
+  // A small arrow with the count sits at that edge; clicking it zooms out just enough to bring them into view.
+  const EDGE_ARROWS = { n: '↑', ne: '↗', e: '→', se: '↘', s: '↓', sw: '↙', w: '←', nw: '↖' };
+  let edgeHintBox = null;
+  function initEdgeHints() {
+    if (!cfg.edgeHints) return;
+    edgeHintBox = document.createElement('div');
+    edgeHintBox.id = 'edge-hints';
+    map.getContainer().appendChild(edgeHintBox);
+    L.DomEvent.disableClickPropagation(edgeHintBox);
+    L.DomEvent.disableScrollPropagation(edgeHintBox);
+    map.on('moveend zoomend resize', updateEdgeHints);
+  }
+  function updateEdgeHints() {
+    if (!edgeHintBox) return;
+    const b = map.getBounds();
+    const n = b.getNorth(), s = b.getSouth(), e = b.getEast(), w = b.getWest();
+    const groups = {};
+    filteredData.forEach(r => {
+      if (!activeLayers.has(r._lk)) return;
+      const lat = toFloat(r[F.lat]), lon = toFloat(r[F.lon]);
+      if (isNaN(lat) || isNaN(lon)) return;
+      const d = (lat > n ? 'n' : lat < s ? 's' : '') + (lon > e ? 'e' : lon < w ? 'w' : '');
+      if (d) (groups[d] = groups[d] || []).push([lat, lon]);
+    });
+    edgeHintBox.innerHTML = '';
+    Object.keys(EDGE_ARROWS).forEach(d => {
+      const pts = groups[d];
+      if (!pts) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'edge-hint edge-' + d;
+      btn.innerHTML = `<span class="edge-arrow" aria-hidden="true">${EDGE_ARROWS[d]}</span><span class="edge-count">${pts.length}</span>`;
+      const label = String(S.edgeHint).replace('{n}', pts.length)
+        .replace('{what}', pts.length === 1 ? S.edgePlace : S.edgePlaces)
+        .replace('{dir}', (S.edgeDirs && S.edgeDirs[d]) || d);
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.addEventListener('click', () => {
+        const nb = L.latLngBounds(map.getBounds().getSouthWest(), map.getBounds().getNorthEast());
+        pts.forEach(p => nb.extend(p));
+        map.fitBounds(nb, { padding: [30, 30], maxZoom: 16 });
+      });
+      edgeHintBox.appendChild(btn);
+    });
   }
 
   function initResetView() {
@@ -2110,6 +2177,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     buildLayers(filteredData);
     buildTable(visibleTableData());
     if (fitBounds) fitMapToVisible(filteredData);
+    updateEdgeHints();
     syncURL();
     document.getElementById('no-layers-msg').style.display = activeLayers.size === 0 ? 'flex' : 'none';
   }
@@ -2295,7 +2363,9 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       expandPartial();
 
       if (document.getElementById('loading-msg').textContent === S.loading) document.getElementById('loading-msg').textContent = '';
-      render(true);
+      const openOnStart = startBoundsValid() && !hasLayerDeeplink();
+      render(!openOnStart);
+      if (openOnStart) map.fitBounds(cfg.startBounds, { padding: [0, 0], animate: false });
       document.getElementById('search-input').addEventListener('input', () => render(true));
     } catch (e) {
       document.getElementById('loading-msg').textContent = S.loadError;

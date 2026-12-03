@@ -72,6 +72,8 @@ Share it as **Anyone with the link → Viewer**.
 | `showMapStyle` | `false` | `true` shows the **Map style** dropdown (the visitor's choice is remembered). Off: the map always uses `defaultBasemap` |
 | `showStatus` | `false` | `true` shows the **Status** dropdown (needs a filled `Status` column). Off: no status filter, `?status=` is ignored |
 | `showFilters` | `false` | `true` adds a folding **Filters** panel under the layers (closed on load, shows "n active" when something is set): min/max Google rating, min/max number of reviews (each row only when the sheet has that column) and the Region dropdown. An empty box means no limit; places without a rating / review count are hidden once a limit on that value is set. The panel hides itself when it has nothing to show. **Clear filters** resets it. `?filters=1` or `?filters=0` in the address overrules this setting (the QR code keeps it) |
+| `edgeHints` | `true` | Small arrows with a count at the map edges (↑ ↗ → … ↖) for places of the active layers that are outside the view; clicking one zooms out just enough to show them. `false` switches them off |
+| `startBounds` | `null` | `[[south, west], [north, east]]`: the map opens on this area instead of on all places (also where the reset button goes back to). A `?layer=` link still fits its own places |
 | `storageKey` | `"citymap"` | Prefix for the saved basemap preference — use one per city |
 | `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels` |
 | `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Marker clustering |

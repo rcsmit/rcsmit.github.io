@@ -1,5 +1,12 @@
-<!-- version = "20261130-134000" -->
+<!-- version = "20261203-224600" -->
 # Chiang Mai Cafe Map — how it works
+
+> **© 2026 René Smit — all rights reserved.**
+> The code, design and data structure of this map (`index.html`, `citymap_cmcm.js`, `citymap_cmcm.css`
+> and this guide) are made by and remain the property of René Smit.
+> **Chiang Mai Cafe Map has the right to use this map** for its own website and social media.
+> The map is provided free of charge, so ownership is not transferred (see *Usage rights* in the terms).
+> The terms at <https://rcsmit.github.io/legal/> apply.
 
 The map reads all its places from a Google Sheet. **To change the map, you only change the sheet.**
 You never need to touch the website files.
@@ -167,3 +174,7 @@ above that layer in the list. The tab is still empty. To add a description, fill
 | My change doesn't show | Reload the page (on a phone: close and reopen the tab) |
 
 **Never rename** the tabs `chiangmai_cafes` and `L_chiangmai_cafes` or the columns listed above. The map looks for those exact names.
+
+---
+
+© 2026 René Smit · Chiang Mai Cafe Map has the right to use this map (free of charge, ownership not transferred) · Terms: <https://rcsmit.github.io/legal/>

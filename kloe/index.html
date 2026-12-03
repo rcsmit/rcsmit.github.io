@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<!-- version = "20261203-224800"
+     Copyright (c) 2026 René Smit. All rights reserved.
+     Code, design and data structure of this map are made by and remain the property of René Smit.
+     Kloe Gaye has the right to use this map for her own website and social media. The map is provided to her
+     free of charge, so ownership is not transferred (see 'Usage rights' in the terms).
+     The terms at https://rcsmit.github.io/legal/ apply.
+
+     Location file for "Kloe in Chiang Mai": only settings live here.
+     All behaviour is in citymap_kloe.js and citymap_kloe.css (own copy for this map, like the Cafe Map).
+     Everything sits in one folder: index.html, citymap_kloe.js, citymap_kloe.css, favicon.ico,
+     aileron-latin-*.woff2 + Aileron-LICENSE.txt.
+     Look taken from kloegaye.github.io: off-white page #f5f5f4, ink #32404f, orange accent #e65f2e,
+     Libre Baskerville headings, Aileron text, paper grain.
+     version history
+     # version : 20261203-221500 - Initial version, created from the Chiang Mai Cafe Map (cmcm) file
+     # version : 20261203-222000 - Place list on the right styled like Kloe's CV page
+     # version : 20261203-222500 - Own sheet "Kloe in Chiang Mai" (tabs kloe_chiangmai / L_kloe_chiangmai), sublayers on
+     # version : 20261203-223500 - Opens on the city centre (startBounds); arrows at the edges for places out of view (edgeHints)
+     # version : 20261203-223800 - Yellow heart after the name of Kloe's favourites (kloe_note contains "favourite")
+     # version : 20261203-224500 - Copyright notice; guide in README.md / readme.html
+     # version : 20261203-224800 - Notice: provided free of charge, ownership not transferred
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kloe in Chiang Mai</title>
+  <meta name="description" content="Kloe's favourite places in Chiang Mai." />
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="preload" href="aileron-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <style>html{background:#f5f5f4}</style>
+</head>
+<body>
+
+<script>
+window.CITYMAP_CONFIG = {
+  // ── Identity ────────────────────────────────────────────────────────────────
+  name: "Kloe in Chiang Mai",                 // title in the sidebar header and the browser tab
+  accentWord: "Kloe",                         // this word is shown in the orange accent, italic
+  tagline: "Favourite places",
+  city: "Chiang Mai",                         // used in the 🔍 Google Maps search
+
+  // ── Map ─────────────────────────────────────────────────────────────────────
+  center: [18.7883, 98.9853],                 // [lat, lon]
+  zoom: 13,
+  startBounds: [[18.765, 98.950], [18.822, 99.022]],   // opens on the city (Old City, Nimman, river); the "show all" button returns here
+  edgeHints: true,                            // arrows with a count at the map edges for places outside the view; click to zoom out to them
+  listPosition: "right",
+  defaultBasemap: "positron",                 // light grey map, matches the off-white site
+  basemapSelect: false,                       // no "Map style" dropdown
+
+  // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+  sheet: {
+    id: "1qx5ntij8bdiFIV6f3PY63sLpmSsytFM0fEvMZwDuBuc",   // sheet "Kloe in Chiang Mai"
+    dataTab: "kloe_chiangmai",
+    layersTab: "L_kloe_chiangmai"
+  },
+  fields: {
+    remarks: "remarks",
+    instagram: "instagram_url",               // reel / post link; the popup shows the reel
+    sublayer: "Sublayer",                     // Cafés → Instagram Cafés, Bakeries, …; Bars → Rooftop, Wine; Day Trips → Mae Rim, …
+    status: "",                               // "" = no Status dropdown
+    region: ""                                // "" = no Region dropdown
+  },
+  favourite: {                                // 💛 after the name when the kloe_note column says "favourite"
+    field: "kloe_note",                       // (personal favourite, all-time favourite, favourite)
+    match: "favourite",
+    mark: "💛",
+    title: "Kloe's favourite"
+  },
+  instagramEmbed: "desktop",                  // reel in the popup on desktop; phones get the link
+  remarksLines: 4,
+
+  // ── Colours from kloegaye.github.io (src/home.css) ──────────────────────────
+  // page #f5f5f4, ink #32404f, line rgba(50,64,79,.12), tile #e9e9e7, accent #e65f2e
+  theme: {
+    cream: "#f5f5f4",
+    warmWhite: "#fafaf9",
+    accent: "#e65f2e",
+    accentDark: "#c94c1f",
+    gold: "#e65f2e",
+    deep: "#32404f",
+    muted: "#6f7984",                         // ink at ~58 %
+    border: "#dcdedf",                        // ink line on the off-white page
+    borderSoft: "#e9e9e7",                    // tile grey
+    subtle: "#9aa1a9",
+    headerBg: "#f5f5f4",                      // light header, like her site
+    headerText: "#32404f",
+    headerSub: "#6f7984",
+    disclaimerBg: "#e9e9e7",
+    disclaimerText: "#4c5866",
+    warnBg: "#fbe9e1",
+    warnBorder: "#f0b49b",
+    warnText: "#b4441b",
+    popupWarn: "#c94c1f"
+  },
+  // 30 fixed layer colours: her orange and ink first, then the site's steel / yellow, then distinct colours
+  palette: [
+    "#E65F2E","#32404F","#3E6E8E","#E6C33A","#B0307A","#7A3E9D","#1F6FB2","#C8102E","#D96F00","#8E6C8A",
+    "#0B3C7A","#B8470A","#0E7CA8","#7D2733","#5B4FB0","#C2185B","#996515","#4361EE","#9C6644","#E0524D",
+    "#5E7FA8","#B5838D","#2B2B2B","#7C8A99","#B8860B","#4A5568","#6B4E71","#A23E48","#3A506B","#C98A55"
+  ],
+  fonts: {
+    heading: "Libre Baskerville",
+    body: "Aileron",                          // self-hosted: @font-face in citymap_kloe.css, files in this folder
+    url: "https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap"
+  },
+
+  // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+  disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+  popupWarning: "Please verify info",
+
+  // ── Behaviour ───────────────────────────────────────────────────────────────
+  storageKey: "kloe-chiangmai",               // own browser settings, separate from the other Chiang Mai maps
+  scores: { quality: true, popularity: true, weight: 50 },
+  defaultLayers: "all",
+
+  // ── Optional buttons in the sidebar ─────────────────────────────────────────
+  printButton: false,
+  svgExport: false,
+  qr: { enabled: false, url: "" },
+  allMapsLink: { url: "" },
+
+  // ── Reference points for the SVG export ─────────────────────────────────────
+  referencePoints: {
+    name: "Moat corners",
+    points: [
+      { name: "NW – Hua Lin",   lat: 18.795672, lon: 98.978594 },
+      { name: "NE – Si Phum",   lat: 18.7952,   lon: 98.99362 },
+      { name: "SE – Katam",     lat: 18.781558, lon: 98.9927394 },
+      { name: "SW – Ku Hueang", lat: 18.781629077882428, lon: 98.97797096943061 }
+    ]
+  }
+};
+</script>
+<!-- ?v= must change whenever citymap_kloe.js changes: otherwise browsers keep serving the old engine -->
+<script src="citymap_kloe.js?v=20261203-224800"></script>
+</body>
+</html>
