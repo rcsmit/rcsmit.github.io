@@ -119,8 +119,10 @@
    #                             in the list, the popup and the map tooltip
    # version : 20261203-224500 - Copyright notice at the top
    # version : 20261203-224800 - Notice: provided free of charge, ownership not transferred
+   # version : 20261203-230000 - From the shared citymap engine: fold button is a chevron on the right of the layer row (before the
+   #                             checkbox); bottom table: remarks on their own full-width row under the name
    ========================================================================= */
-const version = "20261203-224800";
+const version = "20261203-230000";
 
 (function () {
   'use strict';
@@ -1219,11 +1221,11 @@ const version = "20261203-224800";
       const li = document.createElement('li');
       li.className = 'layer-parent' + (all ? ' active' : '') + (some ? ' partial' : '');
       li.innerHTML = `
-        <button type="button" class="layer-caret${open ? ' open' : ''}" aria-expanded="${open}"
-          title="${escH(open ? S.hideSublayers : S.showSublayers)}" aria-label="${escH((open ? S.hideSublayers : S.showSublayers) + ': ' + node.name)}">▸</button>
         <span class="layer-dot" style="background:${layerColors[node.name] || layerColors[leaves[0]]}"></span>
         <span class="layer-name">${escH(node.name)}</span>
         <span class="layer-count">(${leaves.reduce((a, k) => a + (counts[k] || 0), 0)})</span>
+        <button type="button" class="layer-caret${open ? ' open' : ''}" aria-expanded="${open}"
+          title="${escH(open ? S.hideSublayers : S.showSublayers)}" aria-label="${escH((open ? S.hideSublayers : S.showSublayers) + ': ' + node.name)}">${CHEVRON_ICON}</button>
         <span class="layer-check">${all ? '✓' : some ? '–' : ''}</span>`;
       li.querySelector('.layer-caret').addEventListener('click', e => {
         e.stopPropagation();
@@ -1405,6 +1407,11 @@ const version = "20261203-224800";
 
   // The bottom table lists (Id), name (remarks on a new line under it), km, (rating), (reviews) and the action
   // icons; address and website are shown in the popup. Number columns are as narrow as their content allows.
+  function tableColCount() {
+    return 3 + ['id', 'rating', 'reviews', 'quality', 'popularity'].filter(k => tableCols[k]).length;
+  }
+  // Fold button of a layer with sublayers: a chevron (▾) that turns when open
+  const CHEVRON_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function tableColgroup() {
     return '<colgroup>' +
       (tableCols.id ? '<col style="width:40px">' : '') +
@@ -1545,9 +1552,11 @@ const version = "20261203-224800";
         const hasCoords = !isNaN(lat) && !isNaN(lon);
         const tr = document.createElement('tr');
         const rating = ratingOf(r), reviews = reviewsOf(r), quality = qualityOf(r), popularity = popularityOf(r);
+        const remark = String(r[F.remarks] || '').trim();
+        if (remark) tr.className = 'has-remark';
         tr.innerHTML =
           (tableCols.id ? `<td class="td-num td-id" title="${escH(r[F.id])}">${escH(r[F.id])}</td>` : '') +
-          `<td>${nameHtml(r, hasCoords)}${remarkHtml(r[F.remarks], 'td-remark', cfg.remarksLines)}</td>` +
+          `<td>${nameHtml(r, hasCoords)}</td>` +
           `<td class="td-num">${fmtKm(distanceKm(r))}</td>` +
           (tableCols.rating ? `<td class="td-num"${isNaN(rating) ? '' : ` title="${escH(withDate(S.colRatingTitle + ' ' + fmtRating(rating), r))}"`}>${fmtRating(rating)}</td>` : '') +
           (tableCols.reviews ? `<td class="td-num"${isNaN(reviews) ? '' : ` title="${escH(withDate(reviews + ' ' + S.reviewsUnit, r))}"`}>${fmtReviews(reviews)}</td>` : '') +
@@ -1555,6 +1564,14 @@ const version = "20261203-224800";
           (tableCols.popularity ? `<td class="td-num"${isNaN(popularity) ? '' : ` title="${escH(S.colPopularityTitle)}"`}>${fmtPopularity(popularity)}</td>` : '') +
           `<td class="td-actions">${rowIcons(r, hasCoords)}</td>`;
         tbody.appendChild(tr);
+        // Remarks on their own row: from the name column to the right edge, under the number columns and icons.
+        if (remark) {
+          const rr = document.createElement('tr');
+          rr.className = 'remark-row';
+          rr.innerHTML = (tableCols.id ? '<td></td>' : '') +
+            `<td colspan="${tableColCount() - (tableCols.id ? 1 : 0)}">${remarkHtml(r[F.remarks], 'td-remark', cfg.remarksLines)}</td>`;
+          tbody.appendChild(rr);
+        }
       });
       tbl.appendChild(tbody);
       group.appendChild(tbl);
