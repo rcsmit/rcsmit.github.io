@@ -1,4 +1,4 @@
-<!-- version = "20261203-225500" -->
+<!-- version = "20261203-231000" -->
 # Kloe in Chiang Mai — how it works
 
 > **© 2026 René Smit — all rights reserved.**
@@ -18,6 +18,9 @@ You never need to touch the website files.
 - Layer descriptions are in the tab **`L_kloe_chiangmai`**
 
 After you edit the sheet, reload the map page. Changes usually show up within a minute.
+
+Want the map on your own website (kloegaye.github.io)? See
+[Putting the map on your own website](github-guide.html).
 
 > **⚠ The sheet is public.** Its address is in the map's code, and anyone can see that code in their
 > browser, so anyone who looks can open the sheet and read or copy **everything** in it, also the
