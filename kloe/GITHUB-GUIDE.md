@@ -1,4 +1,4 @@
-<!-- version = "20261203-231000" -->
+<!-- version = "20261203-231500" -->
 # Kloe in Chiang Mai — putting the map on your own website
 
 > **© 2026 René Smit — all rights reserved.**
@@ -69,28 +69,21 @@ is changed in the sheet, not in the files. The guide is then also on your site:
 
 ---
 
-## Let René keep the map up to date
+## When René updates the map
 
-When René improves the map, he can put the new version straight into your site, if you give him access.
+René keeps the newest version of the map in
+<https://github.com/rcsmit/rcsmit.github.io/tree/master/kloe>. He will let you know when there is an update.
+To put it on your site, do the same as when you installed it:
 
-**Can you give access to only that one folder?** No. On GitHub, access is given per repository, not per
-folder. René gets access to the whole `kloegaye.github.io` repository. The agreement is that he only changes
-the folder `public/chiangmai/`, and every change he makes is visible in the repository's history
-(**Commits**), so you can always see what was changed and by whom, and undo it.
+- **Option A:** paste this message in Claude Code:
 
-To add René:
+  > Please update my Chiang Mai map. Replace all files in `public/chiangmai/` with the files from
+  > https://github.com/rcsmit/rcsmit.github.io/tree/master/kloe, unchanged. Don't touch anything else on
+  > the site. Then build, publish and check that https://kloegaye.github.io/chiangmai/ still shows the map.
 
-1. Open <https://github.com/kloegaye/kloegaye.github.io/settings/access>
-   (or: your repository → **Settings** → **Collaborators**).
-   GitHub may ask for your password or a code.
-2. Click **Add people**.
-3. Type **`rcsmit`**, choose **René Smit (rcsmit)** and click **Add rcsmit to this repository**.
-4. René gets an invitation by e-mail and accepts it. Done.
+- **Option B:** download the folder again and upload it into `public` (GitHub replaces the old files).
 
-You can remove his access at any time on the same page.
-
-If you'd rather not give access: René sends you the new files, and you repeat
-Option A or Option B (upload the folder again; GitHub replaces the old files).
+You don't need to update for changes in the sheet: places, texts and layers show up on the map by themselves.
 
 ---
 
