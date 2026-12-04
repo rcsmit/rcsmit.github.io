@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- version = "20261202-110500" -->
-<html lang="nl">
+<!-- version = "20261204-235800" -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -68,121 +68,135 @@
   .seg button { flex: 1; border: 0; border-radius: 0; background: #fff; color: var(--muted); font-size: 13px; padding: 8px; }
   .seg button.on { background: var(--accent); color: #fff; }
   .seg button:hover:not(.on) { background: #fbf3ee; color: var(--accent-dark); }
+  .info { margin-top: 20px; }
+  .info h2 { margin-top: 0; padding-top: 0; border-top: 0; font-size: 15px; }
+  .info p { margin: 0 0 10px; }
+  .info p:last-child { margin-bottom: 0; }
+  .info a { color: var(--accent); }
+  .info a:hover { color: var(--accent-dark); }
+  .info code { font-size: 13px; background: #f4f1ec; padding: 1px 5px; border-radius: 4px; }
 </style>
 </head>
 <body>
 <main>
   <h1>QR generator</h1>
-  <p class="sub">Plak een URL en download de QR-code los of als kaart met tekst, in SVG of PNG.</p>
+  <p class="sub">Paste a URL and download the QR code on its own or as a card with text, in SVG or PNG.</p>
 
   <div class="wrap">
     <section class="card">
       <div class="field">
         <label for="url">URL</label>
         <input id="url" type="url" placeholder="https://rcsmit.github.io/chiangmai/" autocomplete="off" spellcheck="false">
-        <div class="hint">Zonder https:// wordt dat er automatisch voor gezet.</div>
+        <div class="hint">Without https:// it is added automatically.</div>
       </div>
       <div class="msg" id="msg"></div>
 
       <div class="row field">
         <div>
-          <label for="ecc">Foutcorrectie</label>
+          <label for="ecc">Error correction</label>
           <select id="ecc">
-            <option value="L">L – 7% (kleinste code)</option>
-            <option value="M" selected>M – 15% (standaard)</option>
+            <option value="L">L – 7% (smallest code)</option>
+            <option value="M" selected>M – 15% (default)</option>
             <option value="Q">Q – 25%</option>
-            <option value="H">H – 30% (met logo erop)</option>
+            <option value="H">H – 30% (with a logo)</option>
           </select>
           <div class="hint" id="eccHint"></div>
         </div>
         <div>
-          <label for="margin">Witrand (modules)</label>
+          <label for="margin">Quiet zone (modules)</label>
           <input id="margin" type="number" min="0" max="10" step="1" value="4">
-          <div class="hint">4 is de officiële minimale rand.</div>
+          <div class="hint">4 is the official minimum.</div>
         </div>
       </div>
 
       <div class="row field">
         <div>
-          <label for="fg">Kleur code</label>
+          <label for="fg">Code colour</label>
           <input id="fg" type="color" value="#000000">
         </div>
         <div>
-          <label for="bg">Achtergrond</label>
+          <label for="bg">Background</label>
           <input id="bg" type="color" value="#ffffff">
         </div>
       </div>
 
       <div class="field">
-        <label class="inline"><input id="transparent" type="checkbox"> Transparante achtergrond (alleen losse QR)</label>
+        <label class="inline"><input id="transparent" type="checkbox"> Transparent background (plain QR only)</label>
       </div>
 
       <div class="field">
-        <label for="logo">Logo in het midden (optioneel)</label>
+        <label for="logo">Logo in the centre (optional)</label>
         <div class="logo-row">
           <input id="logo" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp">
           <img id="logoThumb" class="logo-thumb" alt="">
-          <button id="logoClear" class="ghost small" type="button" disabled>Weg</button>
+          <button id="logoClear" class="ghost small" type="button" disabled>Remove</button>
         </div>
-        <div class="hint">Met een logo zet de foutcorrectie zich automatisch op H.</div>
+        <div class="hint">With a logo, error correction switches to H automatically.</div>
       </div>
 
-      <h2>Kaart (frame met tekst)</h2>
+      <h2>Card (frame with text)</h2>
       <div class="field">
-        <label for="cardText">Tekst</label>
+        <label for="cardText">Text</label>
         <textarea id="cardText" rows="2">Join the
 WhatsApp group</textarea>
-        <div class="hint">Enter = nieuwe regel. Het scan-icoon en de tekst worden verticaal op elkaar gecentreerd.</div>
+        <div class="hint">Enter = new line. The scan icon and the text are centred vertically on each other.</div>
       </div>
       <div class="row field">
         <div>
-          <label for="frameColor">Framekleur</label>
+          <label for="frameColor">Frame colour</label>
           <input id="frameColor" type="color" value="#7a3a1e">
         </div>
         <div>
-          <label for="textColor">Tekst en icoon</label>
+          <label for="textColor">Text and icon</label>
           <input id="textColor" type="color" value="#f6efe6">
         </div>
       </div>
       <div class="field">
-        <label class="inline"><input id="showIcon" type="checkbox" checked> Scan-icoon tonen</label>
+        <label class="inline"><input id="showIcon" type="checkbox" checked> Show scan icon</label>
       </div>
 
       <div class="row field">
         <div>
-          <label for="pngsize">PNG-breedte (px)</label>
+          <label for="pngsize">PNG width (px)</label>
           <input id="pngsize" type="number" min="128" max="4096" step="64" value="1024">
         </div>
         <div>
-          <label for="fname">Bestandsnaam</label>
-          <input id="fname" type="text" placeholder="automatisch" spellcheck="false">
+          <label for="fname">File name</label>
+          <input id="fname" type="text" placeholder="automatic" spellcheck="false">
         </div>
       </div>
     </section>
 
     <section class="card">
       <div class="seg" id="viewSeg">
-        <button type="button" data-view="qr" class="on">Losse QR</button>
-        <button type="button" data-view="card">Kaart</button>
+        <button type="button" data-view="qr" class="on">Plain QR</button>
+        <button type="button" data-view="card">Card</button>
       </div>
-      <div class="preview" id="preview"><div class="empty">Nog geen URL ingevoerd</div></div>
+      <div class="preview" id="preview"><div class="empty">No URL entered yet</div></div>
       <p class="encoded" id="encoded"></p>
       <div class="btns">
-        <div class="btn-label">Losse QR</div>
+        <div class="btn-label">Plain QR</div>
         <button id="dlSvg" disabled>SVG</button>
         <button id="dlPng" class="ghost" disabled>PNG</button>
-        <div class="btn-label">Kaart met tekst</div>
+        <div class="btn-label">Card with text</div>
         <button id="dlCardSvg" disabled>SVG</button>
         <button id="dlCardPng" class="ghost" disabled>PNG</button>
-        <button id="copySvg" class="ghost full" disabled>SVG-code kopiëren (huidige weergave)</button>
+        <button id="copySvg" class="ghost full" disabled>Copy SVG code (current view)</button>
       </div>
       <div class="toast" id="toast"></div>
     </section>
   </div>
+
+  <section class="card info">
+    <h2>Do these QR codes ever expire?</h2>
+    <p><strong>No.</strong> These are <em>static</em> QR codes: the URL itself is encoded in the pattern. There is no redirect, short link or tracking service in between, so there is no server that can go offline and no subscription that can run out. A downloaded SVG or PNG keeps working forever, independent of this page.</p>
+    <p>Two things to keep in mind: a code only works as long as the page it points to exists, and it cannot be edited afterwards. A different URL means a new code.</p>
+    <p><strong>Under the hood:</strong> the codes are generated entirely in your browser with the open-source JavaScript library <a href="https://github.com/kazuhikoarase/qrcode-generator" target="_blank" rel="noopener">qrcode-generator</a> by Kazuhiko Arase (v1.4.4, MIT licence, loaded from unpkg). Nothing you enter is sent to a server. The library picks the smallest QR version that fits your URL; the SVG/PNG drawing, card layout and logo placement are done by this page.</p>
+  </section>
 </main>
 
 <script>
-const version = "20261202-110500";
+const version = "20261204-235800";
 
 (() => {
   const $ = id => document.getElementById(id);
@@ -214,11 +228,11 @@ const version = "20261202-110500";
     try {
       const u = new URL(s);
       if (/^https?:$/.test(u.protocol) && !u.hostname.includes('.') && u.hostname !== 'localhost') {
-        return { text: '', error: 'Dit lijkt geen geldig webadres (geen domein met een punt).' };
+        return { text: '', error: 'This does not look like a valid web address (no domain with a dot).' };
       }
       return { text: s, error: '' };
     } catch (e) {
-      return { text: '', error: 'Dit is geen geldige URL.' };
+      return { text: '', error: 'This is not a valid URL.' };
     }
   }
 
@@ -364,10 +378,10 @@ const version = "20261202-110500";
   function render() {
     const { text, error } = normalizeUrl(els.url.value);
     els.msg.textContent = error;
-    els.eccHint.textContent = logo && els.ecc.value !== 'H' ? 'Let op: met een logo is H veiliger.' : '';
+    els.eccHint.textContent = logo && els.ecc.value !== 'H' ? 'Note: with a logo, H is safer.' : '';
     if (!text) {
       current = null; setButtons(false);
-      els.preview.innerHTML = `<div class="empty">${error ? 'Ongeldige URL' : 'Nog geen URL ingevoerd'}</div>`;
+      els.preview.innerHTML = `<div class="empty">${error ? 'Invalid URL' : 'No URL entered yet'}</div>`;
       els.encoded.textContent = '';
       return;
     }
@@ -378,15 +392,15 @@ const version = "20261202-110500";
       current = null; setButtons(false);
       els.preview.innerHTML = '<div class="empty"></div>';
       els.msg.textContent = e.message === 'lib'
-        ? 'De QR-bibliotheek kon niet laden (geen internet of unpkg geblokkeerd).'
-        : 'De URL is te lang voor een QR-code. Kies foutcorrectie L of maak de URL korter.';
+        ? 'The QR library could not load (no internet or unpkg blocked).'
+        : 'The URL is too long for a QR code. Choose error correction L or shorten the URL.';
       els.encoded.textContent = '';
       return;
     }
     current = { text, matrix };
     const svg = view === 'card' ? buildCardSvg() : buildQrSvg();
     els.preview.innerHTML = svg.replace(/^<\?xml[^>]*>\s*/, '');
-    els.encoded.textContent = 'Codeert: ' + text + '  ·  ' + matrix.length + '×' + matrix.length + ' modules';
+    els.encoded.textContent = 'Encodes: ' + text + '  ·  ' + matrix.length + '×' + matrix.length + ' modules';
     setButtons(true);
   }
 
@@ -410,7 +424,7 @@ const version = "20261202-110500";
       ctx.drawImage(img, 0, 0, cw, ch);
       cv.toBlob(b => { download(b, name); flash(`PNG: ${cw}×${ch} px`); }, 'image/png');
     };
-    img.onerror = () => flash('PNG maken lukte niet in deze browser');
+    img.onerror = () => flash('Could not create a PNG in this browser');
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
@@ -441,8 +455,8 @@ const version = "20261202-110500";
   els.copySvg.addEventListener('click', async () => {
     if (!current) return;
     const svg = view === 'card' ? buildCardSvg() : buildQrSvg();
-    try { await navigator.clipboard.writeText(svg); flash('SVG-code gekopieerd'); }
-    catch (e) { flash('Kopiëren lukte niet in deze browser'); }
+    try { await navigator.clipboard.writeText(svg); flash('SVG code copied'); }
+    catch (e) { flash('Copying failed in this browser'); }
   });
 
   els.viewSeg.addEventListener('click', e => {
@@ -467,7 +481,7 @@ const version = "20261202-110500";
         els.ecc.value = 'H';
         render();
       };
-      img.onerror = () => flash('Dit afbeeldingsbestand kan niet gelezen worden');
+      img.onerror = () => flash('This image file cannot be read');
       img.src = rd.result;
     };
     rd.readAsDataURL(f);
