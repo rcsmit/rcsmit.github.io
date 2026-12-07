@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chiang Mai – all hotels, hostels and guest houses (OpenStreetMap)</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --ink: #1f2933;
+    --muted: #6b7785;
+    --line: #dde1e6;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .ctl { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  select, input[type=search], button {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .spacer { flex: 1; }
+  #status { font-size: 13px; color: var(--muted); padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 30px; }
+  #status.err { color: #b42318; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 400px 1fr; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  #filters { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 9px 3px 7px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; background: #fff; }
+  .chip.off { opacity: .4; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #list { flex: 1; overflow-y: auto; }
+  .row { padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; gap: 9px; align-items: flex-start; }
+  .row:hover { background: #eef3ff; }
+  .row .nm { font-size: 14px; font-weight: 600; line-height: 1.25; }
+  .row .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .row .dot { margin-top: 5px; flex: none; }
+  #map { width: 100%; height: 100%; min-height: 300px; }
+  .pop h3 { margin: 0 0 4px; font-size: 15px; }
+  .pop .t { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .pop div { font-size: 13px; margin: 2px 0; }
+  .empty { padding: 20px 14px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 45% 55%; }
+    aside { order: 2; border-right: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Chiang Mai lodging finder</h1>
+  <label class="ctl">Area
+    <select id="area">
+      <option value="city">Chiang Mai city (old city, Nimman, Night Bazaar)</option>
+      <option value="greater">Greater Chiang Mai (incl. Hang Dong, San Sai, Mae Rim)</option>
+      <option value="province">Whole province (large, slow)</option>
+      <option value="view">Current map view</option>
+    </select>
+  </label>
+  <button id="go" class="primary">Load</button>
+  <span class="spacer"></span>
+  <button id="csv" disabled>Download CSV</button>
+  <button id="geojson" disabled>Download GeoJSON</button>
+  <button id="turbo">Open query in Overpass Turbo</button>
+</header>
+<div id="status">Starting…</div>
+
+<main>
+  <aside>
+    <div id="filters">
+      <input type="search" id="q" placeholder="Search by name, street or website…" autocomplete="off">
+      <div id="chips"></div>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <div id="map"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const version = "20261207-104500"; // internal, not shown in the UI
+
+// ---------- configuration ----------
+const ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter"
+];
+
+// bbox order: south, west, north, east
+const AREAS = {
+  city:     [18.700, 98.930, 18.860, 99.050],
+  greater:  [18.550, 98.800, 19.000, 99.200],
+  province: [17.150, 97.900, 20.100, 99.500]
+};
+
+// No green on purpose.
+const TYPES = {
+  hotel:       { label: "Hotel",        color: "#2563eb" },
+  hostel:      { label: "Hostel",       color: "#f97316" },
+  guest_house: { label: "Guest house",  color: "#9333ea" },
+  motel:       { label: "Motel",        color: "#dc2626" },
+  apartment:   { label: "Apartment",    color: "#db2777" },
+  chalet:      { label: "Chalet",       color: "#92400e" },
+  resort:      { label: "Resort",       color: "#ca8a04" }
+};
+
+// ---------- state ----------
+let items = [];               // parsed lodgings
+const itemsById = new Map();  // id -> item
+let activeTypes = new Set(Object.keys(TYPES));
+let loading = false;
+
+// ---------- DOM ----------
+const $ = (id) => document.getElementById(id);
+const statusEl = $("status");
+
+function setStatus(msg, isErr) {
+  statusEl.textContent = msg;
+  statusEl.className = isErr ? "err" : "";
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+
+function safeUrl(u) {
+  if (!u) return "";
+  let s = String(u).trim();
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  try {
+    const url = new URL(s);
+    return (url.protocol === "http:" || url.protocol === "https:") ? url.href : "";
+  } catch (e) { return ""; }
+}
+
+// ---------- map (MapLibre GL + OpenFreeMap, no API key) ----------
+const STYLE_URL = "https://tiles.openfreemap.org/styles/positron"; // neutral grey basemap, markers stand out
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: STYLE_URL,
+  center: [98.9853, 18.7883],
+  zoom: 12,
+  maxZoom: 19
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+
+const colorExpr = ["match", ["get", "type"]];
+for (const key of Object.keys(TYPES)) colorExpr.push(key, TYPES[key].color);
+colorExpr.push("#6b7785");
+
+function emptyFc() { return { type: "FeatureCollection", features: [] }; }
+
+let popup = null;
+function showPopup(it) {
+  if (popup) popup.remove();
+  popup = new maplibregl.Popup({ maxWidth: "280px", offset: 10 })
+    .setLngLat([it.lon, it.lat])
+    .setHTML(popupHtml(it))
+    .addTo(map);
+}
+
+const mapReady = new Promise((resolve) => {
+  map.on("load", () => {
+    map.addSource("lodging", {
+      type: "geojson",
+      data: emptyFc(),
+      cluster: true,
+      clusterRadius: 45,
+      clusterMaxZoom: 15
+    });
+    map.addLayer({
+      id: "clusters", type: "circle", source: "lodging",
+      filter: ["has", "point_count"],
+      paint: {
+        "circle-color": "#2563eb",
+        "circle-radius": ["step", ["get", "point_count"], 15, 10, 19, 100, 23],
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#ffffff"
+      }
+    });
+    map.addLayer({
+      id: "cluster-count", type: "symbol", source: "lodging",
+      filter: ["has", "point_count"],
+      layout: {
+        "text-field": ["get", "point_count_abbreviated"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 12,
+        "text-allow-overlap": true
+      },
+      paint: { "text-color": "#ffffff" }
+    });
+    map.addLayer({
+      id: "points", type: "circle", source: "lodging",
+      filter: ["!", ["has", "point_count"]],
+      paint: {
+        "circle-color": colorExpr,
+        "circle-radius": 7,
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#ffffff"
+      }
+    });
+
+    map.on("click", "clusters", async (e) => {
+      const f = map.queryRenderedFeatures(e.point, { layers: ["clusters"] })[0];
+      if (!f) return;
+      try {
+        const z = await map.getSource("lodging").getClusterExpansionZoom(f.properties.cluster_id);
+        map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.5 });
+      } catch (err) {
+        map.easeTo({ center: f.geometry.coordinates, zoom: map.getZoom() + 2 });
+      }
+    });
+    map.on("click", "points", (e) => {
+      const f = e.features && e.features[0];
+      if (!f) return;
+      const it = itemsById.get(f.properties.id);
+      if (it) showPopup(it);
+    });
+    for (const layer of ["clusters", "points"]) {
+      map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+    }
+    resolve();
+  });
+});
+
+// ---------- query ----------
+function bboxFor(area) {
+  if (area === "view") {
+    const b = map.getBounds();
+    return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map((v) => +v.toFixed(5));
+  }
+  return AREAS[area];
+}
+
+function buildQuery(bbox) {
+  const b = bbox.join(",");
+  return (
+    "[out:json][timeout:120];\n" +
+    "(\n" +
+    '  nwr["tourism"~"^(hotel|hostel|guest_house|motel|apartment|chalet)$"](' + b + ");\n" +
+    '  nwr["leisure"="resort"](' + b + ");\n" +
+    ");\n" +
+    "out center tags;"
+  );
+}
+
+async function overpass(query) {
+  let lastErr = null;
+  for (const url of ENDPOINTS) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 130000);
+    try {
+      setStatus("Querying " + new URL(url).hostname + " …");
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: "data=" + encodeURIComponent(query),
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      if (!json || !Array.isArray(json.elements)) throw new Error("Unexpected response");
+      return json.elements;
+    } catch (e) {
+      lastErr = e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error("All Overpass servers failed");
+}
+
+// ---------- parsing ----------
+function typeOf(tags) {
+  if (tags.tourism && TYPES[tags.tourism]) return tags.tourism;
+  if (tags.leisure === "resort") return "resort";
+  return null;
+}
+
+function parse(elements) {
+  const out = [];
+  const seen = new Set();
+  for (const el of elements) {
+    const tags = el.tags || {};
+    const type = typeOf(tags);
+    if (!type) continue;
+    const lat = el.lat != null ? el.lat : (el.center ? el.center.lat : null);
+    const lon = el.lon != null ? el.lon : (el.center ? el.center.lon : null);
+    if (lat == null || lon == null) continue;
+    const id = el.type + "/" + el.id;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const name = tags.name || tags["name:en"] || tags["name:th"] || "";
+    const street = [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" ");
+    const addr = [street, tags["addr:suburb"] || tags["addr:subdistrict"], tags["addr:city"] || tags["addr:district"], tags["addr:postcode"]]
+      .filter(Boolean).join(", ");
+    out.push({
+      id, type, lat, lon,
+      name: name || "(unnamed)",
+      named: !!name,
+      nameEn: tags["name:en"] || "",
+      nameTh: tags["name:th"] || "",
+      stars: tags.stars || "",
+      rooms: tags.rooms || "",
+      addr,
+      phone: tags.phone || tags["contact:phone"] || "",
+      email: tags.email || tags["contact:email"] || "",
+      website: safeUrl(tags.website || tags["contact:website"] || ""),
+      osm: "https://www.openstreetmap.org/" + el.type + "/" + el.id
+    });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return out;
+}
+
+// ---------- rendering ----------
+function popupHtml(it) {
+  const t = TYPES[it.type];
+  let h = '<div class="pop"><h3>' + esc(it.name) + "</h3>";
+  h += '<div class="t">' + esc(t.label) + (it.stars ? " · " + esc(it.stars) + "★" : "") + (it.rooms ? " · " + esc(it.rooms) + " rooms" : "") + "</div>";
+  if (it.nameTh && it.nameTh !== it.name) h += "<div>" + esc(it.nameTh) + "</div>";
+  if (it.addr) h += "<div>" + esc(it.addr) + "</div>";
+  if (it.phone) h += "<div>☎ " + esc(it.phone) + "</div>";
+  if (it.email) h += "<div>✉ " + esc(it.email) + "</div>";
+  if (it.website) h += '<div><a href="' + esc(it.website) + '" target="_blank" rel="noopener noreferrer">Website</a></div>';
+  h += '<div><a href="https://www.google.com/maps/search/?api=1&query=' + it.lat + "," + it.lon + '" target="_blank" rel="noopener noreferrer">Google Maps</a>' +
+       ' · <a href="' + esc(it.osm) + '" target="_blank" rel="noopener noreferrer">OSM</a></div></div>';
+  return h;
+}
+
+function visibleItems() {
+  const q = $("q").value.trim().toLowerCase();
+  return items.filter((it) => {
+    if (!activeTypes.has(it.type)) return false;
+    if (!q) return true;
+    return (it.name + " " + it.nameTh + " " + it.addr + " " + it.website).toLowerCase().includes(q);
+  });
+}
+
+function renderChips() {
+  const counts = {};
+  for (const it of items) counts[it.type] = (counts[it.type] || 0) + 1;
+  const box = $("chips");
+  box.innerHTML = "";
+  for (const key of Object.keys(TYPES)) {
+    if (!counts[key]) continue;
+    const el = document.createElement("span");
+    el.className = "chip" + (activeTypes.has(key) ? "" : " off");
+    el.innerHTML = '<span class="dot" style="background:' + TYPES[key].color + '"></span>' + esc(TYPES[key].label) + " (" + counts[key] + ")";
+    el.addEventListener("click", () => {
+      if (activeTypes.has(key)) activeTypes.delete(key); else activeTypes.add(key);
+      render();
+    });
+    box.appendChild(el);
+  }
+}
+
+function render() {
+  renderChips();
+  const vis = visibleItems();
+
+  const fc = {
+    type: "FeatureCollection",
+    features: vis.map((it) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [it.lon, it.lat] },
+      properties: { id: it.id, type: it.type }
+    }))
+  };
+  mapReady.then(() => map.getSource("lodging").setData(fc));
+
+  const list = $("list");
+  if (!vis.length) {
+    list.innerHTML = '<div class="empty">' + (items.length ? "Nothing matches your filters." : "No results yet.") + "</div>";
+  } else {
+    list.innerHTML = vis.map((it) =>
+      '<div class="row" data-id="' + esc(it.id) + '">' +
+      '<span class="dot" style="background:' + TYPES[it.type].color + '"></span>' +
+      "<div><div class=\"nm\">" + esc(it.name) + "</div>" +
+      '<div class="meta">' + esc(TYPES[it.type].label) + (it.stars ? " · " + esc(it.stars) + "★" : "") + (it.addr ? " · " + esc(it.addr) : "") + "</div></div></div>"
+    ).join("");
+  }
+
+  const total = items.length;
+  setStatus(vis.length + " shown of " + total + " lodgings (" + items.filter((i) => !i.named).length + " without a name in OSM). Data © OpenStreetMap contributors.");
+  $("csv").disabled = $("geojson").disabled = !vis.length;
+}
+
+$("list").addEventListener("click", (e) => {
+  const row = e.target.closest(".row");
+  if (!row) return;
+  const it = itemsById.get(row.dataset.id);
+  if (!it) return;
+  map.flyTo({ center: [it.lon, it.lat], zoom: Math.max(map.getZoom(), 17), essential: true });
+  showPopup(it);
+});
+
+$("q").addEventListener("input", render);
+
+// ---------- loading ----------
+async function load() {
+  if (loading) return;
+  loading = true;
+  $("go").disabled = true;
+  const area = $("area").value;
+  const bbox = bboxFor(area);
+  try {
+    await mapReady;
+    const els = await overpass(buildQuery(bbox));
+    items = parse(els);
+    itemsById.clear();
+    for (const it of items) itemsById.set(it.id, it);
+    render();
+    if (items.length) {
+      const b = new maplibregl.LngLatBounds();
+      for (const it of items) b.extend([it.lon, it.lat]);
+      if (area !== "view") map.fitBounds(b, { padding: 40, maxZoom: 16 });
+    } else {
+      setStatus("No lodgings found in this area.");
+    }
+  } catch (e) {
+    setStatus("Could not load data from Overpass (" + (e && e.message ? e.message : e) + "). Try again in a minute or pick a smaller area.", true);
+  } finally {
+    loading = false;
+    $("go").disabled = false;
+  }
+}
+
+$("go").addEventListener("click", load);
+
+// ---------- export ----------
+function download(name, mime, text) {
+  const blob = new Blob([text], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function csvCell(v) {
+  let s = String(v == null ? "" : v);
+  // neutralise spreadsheet formulas
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+$("csv").addEventListener("click", () => {
+  const cols = ["name", "type", "stars", "rooms", "address", "phone", "email", "website", "lat", "lon", "osm"];
+  const lines = [cols.join(",")];
+  for (const it of visibleItems()) {
+    lines.push([it.named ? it.name : "", TYPES[it.type].label, it.stars, it.rooms, it.addr, it.phone, it.email, it.website, it.lat, it.lon, it.osm].map(csvCell).join(","));
+  }
+  download("chiang-mai-lodging.csv", "text/csv;charset=utf-8", "﻿" + lines.join("\r\n"));
+});
+
+$("geojson").addEventListener("click", () => {
+  const fc = {
+    type: "FeatureCollection",
+    features: visibleItems().map((it) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [it.lon, it.lat] },
+      properties: { name: it.named ? it.name : "", type: it.type, stars: it.stars, rooms: it.rooms, address: it.addr, phone: it.phone, email: it.email, website: it.website, osm: it.osm }
+    }))
+  };
+  download("chiang-mai-lodging.geojson", "application/geo+json", JSON.stringify(fc, null, 2));
+});
+
+$("turbo").addEventListener("click", () => {
+  const q = buildQuery(bboxFor($("area").value));
+  window.open("https://overpass-turbo.eu/?Q=" + encodeURIComponent(q) + "&R", "_blank", "noopener");
+});
+
+load();
+</script>
+</body>
+</html>
