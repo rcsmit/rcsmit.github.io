@@ -120,8 +120,13 @@
    #                             "/" work in deeplinks and config; layer names with a comma work in ?layer=;
    #                             Google Maps links with "@lat,lon,<n>m" are recognised; QR and filter badge
    #                             cannot throw any more
+   # version : 20261208-004500 - Layers tab: optional columns in_use and visible_default (TRUE/FALSE, 1/0, checkbox).
+   #                             in_use = FALSE hides a layer (layer row) or one sublayer (sublayer row) everywhere;
+   #                             visible_default = TRUE switches it on at load, unless config.js / index.html sets
+   #                             defaultLayers (that always wins). Empty sublayer cell = value of its layer row.
+   #                             Impossible coordinates are reported in the console as one table after loading
    ========================================================================= */
-const version = "20261208-001500";
+const version = "20261208-004500";
 
 (function () {
   'use strict';
@@ -154,7 +159,7 @@ const version = "20261208-001500";
     //                { default: 50, Coffee: 20, Temples: 'auto' }   (layers not listed use `default`, 50 if absent)
     //   popularity = quality * log10(n + 1), scaled so the best place of each layer is 100
     scores: { quality: false, popularity: false, weight: 50 },
-    metaFields: { layer: 'Layer', sublayer: 'Sublayer', description: 'Description', source: 'Source' },
+    metaFields: { layer: 'Layer', sublayer: 'Sublayer', description: 'Description', source: 'Source', inUse: 'in_use', visibleDefault: 'visible_default' },
     theme: {},                  // CSS colour overrides, see README.md
     fonts: { heading: 'Playfair Display', body: 'Lato', url: '' },
     palette: DEFAULT_PALETTE,   // colours handed out to layers in sheet order
@@ -298,6 +303,9 @@ const version = "20261208-001500";
   const CITIES = isPlainObject(window.CITYMAP_CITIES) ? window.CITYMAP_CITIES : {};
   const CITY_KEY = String(window.CITYMAP_CITY || folderName()).trim();
   const CITY_FOUND = Object.keys(CITIES).find(k => k !== '_all' && k.toLowerCase() === CITY_KEY.toLowerCase());
+  // true when config.js or index.html sets defaultLayers itself: then the sheet's visible_default is ignored.
+  const DEFAULT_LAYERS_SET = [CITIES._all, CITY_FOUND && CITIES[CITY_FOUND], window.CITYMAP_CONFIG]
+    .some(o => isPlainObject(o) && o.defaultLayers != null);
   const cfg = [CITIES._all, CITY_FOUND && CITIES[CITY_FOUND], window.CITYMAP_CONFIG]
     .reduce((acc, extra) => deepMerge(acc, extra || {}), DEFAULTS);
   // ?filters=1 (true/on/yes) or ?filters=0 (false/off/no) overrules showFilters from index.html.
@@ -368,6 +376,13 @@ const version = "20261208-001500";
     }
     return { name, lat, lon };
   }
+  const badCoords = [];   // places with impossible coordinates, reported in the console after loading
+  function reportBadCoords() {
+    if (!badCoords.length) return;
+    console.warn(`citymap: ${badCoords.length} place(s) with impossible coordinates (lat outside ±90 or lon outside ±180). ` +
+      'They are in the list but get no marker. Fix LAT / LON in the sheet:');
+    console.table(badCoords);
+  }
   function normalizeRow(row) {
     const g = parseGoogleMapsPlace(row[F.name]);
     if (g) {
@@ -380,7 +395,7 @@ const version = "20261208-001500";
     // stays in the list but gets no marker.
     const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
     if (!isNaN(lat) && !isNaN(lon) && !validLatLon(lat, lon)) {
-      console.warn('Coordinates out of range, ignored:', row[F.name], lat, lon);
+      badCoords.push({ name: cellText(row[F.name]), layer: cellText(row[F.category]), sublayer: F.sublayer ? cellText(row[F.sublayer]) : '', lat, lon });
       row[F.lat] = ''; row[F.lon] = '';
     }
     return row;
@@ -782,6 +797,7 @@ const version = "20261208-001500";
       const raw = csvToObjects(await res.text());
       resolveCoreFields(raw);
       const data = raw.filter(r => cellText(r[F.name]).trim()).map(normalizeRow);
+      reportBadCoords();
       if (!data.length) throw new Error('Empty sheet response');
       return data;
     } catch (e) {
@@ -790,12 +806,22 @@ const version = "20261208-001500";
         document.getElementById('loading-msg').textContent = S.demoData;
         const fb = cfg.fallbackData.map(r => Object.assign({}, r));
         resolveCoreFields(fb);
-        return fb.filter(r => cellText(r[F.name]).trim()).map(normalizeRow);
+        const out = fb.filter(r => cellText(r[F.name]).trim()).map(normalizeRow);
+        reportBadCoords();
+        return out;
       }
       throw e;
     }
   }
 
+  // Checkbox / text in the layers tab: TRUE, 1, yes, ja, x, ✓ = true; FALSE, 0, no, nee = false; empty = null.
+  function parseBool(v) {
+    const t = cellText(v).trim().toLowerCase();
+    if (!t) return null;
+    if (['true', '1', 'yes', 'y', 'ja', 'j', 'x', '✓', '✔', 'waar', 'on'].includes(t)) return true;
+    if (['false', '0', 'no', 'n', 'nee', 'onwaar', 'off', '-'].includes(t)) return false;
+    return null;
+  }
   async function fetchLayerMeta() {
     try {
       const res = await fetch(sheetCsvUrl(cfg.sheet.layersTab));
@@ -810,7 +836,9 @@ const version = "20261208-001500";
         const name = sub ? layer + SEP + sub : layer;
         meta[name] = {
           description: col(row, mf.description),
-          source: col(row, mf.source) || col(row, 'Sourcce')   // 'Sourcce' = typo seen in an existing sheet
+          source: col(row, mf.source) || col(row, 'Sourcce'),   // 'Sourcce' = typo seen in an existing sheet
+          inUse: parseBool(col(row, mf.inUse)),                  // null = empty cell / no column
+          visibleDefault: parseBool(col(row, mf.visibleDefault))
         };
       });
       return meta;
@@ -2193,7 +2221,36 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   }
 
   // "all", a list of layer and/or "Layer/Sublayer" names, or a number: the first N layers (with all their sublayers).
+  // Row of the layers tab for a layer ("Temples") or sublayer ("Temples", "Top"); names without regard to case.
+  function metaRow(layer, sub) {
+    const want = normKey(sub ? layer + SEP + sub : layer);
+    const k = Object.keys(layerMeta || {}).find(x => normKey(x) === want);
+    return k ? layerMeta[k] : null;
+  }
+  // A sublayer row decides for itself; an empty cell (or no row) takes the value of its layer row.
+  function metaFlag(layer, sub, key) {
+    const own = sub ? metaRow(layer, sub) : null;
+    if (own && own[key] != null) return own[key];
+    const top = metaRow(layer, '');
+    return top && top[key] != null ? top[key] : null;
+  }
+  // in_use = FALSE on a layer row hides the whole layer, on a sublayer row only that sublayer. Empty = in use.
+  function isInUse(r) {
+    if (!r._layer) return true;
+    const top = metaRow(r._layer, '');
+    if (top && top.inUse === false) return false;
+    const own = r._sub ? metaRow(r._layer, r._sub) : null;
+    return !(own && own.inUse === false);
+  }
+  // The layers tab has a filled-in visible_default column somewhere.
+  function sheetHasVisibleDefault() {
+    return Object.keys(layerMeta || {}).some(k => layerMeta[k] && layerMeta[k].visibleDefault != null);
+  }
+  // Layers on at load: defaultLayers from config.js / index.html wins; otherwise visible_default from the
+  // layers tab; otherwise the built-in default.
   function defaultActiveLayers(allLayers) {
+    if (!DEFAULT_LAYERS_SET && sheetHasVisibleDefault())
+      return allLeafKeys().filter(k => metaFlag(leafInfo[k].layer, leafInfo[k].sub, 'visibleDefault') === true);
     const d = cfg.defaultLayers;
     if (d === 'all') return allLayers;
     if (Array.isArray(d)) return resolveLayerNames(d).found;
@@ -2325,6 +2382,9 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       allData.forEach((r, i) => { r._key = 'r' + i; });   // internal key for table -> marker (works without an Id column)
       resolveFieldName('sublayer');
       prepareRows(allData);
+      const hidden = allData.length;
+      allData = allData.filter(isInUse);   // in_use = FALSE in the layers tab: not on the map, not in the sidebar
+      if (hidden !== allData.length) console.info(`citymap: ${hidden - allData.length} place(s) hidden (in_use = FALSE in the layers tab)`);
       layerTree = buildLayerTree(allData);
       filteredData = [...allData];
       const allLayers = layerNamesOf(allData);
