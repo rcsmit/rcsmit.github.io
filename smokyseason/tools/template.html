@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__CITY__ – luchtkwaliteit (PM2.5, dagelijkse AQI)</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dde5; --bg:#f4f5f8; --card:#ffffff; --accent:#2f5fa8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { background:var(--accent); color:#fff; padding:22px 20px 18px; }
+  header h1 { margin:0 0 4px; font-size:1.55rem; font-weight:650; }
+  header p { margin:0; opacity:.9; font-size:.95rem; }
+  nav { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); padding:10px 20px; display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; }
+  nav a { color:var(--accent); text-decoration:none; font-weight:600; }
+  nav a:hover { text-decoration:underline; }
+  nav .spacer { flex:1; }
+  button.dl { background:#fff; border:1.5px solid var(--accent); color:var(--accent); border-radius:6px; padding:6px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.dl:hover { background:var(--accent); color:#fff; }
+  main { max-width:1500px; margin:0 auto; padding:18px 16px 40px; }
+  section { margin-bottom:34px; }
+  section > h2 { margin:6px 0 4px; font-size:1.25rem; }
+  .sub { color:var(--muted); margin:0 0 12px; font-size:.92rem; }
+  .legend { display:flex; flex-wrap:wrap; gap:0; margin:8px 0 16px; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:#fff; }
+  .legend .it { flex:1 1 74px; text-align:center; padding:6px 4px; font-size:.82rem; font-weight:600; min-width:74px; }
+  .stats { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 6px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
+  .stat b { display:block; font-size:1.15rem; }
+  .stat span { color:var(--muted); font-size:.85rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(520px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 6px 2px; min-width:0; }
+  .card.wide { margin-bottom:14px; }
+  .err { background:#fdecea; border:1px solid #e5a29b; color:#7a1f16; padding:12px 14px; border-radius:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; align-items:center; }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:16px; padding:3px 11px; font:inherit; font-size:.88rem; cursor:pointer; user-select:none; }
+  .chip.on { color:#fff; border-color:transparent; }
+  .chip.ghost { border-style:dashed; color:var(--accent); }
+  .seg { display:inline-flex; border:1.5px solid var(--accent); border-radius:6px; overflow:hidden; margin-left:10px; }
+  .seg button { border:0; background:#fff; color:var(--accent); padding:4px 11px; font:inherit; font-size:.88rem; cursor:pointer; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  footer { color:var(--muted); font-size:.85rem; padding:0 16px 30px; max-width:1500px; margin:0 auto; }
+  @media (max-width:600px) { .grid { grid-template-columns:1fr; } header h1 { font-size:1.25rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>__CITY__ – luchtkwaliteit</h1>
+  <p>Dagelijkse PM2.5 als US AQI · bron: aqicn.org (Thailand PCD) · station-ID <span id="idx"></span></p>
+</header>
+<nav>
+  <a href="#cmp">Jaren vergelijken</a>
+  <a href="#fire">Brandhaarden</a>
+  <a href="#bars">Maandbalken</a>
+  <a href="#cal">Kalender</a>
+  <span class="spacer"></span>
+  <button class="dl" id="dl" type="button">Download deze data (CSV)</button>
+</nav>
+<main>
+  <div class="stats" id="stats"></div>
+  <div class="legend" id="legend"></div>
+
+  <section id="cmp">
+    <h2>Jaren vergelijken</h2>
+    <p class="sub">Kies jaren en leg ze over elkaar. De horizontale as is de dag van het jaar; de lijn is een lopend gemiddelde van de dagelijkse AQI.</p>
+    <div class="chips" id="chips"></div>
+    <div class="card wide"><div id="cmpLine"></div></div>
+    <p class="sub">Gemiddelde AQI per maand, alle jaren onder elkaar (kleur = AQI-klasse van het gemiddelde; leeg = geen data).</p>
+    <div class="card wide"><div id="cmpHeat"></div></div>
+    <p class="sub">Aantal dagen per jaar boven AQI 100, opgesplitst per klasse (alleen jaren met minstens 300 dagen data).</p>
+    <div class="card wide"><div id="cmpBars"></div></div>
+  </section>
+
+  <section id="fire" style="display:none">
+    <h2>Brandhaarden in <span id="fireProv"></span></h2>
+    <p class="sub">Satellietdetecties van actieve branden (NASA FIRMS, VIIRS S-NPP, alleen waarden met normale/hoge betrouwbaarheid) binnen de provinciegrens. Alleen Thais grondgebied: rook uit Myanmar en Laos is hier niet in geteld. De jaren kies je met de knoppen bij "Jaren vergelijken".</p>
+    <div class="card wide"><div id="fireYear"></div></div>
+    <p class="sub">Brandhaarden per week (7-daagse som), per dag van het jaar.</p>
+    <div class="card wide"><div id="fireLine"></div></div>
+    <p class="sub">Elke stip is één maand: aantal brandhaarden (log-schaal) tegen de gemiddelde AQI van die maand.</p>
+    <div class="card wide"><div id="fireScatter"></div></div>
+  </section>
+
+  <section id="bars">
+    <h2>Aantal dagen per AQI-klasse, per maand</h2>
+    <p class="sub">Elke balk is één maand (100% = alle dagen van die maand); de cijfers zijn aantallen dagen. Grijs = geen data. Beste klasse rechts, slechtste links.</p>
+    <div class="grid" id="barsGrid"></div>
+  </section>
+
+  <section id="cal">
+    <h2>Kalender per jaar</h2>
+    <p class="sub">Elk vakje is één dag (kolom = week, rij = weekdag). Dikke lijnen scheiden de maanden; wit = geen data.</p>
+    <div id="calGrid"></div>
+  </section>
+</main>
+<footer>
+  Data: World Air Quality Index project (aqicn.org); meetgegevens van Pollution Control Department Thailand (aqmthai.com).
+  Brandhaarden: NASA FIRMS (VIIRS S-NPP, LANCE/FIRMS); provinciegrenzen: github.com/apisit/thailand.json.
+  AQI-klassen volgens de US-EPA-indeling zoals aqicn die toont; waarde ≤ klassegrens valt in de lagere klasse.
+</footer>
+
+<script>
+/* __VERSION__ */
+const version = "__VERSION__";
+const DATA = __DATA__;
+</script>
+
+<script>
+/* Plotly laden: eerst officiële CDN, dan jsDelivr als reserve. */
+(function () {
+  var sources = [
+    "https://cdn.plot.ly/plotly-2.35.2.min.js",
+    "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"
+  ];
+  var i = 0;
+  function next() {
+    if (typeof window.Plotly !== "undefined") { window.dispatchEvent(new Event("plotly-ready")); return; }
+    if (i >= sources.length) {
+      document.querySelector("main").insertAdjacentHTML("afterbegin",
+        '<div class="err">Plotly kon niet geladen worden vanaf de CDN. Controleer je internetverbinding en ververs de pagina.</div>');
+      return;
+    }
+    var s = document.createElement("script");
+    s.src = sources[i++];
+    s.onload = function () { if (typeof window.Plotly !== "undefined") window.dispatchEvent(new Event("plotly-ready")); else next(); };
+    s.onerror = next;
+    document.head.appendChild(s);
+  }
+  next();
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var MONTHS = ["Jan","Feb","Mrt","Apr","Mei","Jun","Jul","Aug","Sep","Okt","Nov","Dec"];
+  var WDAYS  = ["ma","di","wo","do","vr","za","zo"];
+
+  /* ---------- kleuren (zelfde formules als aqicn) ---------- */
+  function mix(a, b, f) {
+    var r = "#";
+    for (var k = 0; k < 3; k++) {
+      var x = parseInt(a.substr(1 + 2 * k, 2), 16), y = parseInt(b.substr(1 + 2 * k, 2), 16);
+      var u = Math.min(255, Math.max(0, Math.round(x + (y - x) * f)));
+      var h = u.toString(16); if (h.length === 1) h = "0" + h; r += h;
+    }
+    return r;
+  }
+  function aqiColor(v) {
+    var t = v - 25;
+    if (t <= 50)  return mix("#009966", "#ffde33", t / 50);
+    if (t < 100)  return mix("#ffde33", "#ff9933", (t - 50) / 50);
+    if (t < 150)  return mix("#ff9933", "#cc0033", (t - 100) / 50);
+    if (t < 200)  return mix("#cc0033", "#660099", (t - 150) / 50);
+    if (t < 300)  return mix("#660099", "#7e0023", (t - 200) / 100);
+    if (t < 500)  return mix("#7e0023", "#000000", (t - 300) / 200);
+    return "#000000";
+  }
+  function textOn(hex) {
+    var r = parseInt(hex.substr(1,2),16), g = parseInt(hex.substr(3,2),16), b = parseInt(hex.substr(5,2),16);
+    return (0.299*r + 0.587*g + 0.114*b) > 150 ? "#111111" : "#ffffff";
+  }
+
+  /* ---------- klassen: 8 x 25 AQI, dan 200-300, 300-400, >400 ---------- */
+  var CLASS_N = 11;
+  function catOf(v) {
+    var e = Math.max(0, Math.ceil(v / 25) - 1);
+    if (e < 8) return e;
+    return v <= 300 ? 8 : (v <= 400 ? 9 : 10);
+  }
+  function catVal(c) { return c < 8 ? c * 25 + 1 : (c === 8 ? 201 : (c === 9 ? 301 : 401)); }
+  function catName(c) {
+    if (c < 8) return (c * 25) + "~" + ((c + 1) * 25);
+    return c === 8 ? "200~300" : (c === 9 ? "300~400" : ">400");
+  }
+  var CAT_COLOR = [], CAT_TEXT = [];
+  for (var c = 0; c < CLASS_N; c++) { CAT_COLOR.push(aqiColor(catVal(c))); CAT_TEXT.push(textOn(CAT_COLOR[c])); }
+  var GRAY = "#d8d8d8";
+
+  /* ---------- data ---------- */
+  var days = DATA.days;                         // "YYYY-MM-DD" -> AQI
+  var keys = Object.keys(days).sort();
+  var years = [];
+  keys.forEach(function (k) { var y = +k.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
+  years.sort(function (a, b) { return b - a; }); // nieuwste eerst
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
+  function dim(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); } // m = 1..12
+
+  document.getElementById("idx").textContent = DATA.idx;
+
+  /* ---------- legenda + kerncijfers ---------- */
+  var lg = document.getElementById("legend");
+  for (var c2 = 0; c2 < CLASS_N; c2++) {
+    var d = document.createElement("div");
+    d.className = "it"; d.style.background = CAT_COLOR[c2]; d.style.color = CAT_TEXT[c2];
+    d.textContent = catName(c2); lg.appendChild(d);
+  }
+  var g = document.createElement("div");
+  g.className = "it"; g.style.background = GRAY; g.style.color = "#333"; g.textContent = "geen data"; lg.appendChild(g);
+
+  var lastKey = keys[keys.length - 1], lastVal = days[lastKey];
+  var lastDate = new Date(lastKey + "T00:00:00Z");
+  var stats = document.getElementById("stats");
+  function stat(big, small) { stats.insertAdjacentHTML("beforeend", "<div class='stat'><b>" + big + "</b><span>" + small + "</span></div>"); }
+  stat(keys.length.toLocaleString("nl-NL"), "dagwaarden (" + keys[0].slice(0, 4) + "–" + lastKey.slice(0, 4) + ")");
+  stat("AQI " + lastVal, "laatste dag: " + lastDate.toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }));
+  var bad = keys.filter(function (k) { return days[k] > 150; }).length;
+  stat(bad.toLocaleString("nl-NL"), "dagen met AQI > 150 (ongezond)");
+
+  /* ---------- CSV-download ---------- */
+  document.getElementById("dl").addEventListener("click", function () {
+    var rows = ["date,aqi_pm25"].concat(keys.map(function (k) { return k + "," + days[k]; }));
+    var blob = new Blob([rows.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = DATA.city.toLowerCase().replace(/\s+/g, "_") + "_pm25_aqi_daily.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  });
+
+  /* ---------- 1. gestapelde maandbalken ---------- */
+  function barFigure(y) {
+    var counts = [], total = [];
+    for (var m = 1; m <= 12; m++) {
+      var arr = new Array(CLASS_N).fill(0), n = 0, nd = dim(y, m);
+      for (var dd = 1; dd <= nd; dd++) {
+        var v = days[iso(y, m, dd)];
+        if (v !== undefined) { arr[catOf(v)]++; n++; }
+      }
+      counts.push(arr); total.push({ n: n, nd: nd });
+    }
+    var traces = [];
+    for (var c = CLASS_N - 1; c >= 0; c--) {            // slechtste links
+      var xs = [], txt = [], hov = [];
+      for (var mi = 0; mi < 12; mi++) {
+        var k = counts[mi][c], nd2 = total[mi].nd;
+        xs.push(k / nd2 * 100);
+        txt.push(k > 0 ? String(k) : "");
+        hov.push(MONTHS[mi] + " " + y + ": " + k + " dag" + (k === 1 ? "" : "en") + " met AQI " + catName(c));
+      }
+      traces.push({
+        type: "bar", orientation: "h", y: MONTHS, x: xs, text: txt, hovertext: hov, hoverinfo: "text",
+        textposition: "inside", insidetextanchor: "middle", constraintext: "none",
+        textfont: { color: CAT_TEXT[c], size: 15 }, marker: { color: CAT_COLOR[c], line: { color: "#ffffff", width: 1 } },
+        name: catName(c), showlegend: false
+      });
+    }
+    var gx = [], gt = [], gh = [];
+    for (var mj = 0; mj < 12; mj++) {
+      var miss = total[mj].nd - total[mj].n;
+      gx.push(miss / total[mj].nd * 100);
+      gt.push(""); gh.push(MONTHS[mj] + " " + y + ": " + miss + " dag" + (miss === 1 ? "" : "en") + " zonder data");
+    }
+    traces.push({ type: "bar", orientation: "h", y: MONTHS, x: gx, text: gt, hovertext: gh, hoverinfo: "text",
+      marker: { color: GRAY, line: { color: "#ffffff", width: 1 } }, showlegend: false, name: "geen data" });
+    var layout = {
+      barmode: "stack", bargap: 0.06, height: 460, margin: { l: 14, r: 46, t: 40, b: 8 },
+      title: { text: "<b>Y" + y + "</b>", x: 0.02, xanchor: "left", font: { size: 22 } },
+      xaxis: { range: [0, 100], visible: false, fixedrange: true },
+      yaxis: { autorange: "reversed", side: "right", fixedrange: true, tickfont: { size: 13 }, showline: true, linecolor: "#111", ticks: "" },
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }, hoverlabel: { font: { size: 13 } }
+    };
+    return { traces: traces, layout: layout };
+  }
+
+  /* ---------- 2. kalender-heatmap ---------- */
+  function mondayIndex(date) { return (date.getUTCDay() + 6) % 7; }   // ma=0 ... zo=6
+  function calFigure(y) {
+    var jan1 = new Date(Date.UTC(y, 0, 1));
+    var offset = mondayIndex(jan1);
+    var ndays = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000;
+    var weeks = Math.ceil((offset + ndays) / 7);
+    var z = [], cd = [];
+    for (var r = 0; r < 7; r++) { z.push(new Array(weeks).fill(null)); cd.push(new Array(weeks).fill("")); }
+    var mon = [];                                   // maand (1..12) per [week][dag] of 0
+    for (var w = 0; w < weeks; w++) mon.push(new Array(7).fill(0));
+    for (var i = 0; i < ndays; i++) {
+      var dt = new Date(Date.UTC(y, 0, 1 + i));
+      var idx = offset + i, wk = Math.floor(idx / 7), wd = idx % 7;
+      var key = iso(y, dt.getUTCMonth() + 1, dt.getUTCDate());
+      mon[wk][wd] = dt.getUTCMonth() + 1;
+      var v = days[key];
+      cd[wd][wk] = key;
+      if (v !== undefined) z[wd][wk] = v;
+    }
+    var colorscale = [];
+    for (var zz = 0; zz <= 500; zz += 25) colorscale.push([zz / 500, aqiColor(zz)]);
+
+    // maandgrenzen als dikke lijnen
+    var shapes = [];
+    function line(x0, y0, x1, y1) {
+      shapes.push({ type: "line", xref: "x", yref: "y", x0: x0, y0: y0, x1: x1, y1: y1, line: { color: "#000", width: 2 }, layer: "above" });
+    }
+    function monthAt(wk, wd) { return (wk < 0 || wk >= weeks || wd < 0 || wd > 6) ? 0 : mon[wk][wd]; }
+    for (var wk2 = 0; wk2 < weeks; wk2++) {
+      for (var wd2 = 0; wd2 < 7; wd2++) {
+        var m0 = mon[wk2][wd2]; if (!m0) continue;
+        if (monthAt(wk2 - 1, wd2) !== m0) line(wk2 - 0.5, wd2 - 0.5, wk2 - 0.5, wd2 + 0.5);   // links
+        if (monthAt(wk2 + 1, wd2) !== m0) line(wk2 + 0.5, wd2 - 0.5, wk2 + 0.5, wd2 + 0.5);   // rechts
+        if (monthAt(wk2, wd2 - 1) !== m0) line(wk2 - 0.5, wd2 - 0.5, wk2 + 0.5, wd2 - 0.5);   // boven
+        if (monthAt(wk2, wd2 + 1) !== m0) line(wk2 - 0.5, wd2 + 0.5, wk2 + 0.5, wd2 + 0.5);   // onder
+      }
+    }
+    var tickv = [], tickt = [];
+    for (var m = 1; m <= 12; m++) {
+      var first = new Date(Date.UTC(y, m - 1, 1));
+      var idx2 = offset + Math.round((first - jan1) / 86400000);
+      tickv.push(Math.floor(idx2 / 7)); tickt.push(MONTHS[m - 1]);
+    }
+    var trace = {
+      type: "heatmap", z: z, x: Array.from({ length: weeks }, function (_, i) { return i; }), y: [0,1,2,3,4,5,6],
+      customdata: cd, colorscale: colorscale, zmin: 0, zmax: 500, showscale: false,
+      xgap: 1, ygap: 1, hoverongaps: false,
+      hovertemplate: "%{customdata}<br>AQI %{z}<extra></extra>"
+    };
+    var layout = {
+      height: 250, margin: { l: 78, r: 14, t: 34, b: 8 },
+      annotations: [{ xref: "paper", yref: "paper", x: 0, xanchor: "right", y: 1.18, yanchor: "bottom", text: "<b>" + y + "</b>", showarrow: false, font: { size: 18 } }],
+      xaxis: { side: "top", tickmode: "array", tickvals: tickv, ticktext: tickt, showgrid: false, zeroline: false, fixedrange: true, range: [-0.5, weeks - 0.5], ticks: "", tickfont: { size: 12, color: "#555" } },
+      yaxis: { autorange: "reversed", tickmode: "array", tickvals: [0,1,2,3,4,5,6], ticktext: WDAYS, showgrid: false, zeroline: false, fixedrange: true, range: [6.5, -0.5], ticks: "", tickfont: { size: 11, color: "#777" } },
+      shapes: shapes, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#ffffff",
+      font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }
+    };
+    return { traces: [trace], layout: layout };
+  }
+
+  /* ---------- 0. jaren vergelijken ---------- */
+  var ascYears = years.slice().sort(function (a, b) { return a - b; });
+  var YCOL = function (i, n) {                    // blauw -> paars -> oranje; geen groen
+    var stops = ["#1f4e9c", "#4b6fd0", "#8a5cc2", "#c2478f", "#e0632f", "#f0a21a"];
+    var p = n <= 1 ? 0 : i / (n - 1) * (stops.length - 1), a = Math.floor(p), b = Math.min(stops.length - 1, a + 1);
+    return mix(stops[a], stops[b], p - a);
+  };
+  var colorOf = {}; ascYears.forEach(function (y, i) { colorOf[y] = YCOL(i, ascYears.length); });
+  var selected = {}; ascYears.forEach(function (y) { selected[y] = y >= ascYears[ascYears.length - 1] - 2; });
+  var win = 7;
+  function doy(y, m, d) { return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1; }
+  function yearSeries(y) {
+    var n = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000, raw = [];
+    for (var i = 0; i < n; i++) { var dt = new Date(Date.UTC(y, 0, 1 + i)); var v = days[iso(y, dt.getUTCMonth() + 1, dt.getUTCDate())]; raw.push(v === undefined ? null : v); }
+    var half = Math.floor(win / 2), out = [];
+    for (var j = 0; j < n; j++) {
+      if (win <= 1) { out.push(raw[j]); continue; }
+      var s = 0, c = 0;
+      for (var k = j - half; k <= j + half; k++) if (k >= 0 && k < n && raw[k] !== null) { s += raw[k]; c++; }
+      out.push(c >= Math.ceil(win / 3) ? Math.round(s / c * 10) / 10 : null);
+    }
+    return { vals: out, raw: raw };
+  }
+  var ptsPerYear = {};
+  function drawLine() {
+    var tr = [];
+    ascYears.forEach(function (y) {
+      if (!selected[y]) return;
+      var s = yearSeries(y), x = [], t = [];
+      for (var i = 0; i < s.vals.length; i++) { x.push(i + 1); t.push(new Date(Date.UTC(y, 0, 1 + i)).toLocaleDateString("nl-NL", { day: "numeric", month: "short", timeZone: "UTC" })); }
+      tr.push({ type: "scatter", mode: "lines", x: x, y: s.vals, text: t, name: String(y), connectgaps: false,
+        line: { color: colorOf[y], width: y === ascYears[ascYears.length - 1] ? 3 : 2 },
+        hovertemplate: "%{text} " + y + ": AQI %{y}<extra></extra>" });
+    });
+    var tickv = [], tickt = [];
+    for (var m = 1; m <= 12; m++) { tickv.push(doy(2021, m, 1)); tickt.push(MONTHS[m - 1]); }
+    var bands = [[0,50],[50,100],[100,150],[150,200],[200,300]].map(function (b, i) {
+      return { type: "rect", xref: "paper", x0: 0, x1: 1, yref: "y", y0: b[0], y1: b[1], fillcolor: aqiColor(b[0] + 26), opacity: 0.10, line: { width: 0 }, layer: "below" };
+    });
+    Plotly.react("cmpLine", tr, {
+      height: 460, margin: { l: 54, r: 20, t: 14, b: 40 }, hovermode: "closest",
+      xaxis: { tickmode: "array", tickvals: tickv, ticktext: tickt, range: [1, 366], showgrid: true, gridcolor: "#e6e8ee", fixedrange: true },
+      yaxis: { title: "AQI (PM2.5)", rangemode: "tozero", gridcolor: "#e6e8ee", fixedrange: true },
+      shapes: bands, legend: { orientation: "h", y: -0.12 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff",
+      font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }
+    }, { displayModeBar: false, responsive: true });
+    if (typeof drawFire === "function" && document.getElementById("fireLine").dataset.ready) drawFire();
+  }
+  function buildChips() {
+    var box = document.getElementById("chips"); box.innerHTML = "";
+    ascYears.forEach(function (y) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "chip" + (selected[y] ? " on" : "");
+      b.textContent = y; if (selected[y]) b.style.background = colorOf[y]; else b.style.borderColor = colorOf[y];
+      b.onclick = function () { selected[y] = !selected[y]; buildChips(); drawLine(); };
+      box.appendChild(b);
+    });
+    function ghost(label, fn) { var b = document.createElement("button"); b.type = "button"; b.className = "chip ghost"; b.textContent = label; b.onclick = function () { fn(); buildChips(); drawLine(); }; box.appendChild(b); }
+    ghost("alle", function () { ascYears.forEach(function (y) { selected[y] = true; }); });
+    ghost("geen", function () { ascYears.forEach(function (y) { selected[y] = false; }); });
+    var seg = document.createElement("span"); seg.className = "seg";
+    [[1, "dag"], [7, "7 dagen"], [30, "30 dagen"]].forEach(function (o) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = o[1]; if (win === o[0]) b.className = "on";
+      b.onclick = function () { win = o[0]; buildChips(); drawLine(); }; seg.appendChild(b);
+    });
+    box.appendChild(seg);
+  }
+  function drawHeat() {
+    var z = [], txt = [], hov = [];
+    ascYears.forEach(function (y) {
+      var rz = [], rt = [], rh = [];
+      for (var m = 1; m <= 12; m++) {
+        var s = 0, c = 0, nd = dim(y, m);
+        for (var d = 1; d <= nd; d++) { var v = days[iso(y, m, d)]; if (v !== undefined) { s += v; c++; } }
+        if (c >= Math.ceil(nd / 2)) { var a = s / c; rz.push(a); rt.push(String(Math.round(a))); rh.push(MONTHS[m - 1] + " " + y + ": gemiddeld AQI " + a.toFixed(1) + " (" + c + "/" + nd + " dagen)"); }
+        else { rz.push(null); rt.push(""); rh.push(MONTHS[m - 1] + " " + y + ": te weinig data (" + c + "/" + nd + " dagen)"); }
+      }
+      z.push(rz); txt.push(rt); hov.push(rh);
+    });
+    var cs = []; for (var q = 0; q <= 300; q += 25) cs.push([q / 300, aqiColor(q)]);
+    var yl = ascYears.map(function (y, i) { return i; });
+    Plotly.newPlot("cmpHeat", [{ type: "heatmap", z: z, x: MONTHS, y: yl, text: hov, hoverinfo: "text", colorscale: cs, zmin: 0, zmax: 300, showscale: false, xgap: 2, ygap: 2, hoverongaps: false }], {
+      height: Math.max(260, 34 * ascYears.length + 70), margin: { l: 50, r: 14, t: 30, b: 8 },
+      annotations: (function () { var a = []; z.forEach(function (r, i) { r.forEach(function (v, j) { if (v !== null) a.push({ x: MONTHS[j], y: yl[i], text: txt[i][j], showarrow: false, font: { size: 12, color: textOn(aqiColor(v)) } }); }); }); return a; })(),
+      xaxis: { side: "top", fixedrange: true }, yaxis: { tickmode: "array", tickvals: yl, ticktext: ascYears.map(String), range: [ascYears.length - 0.5, -0.5], fixedrange: true },
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }
+    }, { displayModeBar: false, responsive: true });
+  }
+  function drawCmpBars() {
+    var ys = [], series = [[], [], [], []];
+    ascYears.forEach(function (y) {
+      var n = 0, c = [0, 0, 0, 0], nd = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000;
+      for (var i = 0; i < nd; i++) {
+        var dt = new Date(Date.UTC(y, 0, 1 + i)); var v = days[iso(y, dt.getUTCMonth() + 1, dt.getUTCDate())];
+        if (v === undefined) continue; n++;
+        if (v > 300) c[3]++; else if (v > 200) c[2]++; else if (v > 150) c[1]++; else if (v > 100) c[0]++;
+      }
+      if (n >= 300) { ys.push(String(y)); for (var k = 0; k < 4; k++) series[k].push(c[k]); }
+    });
+    var defs = [["AQI 101–150", aqiColor(126)], ["AQI 151–200", aqiColor(176)], ["AQI 201–300", aqiColor(201)], ["AQI > 300", aqiColor(301)]];
+    var tr = defs.map(function (d, k) {
+      return { type: "bar", x: ys, y: series[k], name: d[0], marker: { color: d[1] },
+        text: series[k].map(function (v) { return v >= 10 ? String(v) : ""; }), textposition: "inside", textfont: { color: textOn(d[1]) },
+        hovertemplate: "%{x}: %{y} dagen " + d[0] + "<extra></extra>" };
+    });
+    Plotly.newPlot("cmpBars", tr, { barmode: "stack", height: 360, margin: { l: 50, r: 14, t: 14, b: 40 }, yaxis: { title: "dagen", gridcolor: "#e6e8ee", fixedrange: true }, xaxis: { type: "category", fixedrange: true },
+      legend: { orientation: "h", y: -0.18 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" } },
+      { displayModeBar: false, responsive: true });
+  }
+
+  /* ---------- brandhaarden ---------- */
+  var fires = DATA.fires || {}, fireYears = (DATA.fireYears || []).slice().sort(function (a, b) { return a - b; });
+  function fcount(y, m, d) { return fires[iso(y, m, d)] || 0; }
+  var FFONT = { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" };
+  function drawFire() {
+    if (!fireYears.length) return;
+    document.getElementById("fire").style.display = "";
+    document.getElementById("fireProv").textContent = DATA.province;
+
+    // A. brandseizoen (jan-mei) per jaar + gemiddelde AQI feb-apr
+    var ys = [], tot = [], aqi = [];
+    fireYears.forEach(function (y) {
+      var s = 0; for (var m = 1; m <= 5; m++) for (var d = 1; d <= dim(y, m); d++) s += fcount(y, m, d);
+      var a = 0, c = 0; for (var m2 = 2; m2 <= 4; m2++) for (var d2 = 1; d2 <= dim(y, m2); d2++) { var v = days[iso(y, m2, d2)]; if (v !== undefined) { a += v; c++; } }
+      ys.push(String(y)); tot.push(s); aqi.push(c >= 40 ? Math.round(a / c * 10) / 10 : null);
+    });
+    Plotly.react("fireYear", [
+      { type: "bar", x: ys, y: tot, name: "Brandhaarden jan–mei", marker: { color: "#e0632f" }, text: tot.map(function (v) { return v.toLocaleString("nl-NL"); }), textposition: "outside", cliponaxis: false,
+        hovertemplate: "%{x}: %{y:,} brandhaarden (jan–mei)<extra></extra>" },
+      { type: "scatter", mode: "lines+markers", x: ys, y: aqi, yaxis: "y2", name: "Gem. AQI feb–apr", line: { color: "#1f4e9c", width: 3 }, marker: { size: 8 },
+        hovertemplate: "%{x}: gem. AQI %{y} (feb–apr)<extra></extra>" }
+    ], { height: 380, margin: { l: 64, r: 74, t: 24, b: 40 }, xaxis: { type: "category", fixedrange: true },
+      yaxis: { title: "brandhaarden", gridcolor: "#e6e8ee", fixedrange: true, rangemode: "tozero" },
+      yaxis2: { title: "AQI", overlaying: "y", side: "right", rangemode: "tozero", showgrid: false, fixedrange: true },
+      legend: { orientation: "h", y: -0.16 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: FFONT }, { displayModeBar: false, responsive: true });
+
+    // B. weeksom per dag van het jaar, voor de gekozen jaren
+    var tr = [];
+    fireYears.forEach(function (y) {
+      if (!selected[y]) return;
+      var n = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000, raw = [], x = [], out = [], lab = [];
+      for (var i = 0; i < n; i++) { var dt = new Date(Date.UTC(y, 0, 1 + i)); raw.push(fcount(y, dt.getUTCMonth() + 1, dt.getUTCDate())); }
+      for (var j = 0; j < n; j++) { var s = 0; for (var k = j - 3; k <= j + 3; k++) if (k >= 0 && k < n) s += raw[k]; x.push(j + 1); out.push(s); lab.push(new Date(Date.UTC(y, 0, 1 + j)).toLocaleDateString("nl-NL", { day: "numeric", month: "short", timeZone: "UTC" })); }
+      tr.push({ type: "scatter", mode: "lines", x: x, y: out, text: lab, name: String(y), line: { color: colorOf[y], width: 2 },
+        hovertemplate: "%{text} " + y + ": %{y} brandhaarden (rond deze week)<extra></extra>" });
+    });
+    var tv = [], tt = []; for (var m = 1; m <= 12; m++) { tv.push(doy(2021, m, 1)); tt.push(MONTHS[m - 1]); }
+    Plotly.react("fireLine", tr, { height: 400, margin: { l: 60, r: 20, t: 14, b: 40 }, hovermode: "closest",
+      xaxis: { tickmode: "array", tickvals: tv, ticktext: tt, range: [1, 366], gridcolor: "#e6e8ee", fixedrange: true },
+      yaxis: { title: "brandhaarden per week", rangemode: "tozero", gridcolor: "#e6e8ee", fixedrange: true },
+      legend: { orientation: "h", y: -0.14 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: FFONT }, { displayModeBar: false, responsive: true });
+
+    // C. maand: brandhaarden vs gemiddelde AQI
+    var sc = [];
+    fireYears.forEach(function (y) {
+      var x = [], yv = [], tx = [];
+      for (var m = 1; m <= 12; m++) {
+        var f = 0, a = 0, c = 0, nd = dim(y, m);
+        for (var d = 1; d <= nd; d++) { f += fcount(y, m, d); var v = days[iso(y, m, d)]; if (v !== undefined) { a += v; c++; } }
+        if (c >= Math.ceil(nd / 2) && f > 0) { x.push(f); yv.push(Math.round(a / c * 10) / 10); tx.push(MONTHS[m - 1] + " " + y + ": " + f + " brandhaarden, gem. AQI " + (a / c).toFixed(0)); }
+      }
+      sc.push({ type: "scatter", mode: "markers", x: x, y: yv, text: tx, hoverinfo: "text", name: String(y), marker: { size: 9, color: colorOf[y], line: { color: "#fff", width: 1 } } });
+    });
+    Plotly.react("fireScatter", sc, { height: 420, margin: { l: 60, r: 20, t: 14, b: 50 },
+      xaxis: { type: "log", title: "brandhaarden in de maand (log)", gridcolor: "#e6e8ee", fixedrange: true },
+      yaxis: { title: "gemiddelde AQI", rangemode: "tozero", gridcolor: "#e6e8ee", fixedrange: true },
+      legend: { orientation: "h", y: -0.2 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: FFONT }, { displayModeBar: false, responsive: true });
+  }
+
+  /* ---------- tekenen ---------- */
+  function render() {
+    buildChips(); drawLine(); drawHeat(); drawCmpBars(); drawFire(); document.getElementById('fireLine').dataset.ready = '1';
+    var cfg = { displayModeBar: false, responsive: true };
+    var bg = document.getElementById("barsGrid"), cg = document.getElementById("calGrid");
+    years.forEach(function (y) {
+      var d1 = document.createElement("div"); d1.className = "card"; bg.appendChild(d1);
+      var f1 = barFigure(y); Plotly.newPlot(d1, f1.traces, f1.layout, cfg);
+      var d2 = document.createElement("div"); d2.className = "card wide"; cg.appendChild(d2);
+      var f2 = calFigure(y); Plotly.newPlot(d2, f2.traces, f2.layout, cfg);
+    });
+  }
+  if (typeof window.Plotly !== "undefined") render();
+  else window.addEventListener("plotly-ready", render, { once: true });
+})();
+</script>
+</body>
+</html>
