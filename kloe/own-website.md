@@ -69,10 +69,12 @@ Open your website project in Claude Code and paste:
 
 - **The sheet stays the same.** Your copy reads the same Google Sheet, so adding a place in the sheet
   changes both rcsmit.github.io/kloe and kloegaye.github.io/map.
-- **No automatic updates.** Your copy only changes when you replace its files. When René sends a new
-  version, upload the new files to `public/map/` the same way (GitHub asks to replace them: yes), or ask
-  Claude Code to do it.
-- **Keep the file names** (`index.html`, `citymap_kloe.js`, `citymap_kloe.css`, the font files, `favicon.ico`,
+- **The engine updates itself.** `index.html` loads the map engine from
+  `https://rcsmit.github.io/citymap/citymap.js`, so fixes and new features reach your copy without you doing
+  anything. Only `index.html` (settings), `kloe.css` (look) and the font files live in your folder; when René
+  sends a new version of those, upload them to `public/map/` the same way (GitHub asks to replace them: yes),
+  or ask Claude Code to do it.
+- **Keep the file names** (`index.html`, `kloe.css`, the font files, `favicon.ico`,
   `maplinks_to_txt_us.html`, `README.md`, `readme.html`). The map looks for those exact names.
 - **Keep the copyright notice** at the top of the files. The terms at <https://rcsmit.github.io/legal/> apply.
 - **Adding places** works exactly as described in the guide: <https://rcsmit.github.io/kloe/readme.html>.
@@ -85,7 +87,7 @@ Open your website project in Claude Code and paste:
 | Problem | Check |
 |---|---|
 | kloegaye.github.io/map/ gives "404" | Are the files in `public/map/` (not `public/map/map/`)? Did the Action finish with a green tick? |
-| The page is empty or unstyled | Were all files uploaded, also `citymap_kloe.js` and `citymap_kloe.css`? |
+| The page is empty or unstyled | Were all files uploaded, also `kloe.css`? Is rcsmit.github.io/citymap/citymap.js reachable? |
 | "Error loading data" | Is the sheet still shared as *Anyone with the link → Viewer*? |
 | A place is missing | See "Something doesn't look right?" in the guide: <https://rcsmit.github.io/kloe/readme.html> |
 

@@ -1,4 +1,6 @@
-/* version = "20261203-224000" */
+/* version = "20261208-011500" */
+/* 20261208-011500 - From the Kloe / Cafe Map copies: logo header (--header-bg), clamped remarks, Instagram embed in
+   popups, favourite mark, line breaks in remarks kept (pre-line) */
 /* 20261203-224000 - Edge hints: arrows with counts at the map edges (see end of file) */
 /* 20261129-153000 - Layer tree in the sidebar: fold button, sublayer rows, half-selected check */
 /* 20261130-123000 - Fold button is a chevron on the right (before the checkbox), flips when open */
@@ -24,6 +26,7 @@
   --border-soft: #f0ebe3;
   --subtle: #b0a090;
   --header-sub: #a89880;
+  --header-bg: var(--deep);
   --disclaimer-bg: #fdf5ec;
   --disclaimer-text: #8a6a4a;
   --warn-bg: #fdf0e8;
@@ -124,12 +127,21 @@ body {
 #sidebar-header {
   padding: 20px 20px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--deep);
+  background: var(--header-bg);
   flex-shrink: 0;
 }
 #sidebar-header h1 { font-family: var(--font-heading); font-size: 1.5rem; color: var(--cream); letter-spacing: 0.02em; line-height: 1.2; }
 #sidebar-header h1 em { color: var(--gold); font-style: italic; }
 #sidebar-header p { font-size: 0.68rem; color: var(--header-sub); margin-top: 4px; letter-spacing: 0.08em; text-transform: uppercase; }
+/* Logo instead of the title (config.logo) */
+#sidebar-header.has-logo { display: flex; flex-direction: column; align-items: center; padding: 14px 20px 12px; }
+#sidebar-header.has-logo p { text-align: center; }
+#sidebar-header.has-logo a { display: block; line-height: 0; border-radius: 50%; }
+#sidebar-header.has-logo a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#sidebar-logo { display: block; max-width: 100%; overflow: hidden; }
+#sidebar-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#sidebar-logo.round { border-radius: 50%; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 
 #sidebar-body { flex: 1; overflow-y: auto; padding: 14px; }
 #sidebar-body::-webkit-scrollbar { width: 4px; }
@@ -362,7 +374,7 @@ body.list-right #table-panel { width: 340px; min-width: 200px; height: auto; min
   opacity: 0.6; transition: opacity .15s, background .15s;
 }
 .poi-icons .row-icon:hover { opacity: 1; background: var(--warm-white); border-color: var(--border); transform: none; }
-.poi-desc { grid-column: 1 / -1; font-size: 0.76rem; color: var(--muted); line-height: 1.45; margin-top: 3px; overflow-wrap: anywhere; }
+.poi-desc { grid-column: 1 / -1; font-size: 0.76rem; color: var(--muted); line-height: 1.45; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* one tinted block per layer (colours set inline by citymap.js: --lc, --lc-bg, --lc-head) */
 .layer-group {
@@ -419,7 +431,11 @@ td a { color: var(--accent); text-decoration: none; }
 .name-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
 td a:hover { text-decoration: underline; }
 /* remarks on their own row under the place name in the bottom table, from the name column to the right edge */
-.td-remark { font-size: 0.76rem; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+.td-remark { font-size: 0.76rem; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; }
+/* Long remarks (config.remarksLines, e.g. an Instagram caption): clamped, click to show all */
+.cm-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--clamp, 4); line-clamp: var(--clamp, 4); overflow: hidden; cursor: pointer; }
+.cm-clamp.open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.cm-clamp:hover { color: var(--deep); }
 tr.has-remark td { border-bottom: none; padding-bottom: 1px; }
 tr.remark-row td { padding-top: 0; }
 
@@ -458,7 +474,13 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--deep); }
 .popup-body { font-family: var(--font-body); padding: 4px 2px; }
 .popup-name { font-family: var(--font-heading); font-size: 1rem; font-weight: 700; margin-bottom: 4px; }
 .popup-addr { font-size: 0.78rem; color: var(--muted); margin-bottom: 7px; }
-.popup-remark { font-size: 0.76rem; font-style: italic; margin-bottom: 6px; color: #555; }
+.popup-remark { font-size: 0.76rem; font-style: italic; margin-bottom: 6px; color: #555; white-space: pre-line; overflow-wrap: anywhere; }
+/* Instagram reel / post in the popup */
+.popup-insta { margin: 4px 0 8px; border-radius: 6px; overflow: hidden; background: #fff; border: 1px solid var(--border); }
+.popup-insta iframe { display: block; width: 100%; height: 480px; border: 0; }   /* height set inline by citymap.js */
+.cm-popup-insta .leaflet-popup-content { margin: 10px 12px; }
+/* Favourite mark (config.favourite): e.g. a yellow heart after the name */
+.fav-mark { font-size: 0.85em; margin-left: 2px; white-space: nowrap; cursor: default; }
 .popup-link { display: block; font-size: 0.76rem; color: var(--accent); margin-bottom: 3px; text-decoration: none; overflow-wrap: anywhere; }
 .popup-link:hover { text-decoration: none; color: var(--gold); }
 .popup-warn { font-size: 0.7rem; color: var(--popup-warn); font-weight: 700; margin-top: 8px; }

@@ -125,8 +125,13 @@
    #                             visible_default = TRUE switches it on at load, unless config.js / index.html sets
    #                             defaultLayers (that always wins). Empty sublayer cell = value of its layer row.
    #                             Impossible coordinates are reported in the console as one table after loading
+   # version : 20261208-011500 - Features of the Kloe / Cafe Map copies moved into this engine (all off by default):
+   #                             logo, favourite (also a checkbox column: match ""), startBounds, edgeHints,
+   #                             Instagram reel in the popup (fields.instagram, instagramEmbed), remarksLines,
+   #                             printButton; config.stylesheet = extra CSS of a map after citymap.css; old name
+   #                             basemapSelect still works (= showMapStyle). kloe/ and cmcm/ now use this engine.
    ========================================================================= */
-const version = "20261208-004500";
+const version = "20261208-011500";
 
 (function () {
   'use strict';
@@ -152,7 +157,20 @@ const version = "20261208-004500";
     zoom: 12,
     maxZoom: 19,
     sheet: { id: '', dataTab: 'MASTER', layersTab: 'LAYERS' },
-    fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date' },
+    fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date', instagram: 'instagram_url' },
+    instagramEmbed: 'desktop',  // reel from the instagram column in the popup: 'desktop' (phones: only the link), 'always' or 'never'
+    remarksLines: 0,            // > 0: remarks show at most this many lines in the place list (click to show all); 0 = everything
+    logo: '',                   // image in the sidebar header instead of the title: "logo.jpg" or
+                                // { src: "logo.jpg", alt: "…", height: 150, round: true, inset: 0, href: "" }
+                                // inset = % cut from every edge before the round crop (hides a light edge outside a ring)
+    favourite: null,            // { field: 'favourite', match: '', mark: '💛', title: 'Favourite' }: a mark after the name of
+                                // favourite places. match '' = the cell is TRUE / 1 / yes / x (a checkbox column);
+                                // match 'favourite' = the cell contains that text (any case). null = off
+    startBounds: null,          // [[south, west], [north, east]]: the map opens on this area (also the "show all" view);
+                                // null = open on all places of the active layers. A ?layer= deeplink still fits its places.
+    edgeHints: false,           // true = small arrows with a count at the map edges for places just out of view
+    stylesheet: '',             // extra CSS file(s) of this map, loaded after citymap.css (relative to the page):
+                                // "kloe.css" or ["a.css", "b.css"]. Only the differences: colours go in `theme`.
     // Optional computed columns, per layer. Off unless a city's index.html switches them on.
     //   quality    = Bayesian rating: (n*rating + weight*layerAverage) / (n + weight)       (n = number of reviews)
     //   weight     = a number (50), 'auto' (median review count of each layer), or per layer:
@@ -185,6 +203,7 @@ const version = "20261208-004500";
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
     showMapStyle: false,        // true = "Map style" dropdown in the sidebar; false = always `defaultBasemap`
+    printButton: true,          // "Print map" button in the sidebar (Ctrl+P still prints the numbered map)
     showStatus: false,          // true = "Status" dropdown (from the sheet's Status column)
     showFilters: false,         // true = folding "Filters" panel: min/max rating, min/max reviews and the Region dropdown
     strings: {
@@ -200,6 +219,9 @@ const version = "20261208-004500";
       selectAll: 'Select all',
       deselectAll: 'Deselect all',
       printButton: '🖨 Print map',
+      openOnInstagram: 'Open on Instagram',
+      instagramFrameTitle: 'Instagram post',
+      showAllText: 'Click to show all / less',
       printTitle: 'Print the map with a numbered legend',
       svgButton: '⬇ SVG export',
       svgTitle: 'Download the places of the active layers as an SVG file with separate layers for points and names',
@@ -316,6 +338,9 @@ const version = "20261208-004500";
     return '';
   })();
   if (FILTERS_URL) cfg.showFilters = FILTERS_URL === '1';
+  // Old name from the stand-alone copies (kloe / cmcm): basemapSelect = showMapStyle.
+  if (typeof cfg.basemapSelect === 'boolean' && ![CITIES._all, CITY_FOUND && CITIES[CITY_FOUND], window.CITYMAP_CONFIG]
+    .some(o => isPlainObject(o) && o.showMapStyle != null)) cfg.showMapStyle = cfg.basemapSelect;
   const S = cfg.strings;
   const F = cfg.fields;
 
@@ -349,6 +374,58 @@ const version = "20261208-004500";
       const parsed = new URL(u);
       return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '';
     } catch (e) { return ''; }
+  }
+
+  // Instagram reel / post link -> embed address. Accepts
+  //   https://www.instagram.com/reel/<code>/…, /reels/<code>, /p/<code>, /tv/<code>, /<user>/reel/<code>
+  // Anything else (profile pages, short links) gets no embed.
+  const INSTAGRAM_RE = /^https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/i;
+  function instagramOf(row) {
+    if (!F.instagram) return null;
+    const m = INSTAGRAM_RE.exec(cellText(row[F.instagram]).trim());
+    if (!m) return null;
+    const kind = /^reel/i.test(m[1]) ? 'reel' : m[1].toLowerCase();
+    const url = `https://www.instagram.com/${kind}/${m[2]}/`;
+    return { url, embed: url + 'embed/' };
+  }
+
+  // Remarks text, optionally clamped to `lines` lines (a click toggles the full text; see init()).
+  function remarkHtml(text, cls, lines) {
+    if (!text) return '';
+    const n = Number(lines) || 0;
+    if (n <= 0) return `<div class="${cls}">${escH(text)}</div>`;
+    return `<div class="${cls} cm-clamp" style="--clamp:${n}" title="${escH(S.showAllText)}">${escH(text)}</div>`;
+  }
+  function toggleClamp(e) {
+    const t = e.target;
+    const el = t && t.closest && t.closest('.cm-clamp');
+    if (el && !t.closest('a, button')) el.classList.toggle('open');
+  }
+
+  // config.favourite: is this place a favourite, and the mark that goes after its name.
+  function isFavourite(row) {
+    const f = cfg.favourite;
+    if (!f || !f.field) return false;
+    const v = cellText(row[f.field]).trim();
+    if (!v) return false;
+    if (f.match) return v.toLowerCase().includes(String(f.match).toLowerCase());
+    return parseBool(v) === true;
+  }
+  function favMark() { return (cfg.favourite && cfg.favourite.mark) || '💛'; }
+  function favMarkHtml(row) {
+    if (!isFavourite(row)) return '';
+    const t = cfg.favourite.title || '';
+    return ` <span class="fav-mark" role="img" aria-label="${escH(t)}" title="${escH(t)}">${escH(favMark())}</span>`;
+  }
+  function favMarkText(row) { return isFavourite(row) ? ' ' + favMark() : ''; }
+
+  function startBoundsValid() {
+    const b = cfg.startBounds;
+    return Array.isArray(b) && b.length === 2 && b.every(c => Array.isArray(c) && c.length === 2 && c.every(v => typeof v === 'number' && !isNaN(v)));
+  }
+  function hasLayerDeeplink() {
+    const q = new URLSearchParams(window.location.search);
+    return !!(q.get('layer') || q.get('layers'));
   }
 
   // A name cell may hold a pasted Google Maps place link, e.g.
@@ -409,6 +486,39 @@ const version = "20261208-004500";
     return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => ch(v).toString(16).padStart(2, '0')).join('');
   }
 
+  // config.logo: "logo.jpg" or { src, alt, height, round, inset, href }.
+  function logoConf() {
+    const l = cfg.logo;
+    if (!l) return null;
+    const o = typeof l === 'string' ? { src: l } : Object.assign({}, l);
+    if (!o.src) return null;
+    return {
+      src: String(o.src),
+      alt: String(o.alt || cfg.documentTitle || cfg.name || ''),
+      height: Number(o.height) > 0 ? Number(o.height) : 150,
+      round: o.round !== false,
+      inset: Math.max(0, Math.min(20, Number(o.inset) || 0)),
+      href: o.href ? safeUrl(o.href) : ''
+    };
+  }
+  function headerHtml() {
+    const logo = logoConf();
+    if (!logo) {
+      return `<div id="sidebar-header">
+          <h1>${titleHtml()}</h1>
+          ${cfg.tagline ? `<p>${escH(cfg.tagline)}</p>` : ''}
+        </div>`;
+    }
+    // The image is scaled up inside a frame of the same size, so `inset` % of every edge falls outside the frame.
+    const scale = 100 / (100 - 2 * logo.inset);
+    const img = `<span id="sidebar-logo"${logo.round ? ' class="round"' : ''} style="height:${logo.height}px;width:${logo.height}px">` +
+      `<img src="${escH(logo.src)}" alt="${escH(logo.alt)}"${logo.inset ? ` style="transform:scale(${scale.toFixed(4)})"` : ''}></span>`;
+    return `<div id="sidebar-header" class="has-logo">
+          <h1 class="sr-only">${escH(cfg.documentTitle || cfg.name)}</h1>
+          ${logo.href ? `<a href="${escH(logo.href)}">${img}</a>` : img}
+          ${cfg.tagline ? `<p>${escH(cfg.tagline)}</p>` : ''}
+        </div>`;
+  }
   function titleHtml() {
     const name = String(cfg.name), word = String(cfg.accentWord || '');
     if (word) {
@@ -481,7 +591,10 @@ const version = "20261208-004500";
   const FONT_WAIT = 1500;
   async function loadStyles() {
     // citymap.css is appended last so it overrides Leaflet/MapLibre styles (equal specificity: last one wins).
-    const css = [...LIB_CSS.map(loadCss), loadCss(BASE_URL + 'citymap.css')];
+    // A map's own stylesheet(s) (config.stylesheet) come after citymap.css, so they win.
+    const own = (Array.isArray(cfg.stylesheet) ? cfg.stylesheet : [cfg.stylesheet]).filter(Boolean)
+      .map(u => new URL(String(u), window.location.href).href);
+    const css = [...LIB_CSS.map(loadCss), loadCss(BASE_URL + 'citymap.css?v=' + version), ...own.map(loadCss)];
     const fonts = fontsUrl();
     if (fonts) css.push(loadCss(fonts));
     await Promise.all(css);
@@ -514,10 +627,7 @@ const version = "20261208-004500";
       <div id="sidebar-overlay"></div>
       <aside id="sidebar">
         <button id="sidebar-toggle" type="button" title="${escH(S.collapseSidebar)}">&#x25C4;</button>
-        <div id="sidebar-header">
-          <h1>${titleHtml()}</h1>
-          ${cfg.tagline ? `<p>${escH(cfg.tagline)}</p>` : ''}
-        </div>
+        ${headerHtml()}
         <div id="sidebar-body">
           <div id="deeplink-warning"></div>
           <div class="section-label">${escH(S.searchLabel)}</div>
@@ -540,7 +650,7 @@ const version = "20261208-004500";
           <ul id="layer-list"></ul>
           ${cfg.showFilters ? filterPanelHtml() : ''}
           <div id="loading-msg">${escH(S.loading)}</div>
-          <button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>
+          ${cfg.printButton ? `<button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>` : ''}
           ${cfg.svgExport ? `<button id="svg-btn" class="side-btn" type="button" title="${escH(S.svgTitle)}">${escH(S.svgButton)}</button>` : ''}
           ${cfg.qr.enabled ? `<button id="qr-btn" class="side-btn" type="button">${escH(S.qrButton)}</button>` : ''}
           ${allMapsUrl() ? `<a id="all-maps-link" href="${escH(allMapsUrl())}">${escH(cfg.allMapsLink.text || 'ALL CITYMAPS')}</a>` : ''}
@@ -942,8 +1052,16 @@ const version = "20261208-004500";
       const p = e.popup;
       if (!p || !p.options) return;
       p.options.maxWidth = popupMaxWidth();
-      p.update();
+      // Popups of places with a reel are rebuilt on every open: the reel only goes in when it fits this screen.
+      if (p.options.cmRow) {
+        const h = instagramEmbedHeight();
+        p.options.minWidth = h ? Math.min(INSTAGRAM_MIN_W, popupMaxWidth()) : 50;
+        p.setContent(popupHtml(p.options.cmRow, h));   // setContent() also re-lays out the popup
+      } else {
+        p.update();
+      }
     });
+    initEdgeHints();
     initBasemap();
     initLocate();
     initResetView();
@@ -1011,12 +1129,35 @@ const version = "20261208-004500";
   }
 
   // ── MARKERS ─────────────────────────────────────────────────────────────────
-  function popupHtml(row) {
+  // Instagram embeds need about 326px of width; popups with a reel get at least that (or the phone popup width).
+  const INSTAGRAM_MIN_W = 326;
+  const INSTAGRAM_MAX_H = 560;     // reel frame height on a big screen
+  const INSTAGRAM_MIN_H = 300;     // below this the reel is not worth showing: link only
+  const POPUP_REST_H = 300;        // room for name, remark, links and the popup tip around the reel
+  // Height for the reel in a popup, or 0 when it should not be embedded (phone, small map, or switched off).
+  // A popup taller than the map makes Leaflet pan the marker out of view, which used to close the popup.
+  function instagramEmbedHeight() {
+    const mode = cfg.instagramEmbed;
+    if (mode === 'never' || mode === false) return 0;
+    if (mode !== 'always' && isMobile()) return 0;
+    const mapH = map ? map.getSize().y : window.innerHeight;
+    const h = Math.min(INSTAGRAM_MAX_H, mapH - POPUP_REST_H);
+    return h >= INSTAGRAM_MIN_H ? Math.round(h) : 0;
+  }
+  // embedH: reel frame height in px; 0 = no reel, only the "Open on Instagram" link.
+  function popupHtml(row, embedH) {
     const site = safeUrl(row[F.website]);
+    const ig = instagramOf(row);
+    // With a reel the remark is clamped to 3 lines (click for all), so the video stays in view.
+    const remarkLines = ig && embedH ? 3 : 0;
     return `<div class="popup-body">
-        <div class="popup-name">${escH(row[F.name])}</div>
+        <div class="popup-name">${escH(row[F.name])}${favMarkHtml(row)}</div>
         ${row[F.address] ? `<div class="popup-addr">${escH(row[F.address])}</div>` : ''}
-        ${row[F.remarks] ? `<div class="popup-remark">${escH(row[F.remarks])}</div>` : ''}
+        ${ig && embedH ? `<div class="popup-insta"><iframe style="height:${embedH}px" src="${escH(ig.embed)}" title="${escH(S.instagramFrameTitle + ': ' + row[F.name])}"
+            allowtransparency="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
+            allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ''}
+        ${remarkHtml(row[F.remarks], 'popup-remark', remarkLines)}
+        ${ig ? `<a class="popup-link" href="${escH(ig.url)}" target="_blank" rel="noopener noreferrer">▶ ${escH(S.openOnInstagram)}</a>` : ''}
         ${site ? `<a class="popup-link" href="${escH(site)}" target="_blank" rel="noopener noreferrer">🌐 ${escH(row[F.website])}</a>` : ''}
         <a class="popup-link" href="${escH(mapsUrlFor(row))}" target="_blank" rel="noopener noreferrer">📍 ${escH(S.googleMaps)}</a>
         ${cfg.popupWarning ? `<div class="popup-warn">ℹ ${escH(cfg.popupWarning)}</div>` : ''}
@@ -1036,6 +1177,7 @@ const version = "20261208-004500";
       const cluster = L.markerClusterGroup({
         maxClusterRadius: cfg.clusterMaxRadius,
         disableClusteringAtZoom: cfg.clusterDisableAtZoom,
+        removeOutsideVisibleBounds: false,   // a marker panned out of view by its own popup must stay, or the popup closes
         iconCreateFunction: c => L.divIcon({
           html: `<div class="cm-cluster" style="background:${color}">${c.getChildCount()}</div>`,
           className: '', iconSize: [32, 32]
@@ -1045,9 +1187,12 @@ const version = "20261208-004500";
       data.filter(r => r._lk === layer).forEach(row => {
         const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
         if (isNaN(lat) || isNaN(lon)) return;
-        const popup = L.popup({ maxWidth: popupMaxWidth() }).setContent(popupHtml(row));
+        // Places with a reel keep their row on the popup; the content is built when it opens (see popupopen).
+        const popup = L.popup(Object.assign({ maxWidth: popupMaxWidth() },
+          instagramOf(row) ? { cmRow: row, className: 'cm-popup-insta' } : {}))
+          .setContent(popupHtml(row, 0));
         const marker = L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.9 })
-          .bindPopup(popup).bindTooltip(escH(row[F.name]), showNames
+          .bindPopup(popup).bindTooltip(escH(row[F.name] + favMarkText(row)), showNames
             ? { permanent: true, direction: 'right', offset: [LABEL_GAP, 0], className: 'cm-label' }
             : { direction: 'top', offset: [0, -6] })
           .addTo(cluster);
@@ -1485,8 +1630,8 @@ const version = "20261208-004500";
   }
   function nameHtml(r, hasCoords) {
     return hasCoords
-      ? `<button type="button" class="name-link" data-show-id="${escH(r._key)}" title="${escH(S.showOnMap)}">${escH(r[F.name])}</button>`
-      : escH(r[F.name]);
+      ? `<button type="button" class="name-link" data-show-id="${escH(r._key)}" title="${escH(S.showOnMap)}">${escH(r[F.name])}</button>${favMarkHtml(r)}`
+      : escH(r[F.name]) + favMarkHtml(r);
   }
 
   // Right-hand list: name with the icons next to it (aligned on the right), the description on the next line.
@@ -1500,7 +1645,7 @@ const version = "20261208-004500";
       li.innerHTML =
         `<div class="poi-name">${nameHtml(r, hasCoords)}</div><div class="poi-icons">${rowIcons(r, hasCoords)}</div>` +
         poiMetaHtml(r) +
-        (r[F.remarks] ? `<div class="poi-desc">${escH(r[F.remarks])}</div>` : '');
+        remarkHtml(r[F.remarks], 'poi-desc', cfg.remarksLines);
       ul.appendChild(li);
     });
     return ul;
@@ -1577,7 +1722,7 @@ const version = "20261208-004500";
           const rr = document.createElement('tr');
           rr.className = 'remark-row';
           rr.innerHTML = (tableCols.id ? '<td></td>' : '') +
-            `<td colspan="${tableColCount() - (tableCols.id ? 1 : 0)}"><div class="td-remark">${escH(remark)}</div></td>`;
+            `<td colspan="${tableColCount() - (tableCols.id ? 1 : 0)}">${remarkHtml(remark, 'td-remark', cfg.remarksLines)}</td>`;
           tbody.appendChild(rr);
         }
       });
@@ -1654,6 +1799,60 @@ const version = "20261208-004500";
     map.addControl(new LocateControl());
   }
 
+  // ── EDGE HINTS (config.edgeHints) ───────────────────────────────────────────
+  // Places of the active layers that are outside the view are counted per direction
+  // (N, NE, E, SE, S, SW, W, NW). A small arrow with the count sits at that edge;
+  // clicking it zooms out just enough to bring those places into view.
+  const EDGE_DIRS = {
+    n:  { arrow: '↑', label: 'north' },      ne: { arrow: '↗', label: 'north-east' },
+    e:  { arrow: '→', label: 'east' },       se: { arrow: '↘', label: 'south-east' },
+    s:  { arrow: '↓', label: 'south' },      sw: { arrow: '↙', label: 'south-west' },
+    w:  { arrow: '←', label: 'west' },       nw: { arrow: '↖', label: 'north-west' }
+  };
+  let edgeHintBox = null;
+  function initEdgeHints() {
+    if (!cfg.edgeHints) return;
+    edgeHintBox = document.createElement('div');
+    edgeHintBox.id = 'edge-hints';
+    map.getContainer().appendChild(edgeHintBox);
+    L.DomEvent.disableClickPropagation(edgeHintBox);
+    map.on('moveend zoomend resize', updateEdgeHints);
+  }
+  function updateEdgeHints() {
+    if (!edgeHintBox) return;
+    const b = map.getBounds();
+    const n = b.getNorth(), s = b.getSouth(), e = b.getEast(), w = b.getWest();
+    const groups = {};
+    filteredData.forEach(r => {
+      if (!activeLayers.has(r._lk)) return;
+      const lat = toFloat(r[F.lat]), lon = toFloat(r[F.lon]);
+      if (isNaN(lat) || isNaN(lon)) return;
+      const v = lat > n ? 'n' : lat < s ? 's' : '';
+      const h = lon > e ? 'e' : lon < w ? 'w' : '';
+      const d = v + h;
+      if (!d) return;
+      (groups[d] = groups[d] || []).push([lat, lon]);
+    });
+    edgeHintBox.innerHTML = '';
+    Object.keys(EDGE_DIRS).forEach(d => {
+      const pts = groups[d];
+      if (!pts) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'edge-hint edge-' + d;
+      btn.innerHTML = `<span class="edge-arrow" aria-hidden="true">${EDGE_DIRS[d].arrow}</span><span class="edge-count">${pts.length}</span>`;
+      const label = `${pts.length} more ${pts.length === 1 ? 'place' : 'places'} to the ${EDGE_DIRS[d].label}`;
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.addEventListener('click', () => {
+        const nb = L.latLngBounds(map.getBounds().getSouthWest(), map.getBounds().getNorthEast());
+        pts.forEach(p => nb.extend(p));
+        map.fitBounds(nb, { padding: [30, 30], maxZoom: 16 });
+      });
+      edgeHintBox.appendChild(btn);
+    });
+  }
+
   // ── SHOW ALL (back to the opening view) ─────────────────────────────────────
   // Same view as when the page opens: all places of the active layers in view, or the configured center/zoom.
   const RESET_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
@@ -1662,7 +1861,8 @@ const version = "20261208-004500";
     map.closePopup();
     const hasPoints = filteredData.some(r => activeLayers.has(r._lk) &&
       !isNaN(toFloat(r[F.lat])) && !isNaN(toFloat(r[F.lon])));
-    if (hasPoints) fitMapToVisible(filteredData);
+    if (startBoundsValid() && !hasLayerDeeplink()) map.fitBounds(cfg.startBounds, { padding: [0, 0] });
+    else if (hasPoints) fitMapToVisible(filteredData);
     else map.setView(cfg.center, cfg.zoom);
   }
 
@@ -2099,6 +2299,14 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const actual = Object.keys(rows[0]).find(h => h.trim().toLowerCase() === want);
     if (actual) F[key] = actual;
   }
+  // The favourite column may differ in case ("Favourite" vs "favourite").
+  function resolveFavouriteField() {
+    const f = cfg.favourite;
+    if (!f || !f.field || !allData.length) return;
+    const want = String(f.field).trim().toLowerCase();
+    const actual = Object.keys(allData[0]).find(h => h.trim().toLowerCase() === want);
+    if (actual) f.field = actual;
+  }
   // All columns the map relies on, straight after loading (before rows are filtered on the name column).
   function resolveCoreFields(rows) {
     ['category', 'sublayer', 'name', 'lat', 'lon', 'address', 'website', 'remarks', 'id', 'status', 'region']
@@ -2181,6 +2389,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     buildLayers(filteredData);
     buildTable(visibleTableData());
     if (fitBounds) fitMapToVisible(filteredData);
+    updateEdgeHints();
     syncURL();
     document.getElementById('no-layers-msg').style.display = activeLayers.size === 0 ? 'flex' : 'none';
   }
@@ -2357,7 +2566,10 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     document.getElementById('layer-list').addEventListener('pointerdown', e => { lastPointerDown = e.timeStamp; }, { passive: true });
     document.getElementById('btn-select-all').addEventListener('click', selectAll);
     document.getElementById('btn-deselect-all').addEventListener('click', deselectAll);
-    document.getElementById('print-btn').addEventListener('click', printMap);
+    if (cfg.printButton) document.getElementById('print-btn').addEventListener('click', printMap);
+    // Clamped remarks (place list and popups): a click shows the whole text, a second click folds it again.
+    // (Leaflet 1.9 popups let clicks bubble to the document, so this one listener covers them too.)
+    document.addEventListener('click', toggleClamp);
     if (cfg.svgExport) document.getElementById('svg-btn').addEventListener('click', exportSvg);
     initQr();
     initNamesToggle();
@@ -2391,6 +2603,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       assignLayerColors();
       initFilters();
       resolveFieldName('id');
+      resolveFieldName('instagram');
+      resolveFavouriteField();
       resolveFieldAny('rating');
       resolveFieldAny('reviews');
       resolveFieldAny('ratingDate');
@@ -2412,7 +2626,9 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       expandPartial();
 
       if (document.getElementById('loading-msg').textContent === S.loading) document.getElementById('loading-msg').textContent = '';
-      render(true);
+      const openOnStart = startBoundsValid() && !hasLayerDeeplink();
+      render(!openOnStart);
+      if (openOnStart) map.fitBounds(cfg.startBounds, { padding: [0, 0], animate: false });
       document.getElementById('search-input').addEventListener('input', () => render(true));
     } catch (e) {
       document.getElementById('loading-msg').textContent = S.loadError;

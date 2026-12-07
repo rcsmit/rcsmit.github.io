@@ -2,8 +2,8 @@
 # Kloe in Chiang Mai — how it works
 
 > **© 2026 René Smit — all rights reserved.**
-> The code, design and data structure of this map (`index.html`, `citymap_kloe.js`, `citymap_kloe.css`
-> and this guide) are made by and remain the property of René Smit.
+> The code, design and data structure of this map (`index.html`, `kloe.css`, the shared engine
+> `citymap.js` / `citymap.css` and this guide) are made by and remain the property of René Smit.
 > **Kloe Gaye has the right to use this map** for her own website and social media.
 > The map is provided to her free of charge, so ownership is not transferred
 > (see *Usage rights* in the terms).

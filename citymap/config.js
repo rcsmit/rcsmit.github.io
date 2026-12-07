@@ -1,4 +1,4 @@
-/* version = "20261202-102500"
+/* version = "20261208-011500"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -16,11 +16,18 @@
    # version : 20261202-101500 - Initial version: the configs of rome, berlin, hamburg, danang and chiangmai moved here
                                  from their index.html files
    # version : 20261202-102500 - File renamed from cities.js to config.js
+   # version : 20261208-011500 - _all: favourite mark (💛) for places with a ticked "favourite" column in the data tab
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
   _all: {
     // e.g. showFilters: true, allMapsLink: { url: "https://rcsmit.github.io/citymap/", text: "ALL CITYMAPS" }
+    favourite: {                                // 💛 after the name of places with a ticked "favourite" column
+      field: "favourite",                       // column in the data tab (TRUE / 1 / yes / x = favourite)
+      match: "",                                // "" = checkbox column; or text the cell must contain
+      mark: "💛",
+      title: "Favourite"
+    },
   },
 
   // ══ rome ═══════════════════════════════════════════════════════════════════

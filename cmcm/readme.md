@@ -2,8 +2,8 @@
 # Chiang Mai Cafe Map — how it works
 
 > **© 2026 René Smit — all rights reserved.**
-> The code, design and data structure of this map (`index.html`, `citymap_cmcm.js`, `citymap_cmcm.css`
-> and this guide) are made by and remain the property of René Smit.
+> The code, design and data structure of this map (`index.html`, the shared engine `citymap.js` /
+> `citymap.css` and this guide) are made by and remain the property of René Smit.
 > **Chiang Mai Cafe Map has the right to use this map** for its own website and social media.
 > The map is provided free of charge, so ownership is not transferred (see *Usage rights* in the terms).
 > The terms at <https://rcsmit.github.io/legal/> apply.

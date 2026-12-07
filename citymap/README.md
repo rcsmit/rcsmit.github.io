@@ -72,6 +72,14 @@ Share it as **Anyone with the link → Viewer**.
 | `sublayerColors` | `"shades"` | `"shades"`: sublayers get shades of their layer colour; `"palette"`: each sublayer its own palette colour |
 | `expandSublayers` | `false` | `true` unfolds every layer's sublayers in the sidebar on load |
 | `disclaimer`, `popupWarning` | empty | Sidebar footer text and the line at the bottom of every popup (omitted when empty) |
+| `favourite` | `null` | `{ field: "favourite", match: "", mark: "💛", title: "Favourite" }`: a mark after the name (list, popup, map label). `match: ""` = the cell is TRUE / 1 / yes / x (checkbox column); otherwise the cell must contain `match` |
+| `logo` | `''` | Image in the sidebar header instead of the title: `"logo.jpg"` or `{ src, alt, height: 150, round: true, inset: 0, href }` |
+| `startBounds` | `null` | `[[south, west], [north, east]]`: the map opens on this area (also the "show all" view); a `?layer=` deeplink still fits its places |
+| `edgeHints` | `false` | Arrows with a count at the map edges for places outside the view; click zooms out to them |
+| `fields.instagram`, `instagramEmbed` | `instagram_url`, `'desktop'` | Reel/post link column; the popup shows the reel on `'desktop'`, `'always'` or `'never'` (phones always get the link) |
+| `remarksLines` | `0` | > 0: remarks show at most this many lines in the place list (click for all) |
+| `printButton` | `true` | "Print map" button |
+| `stylesheet` | `''` | Extra CSS file(s) of this map, loaded after citymap.css (relative to the page). Only the differences; colours go in `theme` |
 | `defaultLayers` | `4` | Layers on at load: a number (first N layers), a list of `"Layer"` / `"Layer/Sublayer"` names, or `"all"` |
 | `showMapStyle` | `false` | `true` shows the **Map style** dropdown (the visitor's choice is remembered). Off: the map always uses `defaultBasemap` |
 | `showStatus` | `false` | `true` shows the **Status** dropdown (needs a filled `Status` column). Off: no status filter, `?status=` is ignored |
