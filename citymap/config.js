@@ -458,7 +458,7 @@ window.CITYMAP_CITIES = {
     }
   },
 
-  
+
   // ══ chiangmai ══════════════════════════════════════════════════════════════
   cm_lodging: {
     // ── Identity ────────────────────────────────────────────────────────────────
@@ -473,9 +473,10 @@ window.CITYMAP_CITIES = {
     listPosition: "right",
     // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
     sheet: {
+           
       id: "1XCi6HnFUbzkkGMSkVCHb-lJ95uD2jtKLGwm1dSD2QUY",
-      dataTab: "M_CM",
-      layersTab: "chiang-mai-lodging"
+      dataTab: "chiang-mai-lodging",
+      layersTab: "M_CM",
     },
 
     // ── Colours ─────────────────────────────────────────────────────────────────
