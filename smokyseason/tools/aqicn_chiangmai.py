@@ -1,4 +1,4 @@
-version = "20261207-100656"
+version = "20261207-101136"
 """
 Haalt historische dagelijkse PM2.5-AQI-data van aqicn.org op (zelfde bron als
 https://aqicn.org/historical/) en bouwt daar index.html + CSV van.
@@ -188,6 +188,47 @@ def fetch_fires(province, years, cache):
         got.append(y); print(f"  brandhaarden {y}: {n}")
     return dict(sorted(out.items())), got
 
+
+# ---------------------------------------------------------------- QR-code
+QR_TEXT = {
+    "nl": ("QR-code", "Scan om deze pagina te openen"),
+    "en": ("QR code", "Scan to open this page"),
+}
+
+
+def qr_block(url, lang):
+    """Inline SVG-QR-code (OpenCV QRCodeEncoder, geen netwerk nodig); '' als niet beschikbaar."""
+    if not url:
+        return ""
+    try:
+        import cv2
+        import numpy as np
+        img = cv2.QRCodeEncoder.create().encode(url)
+    except Exception as e:                      # opencv-contrib ontbreekt
+        print(f"QR-code overgeslagen: {e}")
+        return ""
+    ys, xs = np.where(img < 128)
+    grid = (img[ys.min():ys.max() + 1, xs.min():xs.max() + 1] < 128)
+    n, q = grid.shape[0], 4                     # q = stille zone in modules
+    path = []
+    for y in range(n):
+        x = 0
+        while x < n:
+            if grid[y, x]:
+                x0 = x
+                while x < n and grid[y, x]:
+                    x += 1
+                path.append(f"M{x0 + q} {y + q}h{x - x0}v1h-{x - x0}z")
+            else:
+                x += 1
+    size = n + 2 * q
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" role="img" aria-label="QR code" '
+           f'shape-rendering="crispEdges"><rect width="{size}" height="{size}" fill="#ffffff"/>'
+           f'<path fill="#1d2433" d="{"".join(path)}"/></svg>')
+    title, scan = QR_TEXT.get(lang, QR_TEXT["en"])
+    return (f'<section id="qr"><div class="qrbox">{svg}<div><h2>{title}</h2><p>{scan}</p>'
+            f'<p><a href="{url}">{url}</a></p></div></div></section>')
+
 # ---------------------------------------------------------------- output
 def write_csv(days, path):
     with open(path, "w", newline="", encoding="utf-8") as fh:
@@ -197,7 +238,7 @@ def write_csv(days, path):
             w.writerow([d.isoformat(), int(v) if float(v).is_integer() else v])
 
 
-def build_html(days, name, idx, template_path, out_path, fires=None, fire_years=None, province=None):
+def build_html(days, name, idx, template_path, out_path, fires=None, fire_years=None, province=None, url=None, lang="nl"):
     tpl = open(template_path, encoding="utf-8").read()
     payload = {
         "city": name, "idx": idx,
@@ -206,6 +247,7 @@ def build_html(days, name, idx, template_path, out_path, fires=None, fire_years=
         "fires": fires or {}, "fireYears": fire_years or [], "province": province or "",
     }
     html = (tpl.replace("__VERSION__", version)
+               .replace("__QR_BLOCK__", qr_block(url, lang))
                .replace("__CITY__", name)
                .replace("__DATA__", json.dumps(payload, separators=(",", ":"))))
     open(out_path, "w", encoding="utf-8").write(html)
@@ -220,6 +262,7 @@ def main():
     ap.add_argument("--cache", default="cache", help="map voor gedownloade FIRMS-bestanden")
     ap.add_argument("--lang", choices=["nl", "en"], default="nl", help="taal van de pagina (template.html of template_en.html)")
     ap.add_argument("--template", default=None)
+    ap.add_argument("--url", default=None, help="publieke URL van de pagina (voor de QR-code); standaard smokyseason-URL bij chiang-mai")
     a = ap.parse_args()
     if not a.template:
         a.template = os.path.join(os.path.dirname(os.path.abspath(__file__)), "template.html" if a.lang == "nl" else "template_en.html")
@@ -238,7 +281,8 @@ def main():
         fires, fire_years = fetch_fires(province, yrs, os.path.join(a.out, a.cache))
         if fire_years:   # alleen volledige jaren tonen
             fire_years = [y for y in fire_years if y < dt.date.today().year]
-    build_html(days, name, idx, a.template, os.path.join(a.out, "index.html"), fires, fire_years, province)
+    build_html(days, name, idx, a.template, os.path.join(a.out, "index.html"), fires, fire_years, province,
+               url=a.url or ("https://rcsmit.github.io/smokyseason/" if a.city == "chiang-mai" else None), lang=a.lang)
     first, last = next(iter(days)), list(days)[-1]
     print(f"{name} (station {idx}): {len(days)} dagen, {first} t/m {last}")
     print(f"-> {csv_path}\n-> {os.path.join(a.out, 'index.html')}")

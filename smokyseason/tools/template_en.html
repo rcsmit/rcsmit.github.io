@@ -39,6 +39,11 @@
   .seg { display:inline-flex; border:1.5px solid var(--accent); border-radius:6px; overflow:hidden; margin-left:10px; }
   .seg button { border:0; background:#fff; color:var(--accent); padding:4px 11px; font:inherit; font-size:.88rem; cursor:pointer; }
   .seg button.on { background:var(--accent); color:#fff; }
+  .qrbox { display:flex; flex-wrap:wrap; align-items:center; gap:18px 26px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 22px; margin-top:6px; }
+  .qrbox svg { width:180px; height:180px; flex:0 0 auto; }
+  .qrbox h2 { margin:0 0 4px; font-size:1.15rem; }
+  .qrbox p { margin:0; color:var(--muted); }
+  .qrbox a { color:var(--accent); word-break:break-all; }
   footer { color:var(--muted); font-size:.85rem; padding:0 16px 30px; max-width:1500px; margin:0 auto; }
   @media (max-width:600px) { .grid { grid-template-columns:1fr; } header h1 { font-size:1.25rem; } }
 </style>
@@ -50,9 +55,9 @@
 </header>
 <nav>
   <a href="#cmp">Compare years</a>
-  <a href="#fire">Fire hotspots</a>
   <a href="#bars">Monthly bars</a>
   <a href="#cal">Calendar</a>
+  <a href="#fire">Fire hotspots</a>
   <span class="spacer"></span>
   <button class="dl" id="dl" type="button">Download this data (CSV)</button>
 </nav>
@@ -71,15 +76,6 @@
     <div class="card wide"><div id="cmpBars"></div></div>
   </section>
 
-  <section id="fire" style="display:none">
-    <h2>Fire hotspots in <span id="fireProv"></span></h2>
-    <p class="sub">Satellite detections of active fires (NASA FIRMS, VIIRS S-NPP, nominal/high confidence only) inside the province boundary. Thai territory only: fires in Myanmar and Laos are not counted. Choose the years with the buttons under "Compare years". Fire data runs to <span id="fireLast"></span> (no complete 2026 file available yet).</p>
-    <div class="card wide"><div id="fireYear"></div></div>
-    <p class="sub">Fire hotspots per week (7-day sum), by day of the year.</p>
-    <div class="card wide"><div id="fireLine"></div></div>
-    <p class="sub">Each dot is one month: number of fire hotspots (log scale) against that month's average AQI.</p>
-    <div class="card wide"><div id="fireScatter"></div></div>
-  </section>
 
   <section id="bars">
     <h2>Days per AQI class, per month</h2>
@@ -92,6 +88,17 @@
     <p class="sub">Each square is one day (column = week, row = weekday). Thick lines separate the months; white = no data.</p>
     <div id="calGrid"></div>
   </section>
+
+  <section id="fire" style="display:none">
+    <h2>Fire hotspots in <span id="fireProv"></span></h2>
+    <p class="sub">Satellite detections of active fires (NASA FIRMS, VIIRS S-NPP, nominal/high confidence only) inside the province boundary. Thai territory only: fires in Myanmar and Laos are not counted. Choose the years with the buttons under "Compare years". Fire data runs to <span id="fireLast"></span> (no complete 2026 file available yet).</p>
+    <div class="card wide"><div id="fireYear"></div></div>
+    <p class="sub">Fire hotspots per week (7-day sum), by day of the year.</p>
+    <div class="card wide"><div id="fireLine"></div></div>
+    <p class="sub">Each dot is one month: number of fire hotspots (log scale) against that month's average AQI.</p>
+    <div class="card wide"><div id="fireScatter"></div></div>
+  </section>
+__QR_BLOCK__
 </main>
 <footer>
   Data: World Air Quality Index project (aqicn.org); measurements by the Pollution Control Department Thailand (aqmthai.com).
@@ -317,8 +324,8 @@ const DATA = __DATA__;
       hovertemplate: "%{customdata}<br>AQI %{z}<extra></extra>"
     };
     var layout = {
-      height: 250, margin: { l: 78, r: 14, t: 34, b: 8 },
-      annotations: [{ xref: "paper", yref: "paper", x: 0, xanchor: "right", y: 1.18, yanchor: "bottom", text: "<b>" + y + "</b>", showarrow: false, font: { size: 18 } }],
+      height: 280, margin: { l: 78, r: 14, t: 62, b: 8 },
+      title: { text: "<b>" + y + "</b>", x: 0.005, xanchor: "left", y: 0.97, yanchor: "top", font: { size: 20 } },
       xaxis: { side: "top", tickmode: "array", tickvals: tickv, ticktext: tickt, showgrid: false, zeroline: false, fixedrange: true, range: [-0.5, weeks - 0.5], ticks: "", tickfont: { size: 12, color: "#555" } },
       yaxis: { autorange: "reversed", tickmode: "array", tickvals: [0,1,2,3,4,5,6], ticktext: WDAYS, showgrid: false, zeroline: false, fixedrange: true, range: [6.5, -0.5], ticks: "", tickfont: { size: 11, color: "#777" } },
       shapes: shapes, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#ffffff",
