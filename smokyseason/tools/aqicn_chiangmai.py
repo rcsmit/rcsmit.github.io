@@ -1,4 +1,4 @@
-version = "20261207-093921"
+version = "20261207-100656"
 """
 Haalt historische dagelijkse PM2.5-AQI-data van aqicn.org op (zelfde bron als
 https://aqicn.org/historical/) en bouwt daar index.html + CSV van.
