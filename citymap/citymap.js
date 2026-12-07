@@ -112,8 +112,16 @@
    #                             window.CITYMAP_CITY or, without it, the folder name. An inline window.CITYMAP_CONFIG
    #                             still works and is applied on top
    # version : 20261202-102500 - The settings file is renamed citymap/config.js (was cities.js)
+   # version : 20261208-001500 - Bug fixes: the value 0 (coordinates, rating, reviews) no longer counts as empty;
+   #                             search / Status / Region no longer crash on numbers in fallbackData; every
+   #                             column header (Layer, Name, Lat, Lon, …) is found regardless of case; a BOM at
+   #                             the start of the CSV is removed; Description/Source in the LAYERS tab without
+   #                             regard to case; coordinates outside ±90 / ±180 are ignored; layer names with
+   #                             "/" work in deeplinks and config; layer names with a comma work in ?layer=;
+   #                             Google Maps links with "@lat,lon,<n>m" are recognised; QR and filter badge
+   #                             cannot throw any more
    ========================================================================= */
-const version = "20261202-102500";
+const version = "20261208-001500";
 
 (function () {
   'use strict';
@@ -310,7 +318,17 @@ const version = "20261202-102500";
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-  function toFloat(v) { return v ? parseFloat(String(v).replace(',', '.')) : NaN; }
+  function toFloat(v) {
+    if (v == null) return NaN;
+    const s = String(v).trim();
+    return s ? parseFloat(s.replace(',', '.')) : NaN;
+  }
+  // Text of a cell; numbers (also 0) from fallbackData become text, empty cells ''.
+  function cellText(v) { return v == null ? '' : String(v); }
+  // Valid latitude / longitude pair, or null.
+  function validLatLon(lat, lon) {
+    return !isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lat, lon] : null;
+  }
   function isMobile() { return window.innerWidth <= 640; }
   function popupMaxWidth() { return isMobile() ? Math.round(window.innerWidth * 0.75) : 340; }
 
@@ -343,17 +361,27 @@ const version = "20261202-102500";
     const exact = /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(url);
     if (exact) { lat = exact[1]; lon = exact[2]; }
     else {
-      const view = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)z/.exec(url);
-      if (view && parseFloat(view[3]) >= 14) { lat = view[1]; lon = view[2]; }
+      // "<n>z" = zoom level (close from 14z), "<n>m" = metres of visible map (close up to 3000m).
+      const view = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)([zm])/.exec(url);
+      const close = view && (view[4] === 'z' ? parseFloat(view[3]) >= 14 : parseFloat(view[3]) <= 3000);
+      if (close) { lat = view[1]; lon = view[2]; }
     }
     return { name, lat, lon };
   }
   function normalizeRow(row) {
     const g = parseGoogleMapsPlace(row[F.name]);
-    if (!g) return row;
-    row[F.name] = g.name;
-    if (isNaN(toFloat(row[F.lat])) || isNaN(toFloat(row[F.lon]))) {
-      if (g.lat && g.lon) { row[F.lat] = g.lat; row[F.lon] = g.lon; }
+    if (g) {
+      row[F.name] = g.name;
+      if (isNaN(toFloat(row[F.lat])) || isNaN(toFloat(row[F.lon]))) {
+        if (g.lat && g.lon) { row[F.lat] = g.lat; row[F.lon] = g.lon; }
+      }
+    }
+    // Impossible coordinates (lat outside ±90, lon outside ±180) would drag the map away: the place
+    // stays in the list but gets no marker.
+    const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
+    if (!isNaN(lat) && !isNaN(lon) && !validLatLon(lat, lon)) {
+      console.warn('Coordinates out of range, ignored:', row[F.name], lat, lon);
+      row[F.lat] = ''; row[F.lon] = '';
     }
     return row;
   }
@@ -677,7 +705,7 @@ const version = "20261202-102500";
   // Looks a leaf up in a { name: value } object: first "Layer/Sublayer", then the layer name.
   function lookupLeaf(obj, key) {
     if (!obj || typeof obj !== 'object') return undefined;
-    const want = normKey(key), parent = leafInfo[key] ? leafInfo[key].layer.toLowerCase() : null;
+    const want = normKey(key), parent = leafInfo[key] ? normKey(leafInfo[key].layer) : null;
     let hit;
     Object.keys(obj).forEach(k => { if (hit === undefined && normKey(k) === want) hit = obj[k]; });
     if (hit === undefined && parent !== null) Object.keys(obj).forEach(k => { if (hit === undefined && normKey(k) === parent) hit = obj[k]; });
@@ -689,7 +717,7 @@ const version = "20261202-102500";
     names.forEach(d => {
       const want = normKey(d);
       const leaf = allLeafKeys().find(k => normKey(k) === want);
-      const node = layerTree.find(n => n.name.toLowerCase() === want);
+      const node = layerTree.find(n => normKey(n.name) === want);   // also a layer name with "/" in it
       if (node && (node.hasSubs || !leaf)) found.push(...node.leaves);
       else if (leaf) found.push(leaf);
       else notFound.push(d);
@@ -736,7 +764,7 @@ const version = "20261202-102500";
   function csvToObjects(text) {
     const rows = parseCSVRows(text);
     if (!rows.length) return [];
-    const headers = rows[0].map(h => h.trim());
+    const headers = rows[0].map((h, i) => (i ? h : h.replace(/^\uFEFF/, '')).trim());   // Sheets may start with a BOM
     return rows.slice(1).map(r => {
       const o = {};
       headers.forEach((h, i) => { o[h] = (r[i] || '').trim(); });
@@ -751,14 +779,18 @@ const version = "20261202-102500";
     try {
       const res = await fetch(sheetCsvUrl(cfg.sheet.dataTab));
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = csvToObjects(await res.text()).filter(r => r[F.name]).map(normalizeRow);
+      const raw = csvToObjects(await res.text());
+      resolveCoreFields(raw);
+      const data = raw.filter(r => cellText(r[F.name]).trim()).map(normalizeRow);
       if (!data.length) throw new Error('Empty sheet response');
       return data;
     } catch (e) {
       console.warn('Sheet fetch failed:', e);
       if (cfg.fallbackData && cfg.fallbackData.length) {
         document.getElementById('loading-msg').textContent = S.demoData;
-        return cfg.fallbackData.map(r => normalizeRow(Object.assign({}, r)));
+        const fb = cfg.fallbackData.map(r => Object.assign({}, r));
+        resolveCoreFields(fb);
+        return fb.filter(r => cellText(r[F.name]).trim()).map(normalizeRow);
       }
       throw e;
     }
@@ -777,8 +809,8 @@ const version = "20261202-102500";
         const sub = col(row, mf.sublayer);
         const name = sub ? layer + SEP + sub : layer;
         meta[name] = {
-          description: row[mf.description] || '',
-          source: row[mf.source] || row['Sourcce'] || ''   // 'Sourcce' = typo seen in an existing sheet
+          description: col(row, mf.description),
+          source: col(row, mf.source) || col(row, 'Sourcce')   // 'Sourcce' = typo seen in an existing sheet
         };
       });
       return meta;
@@ -1239,7 +1271,7 @@ const version = "20261202-102500";
   // Rating: "4.6", "4,6", "4.6 ★" or "★ 4.6"; only 0–5 counts.
   function ratingOf(r) {
     if (!F.rating) return NaN;
-    const v = toFloat(String(r[F.rating] || '').trim().replace(/^[^\d]+/, ''));
+    const v = toFloat(cellText(r[F.rating]).trim().replace(/^[^\d]+/, ''));
     return v >= 0 && v <= 5 ? v : NaN;
   }
   function fmtRating(v) { return isNaN(v) ? '' : v.toFixed(1); }
@@ -1253,7 +1285,7 @@ const version = "20261202-102500";
   // Review count: "1234", "1.234", "1,234", "(1234)" or "1.2k".
   function reviewsOf(r) {
     if (!F.reviews) return NaN;
-    const s = String(r[F.reviews] || '').trim();
+    const s = cellText(r[F.reviews]).trim();
     if (!s) return NaN;
     const k = /^\(?\s*(\d+(?:[.,]\d+)?)\s*k\s*\)?$/i.exec(s);
     if (k) return Math.round(parseFloat(k[1].replace(',', '.')) * 1000);
@@ -1288,7 +1320,7 @@ const version = "20261202-102500";
     const sc = cfg.scores || {};
     if (!sc.quality && !sc.popularity) return;
     // Weight m per layer: number, 'auto' (median number of reviews in the layer) or { layerName: …, default: … }.
-    const median = a => { const b = a.slice().sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+    const median = a => { if (!a.length) return 50; const b = a.slice().sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
     const weightFor = items => {
       let w = sc.weight;
       if (w && typeof w === 'object') { const hit = lookupLeaf(w, items.layer); w = hit !== undefined ? hit : w.default; }
@@ -1651,11 +1683,14 @@ const version = "20261202-102500";
   }
 
   function openQr() {
-    const { svg, url } = qrSvg(qrTargetUrl());
+    let svg = '', url = qrTargetUrl();
+    try { ({ svg, url } = qrSvg(url)); }
+    catch (e) { console.warn('QR code failed:', e); }   // the address is still shown as text
     document.getElementById('qr-img').innerHTML = svg;
     document.getElementById('qr-url').textContent = url;
     const dl = document.getElementById('qr-download');
-    dl.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"'));
+    dl.style.display = svg ? '' : 'none';
+    dl.href = svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"')) : '#';
     document.getElementById('qr-modal').classList.add('open');
     document.getElementById('qr-close').focus();
   }
@@ -1706,7 +1741,7 @@ const version = "20261202-102500";
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = `${FONT_SIZE}px '${fontFamily}', sans-serif`;
 
-    // Largest bold size (max 7.5px) at which a number keeps 2px free on each side inside the medium dot
+    // Largest bold size (max 7px) at which a number keeps 2px free on each side inside the medium dot
     // (inner width = diameter minus the 1.5px white border on both sides).
     function numberFontSize(num) {
       const room = 2 * R_NUM - 2 * 1.5 - 2 * 2;
@@ -1912,12 +1947,12 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const q = document.getElementById('search-input').value.toLowerCase();
     const keys = [F.category, F.sublayer, F.name, F.address, F.website, F.remarks, F.status, F.region].filter(Boolean);
     const st = currentStatus();
-    const rows = st ? allData.filter(r => (r[F.status] || '') === st) : allData;
-    baseData = q ? rows.filter(r => keys.some(k => (r[k] || '').toLowerCase().includes(q))) : [...rows];
+    const rows = st ? allData.filter(r => cellText(r[F.status]) === st) : allData;
+    baseData = q ? rows.filter(r => keys.some(k => cellText(r[k]).toLowerCase().includes(q))) : [...rows];
     rangeData = applyRanges(baseData);
     updateRegionOptions();
     const rg = currentRegion();
-    filteredData = rg ? rangeData.filter(r => (r[F.region] || '') === rg) : [...rangeData];
+    filteredData = rg ? rangeData.filter(r => cellText(r[F.region]) === rg) : [...rangeData];
     updateFilterBadge();
   }
 
@@ -1956,7 +1991,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const n = activeFilterCount();
     badge.textContent = n ? S.filtersActive.replace('{n}', n) : '';
     badge.style.display = n ? '' : 'none';
-    document.getElementById('filter-reset').style.display = n ? '' : 'none';
+    const reset = document.getElementById('filter-reset');
+    if (reset) reset.style.display = n ? '' : 'none';
   }
   // The panel is only shown when it has something in it: a rating row, a review row or a visible Region dropdown.
   function updateFilterPanelVisibility() {
@@ -2001,7 +2037,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     if (!sel || !F.region) return;
     const rows = rangeData.filter(r => activeLayers.has(r._lk));
     const counts = new Map();
-    rows.forEach(r => { const v = r[F.region]; if (v) counts.set(v, (counts.get(v) || 0) + 1); });
+    rows.forEach(r => { const v = cellText(r[F.region]).trim(); if (v) counts.set(v, (counts.get(v) || 0) + 1); });
     const values = [...counts.keys()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
     let current = sel.value;
@@ -2028,11 +2064,17 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function currentRegion() { return selectValue('region-select'); }
 
   // The sheet's column header may differ in case ("region" vs "Region"): use the header as it is in the sheet.
-  function resolveFieldName(key) {
-    if (!F[key] || !allData.length) return;
-    const want = String(F[key]).toLowerCase();
-    const actual = Object.keys(allData[0]).find(h => h.toLowerCase() === want);
+  function resolveFieldName(key, rows) {
+    rows = rows || allData;
+    if (!F[key] || !rows.length) return;
+    const want = String(F[key]).trim().toLowerCase();
+    const actual = Object.keys(rows[0]).find(h => h.trim().toLowerCase() === want);
     if (actual) F[key] = actual;
+  }
+  // All columns the map relies on, straight after loading (before rows are filtered on the name column).
+  function resolveCoreFields(rows) {
+    ['category', 'sublayer', 'name', 'lat', 'lon', 'address', 'website', 'remarks', 'id', 'status', 'region']
+      .forEach(k => resolveFieldName(k, rows));
   }
   // Same, but also accepts common alternative headers ("Google rating", "Number of reviews", …).
   const FIELD_ALIASES = {
@@ -2056,7 +2098,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function initFilterSelect(field, selectId, wrapId, allLabel, param) {
     const sel = document.getElementById(selectId);
     if (!sel || !field) return false;
-    const values = [...new Set(allData.map(r => r[field]).filter(Boolean))]
+    const values = [...new Set(allData.map(r => cellText(r[field]).trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
     if (!values.length) return false;
     sel.innerHTML = '';
@@ -2134,6 +2176,20 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const params = new URLSearchParams(window.location.search);
     const raw = params.get('layer') || params.get('layers');
     return raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : null;
+  }
+
+  // A layer name may itself contain a comma ("Bars, pubs"): neighbouring pieces of ?layer= are joined again
+  // when the joined name is a known layer (longest match first).
+  function mergeCommaNames(pieces) {
+    if (!pieces) return null;
+    const out = [];
+    for (let i = 0; i < pieces.length;) {
+      let j = pieces.length;
+      for (; j > i + 1; j--) if (resolveLayerNames([pieces.slice(i, j).join(',')]).found.length) break;
+      out.push(pieces.slice(i, j).join(','));
+      i = j;
+    }
+    return out;
   }
 
   // "all", a list of layer and/or "Layer/Sublayer" names, or a number: the first N layers (with all their sublayers).
@@ -2281,7 +2337,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       detectTableCols();
       initRangeFilters();
 
-      const wanted = getLayersFromURL();
+      const wanted = mergeCommaNames(getLayersFromURL());
       if (wanted) {
         const { found, notFound } = resolveLayerNames(wanted);
         found.forEach(k => activeLayers.add(k));
