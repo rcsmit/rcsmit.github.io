@@ -79,7 +79,7 @@ window.CITYMAP_CITIES = {
     showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
-    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+    // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
     qr: { enabled: true, url: "https://rcsmit.github.io/rome/" },
@@ -173,7 +173,7 @@ window.CITYMAP_CITIES = {
     showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
-    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+    // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
     qr: { enabled: true, url: "https://rcsmit.github.io/berlin/" },
@@ -253,7 +253,7 @@ window.CITYMAP_CITIES = {
     showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
-    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+    // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
     qr: { enabled: true, url: "https://rcsmit.github.io/hamburg/" },
@@ -333,7 +333,7 @@ window.CITYMAP_CITIES = {
     showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
-    defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
+    // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
     qr: { enabled: true, url: "https://rcsmit.github.io/danang/" },
@@ -431,7 +431,7 @@ window.CITYMAP_CITIES = {
     showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: true,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
-    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+    // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
     qr: { enabled: true, url: "https://rcsmit.github.io/chiangmai/" },
@@ -531,7 +531,7 @@ window.CITYMAP_CITIES = {
     showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: true,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
-    defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
+    // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
     qr: { enabled: true, url: "https://rcsmit.github.io/chiangmai/" },
