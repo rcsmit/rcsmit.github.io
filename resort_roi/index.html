@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- version history
 # version : 20261209-155224 - Initial version: holiday resort ROI scenario calculator, based on René's "ROI taboon project" sheet
+# version : 20261209-155901 - Buildings are a cost in year 1; slider for their value at the end of the lease (default 0%); return without interest shown as second figure
 -->
 <html lang="en">
 <head>
@@ -13,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-<script>const current_version = "20261209-155224";</script>
+<script>const current_version = "20261209-155901";</script>
 <style>
   :root {
     --sidebar-w: 330px;
@@ -158,6 +159,7 @@
       <div class="field"><label for="build">Construction cost per m² <output id="build_o"></output></label><input type="range" id="build" min="8000" max="40000" step="500" value="18000"></div>
       <div class="field"><label for="rai">Land surface <output id="rai_o"></output></label><input type="range" id="rai" min="0.5" max="5" step="0.25" value="1.25"></div>
       <div class="field"><label for="lease">Land lease per year <output id="lease_o"></output></label><input type="range" id="lease" min="100000" max="3000000" step="50000" value="1000000"></div>
+      <div class="field"><label for="resid">Buildings' value when the lease ends <output id="resid_o"></output></label><input type="range" id="resid" min="0" max="100" step="5" value="0"></div>
     </fieldset>
 
     <fieldset>
@@ -213,8 +215,9 @@
   </details>
 
   <div class="notes">
-    <p><b>How it works.</b> Year 1 pays the start-up costs (plus the buffer), minus the value of the buildings, which you keep as an asset. Every year you earn rent per bungalow per season and pay running costs, land lease and visa costs. Rents and costs grow with inflation; the land lease stays fixed. The balance earns or costs interest each year.</p>
-    <p><b>Annual return</b> is the yearly growth rate that turns your investment into your investment plus the balance at the end of the horizon.</p>
+    <p><b>How it works.</b> Year 1 pays all start-up costs, buildings included, plus the buffer. Every year you earn rent per bungalow per season and pay running costs, land lease and visa costs. Rents and costs grow with inflation; the land lease stays fixed. The balance earns interest when positive and costs interest when negative.</p>
+    <p><b>Buildings at the end.</b> On leased land the buildings usually go to the landowner when the lease ends, so the default value is 0%. If you can sell or keep them, raise the slider: that value is added at the end of the horizon.</p>
+    <p><b>Annual return</b> is the yearly growth rate that turns your investment into what you have at the end: the balance plus the remaining value of the buildings. The second figure assumes the money you earn is not reinvested (0% interest).</p>
     <p>Based on a real feasibility sheet for a bungalow project in Thailand. Background: <a href="https://rcsmit.medium.com/analyzing-real-estate-investments-considerations-risks-and-roi-assessments-d6d32de7662e" target="_blank" rel="noopener">Analyzing real-estate investments</a>.</p>
   </div>
 </div>
@@ -265,6 +268,7 @@ const SLIDERS = {
   build:  v => fmtB(v),
   rai:    v => `${v} rai`,
   lease:  v => fmtM(v),
+  resid:  v => `${v}% of building cost`,
   opc:    v => `${v}%`,
   over:   v => fmtB(v),
   infl:   v => `${v}%`,
@@ -303,7 +307,7 @@ function read() {
   const i = {
     n: num("n"), m2: num("m2"), build: num("build"), rai: num("rai"), lease: num("lease"),
     seasons: [[num("m_hi"), num("r_hi")], [num("m_mid"), num("r_mid")], [num("m_lo"), num("r_lo")]],
-    opc: num("opc") / 100, over: num("over"), infl: num("infl") / 100, rate: num("rate") / 100,
+    resid: num("resid") / 100, opc: num("opc") / 100, over: num("over"), infl: num("infl") / 100, rate: num("rate") / 100,
     buffer: num("buffer") / 100, years: num("years")
   };
   COSTS.forEach(c => { costUnit[c.k] = num("c_" + c.k); });
@@ -313,7 +317,8 @@ function read() {
 // ---------------------------------------------------------------------------
 // Model
 // ---------------------------------------------------------------------------
-function model(i) {
+function model(i, rateOverride) {
+  const rate = rateOverride === undefined ? i.rate : rateOverride;
   const buildings = i.n * i.m2 * i.build;
   const items = COSTS.reduce((s, c) => s + costUnit[c.k] * c.qty(i), 0);
   const startup = (items + buildings) * (1 + i.buffer);
@@ -326,9 +331,10 @@ function model(i) {
     const running = rent * i.opc;
     const overhead = i.over * g;
     const net = rent - running - overhead - i.lease;
-    balance = y === 1 ? -(startup - buildings) + net : balance * (1 + i.rate) + net;
+    balance = y === 1 ? -startup + net : balance * (1 + rate) + net;
     if (payback === null && balance >= 0) payback = y;
-    const wealth = balance + startup;
+    // what you end up with if you stop after year y: cash balance + what the buildings are still worth + your original stake
+    const wealth = balance + buildings * i.resid + startup;
     const ret = wealth > 0 ? (Math.pow(wealth / startup, 1 / y) - 1) * 100 : null;
     rows.push({ y, rent, running, overhead, lease: i.lease, net, balance, ret });
   }
@@ -345,6 +351,7 @@ function render() {
   Object.entries(SLIDERS).forEach(([id, f]) => { $(id + "_o").textContent = f($(id).value); });
   const i = read();
   const m = model(i);
+  const m0 = model(i, 0);
   const y1 = m.rows[0];
 
   // verdict
@@ -352,7 +359,8 @@ function render() {
     ? `pays itself back in <b>year ${m.payback}</b>`
     : `<b class="neg">does not pay itself back within ${i.years} years</b>`;
   const ret = m.last.ret === null ? `<b class="neg">a loss</b>` : `<b>${m.last.ret.toFixed(1)}% a year</b>`;
-  $("verdict").innerHTML = `With ${i.n} bungalow${i.n === 1 ? "" : "s"} you put in <b>${fmtM(m.startup)}</b>. The resort ${pb}, and over ${i.years} years it returns ${ret}.`;
+  const ret0 = m0.last.ret === null ? "a loss" : `${m0.last.ret.toFixed(1)}%`;
+  $("verdict").innerHTML = `With ${i.n} bungalow${i.n === 1 ? "" : "s"} you put in <b>${fmtM(m.startup)}</b>. The resort ${pb}, and over ${i.years} years it returns ${ret} (${ret0} if the money you earn earns nothing itself).`;
 
   // kpis
   const kpi = (label, value, sub, neg) => `<div class="kpi"><span>${label}</span><b class="${neg ? "neg" : ""}">${value}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
@@ -361,7 +369,8 @@ function render() {
     kpi("Turnover year 1", fmtM(y1.rent), `${fmtM(m.rentPerHouse)} per bungalow`) +
     kpi("Net per year, year 1", fmtM(y1.net), "after all running costs", y1.net < 0) +
     kpi("Payback", m.payback ? `year ${m.payback}` : "not reached", m.payback ? "balance turns positive" : `within ${i.years} years`, !m.payback) +
-    kpi(`Return over ${i.years} yrs`, m.last.ret === null ? "loss" : m.last.ret.toFixed(1) + "%", "per year, compound", m.last.ret === null);
+    kpi(`Return over ${i.years} yrs`, m.last.ret === null ? "loss" : m.last.ret.toFixed(1) + "%",
+        `per year · ${m0.last.ret === null ? "loss" : m0.last.ret.toFixed(1) + "%"} without interest`, m.last.ret === null);
 
   // chart
   const X = m.rows.map(r => r.y);
