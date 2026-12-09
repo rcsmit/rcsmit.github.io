@@ -12,7 +12,8 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | Project | Description |
 |---|---|
 | [cv](https://rcsmit.github.io/cv) | Curriculum Vitae |
-| [portfolio](https://rcsmit.github.io/portfolio) | Design portfolio |
+| [dev_portfolio](https://rcsmit.github.io/dev_portfolio) | Developer portfolio: maps, calculators, dashboards and websites for small businesses |
+| [design_portfolio](https://rcsmit.github.io/design_portfolio) | Design portfolio |
 | [coaching](https://rcsmit.github.io/coaching) | Life & financial coaching (NL) |
 | [hs_analyzer](https://rcsmit.github.io/hs_analyzer) | Handstand analyzer |
 | [disar2](https://rcsmit.github.io/disar2) | Website for DJ Disar Marxin (Didier Salembier) |
