@@ -12,7 +12,9 @@
   - Put a description in double quotes if it contains a comma, otherwise the text after the comma is lost.
   - Folders that are not in `items.csv` show up as "Uncategorized", unless they are listed in `EXCLUDE_DIRS` in `index.html`.
     Folders in `EXCLUDE_DIRS` are hidden on purpose: don't add them to `items.csv`.
-  - After changing `items.csv`, run `python generate_readme.py` and commit the new `README.md` too.
+  - `README.md` is generated from `items.csv`. Keep it up to date yourself: whenever you add, change or remove a project
+    (in `items.csv` or as a folder), run `python generate_readme.py` and commit `README.md` in the same commit.
+    Never ask René to do this.
 - Don't edit old versions or backups (`*_oud`, `*_v1`, `*_v2`, `rome_`, `index_.html`, `* - Copy.html`) unless asked.
 - Don't change `evgeny/`, `luiza/`, `frank/` unless asked.
 
