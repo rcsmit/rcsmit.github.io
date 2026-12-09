@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<!-- version history
+# version : 20261209-155224 - Initial version: holiday resort ROI scenario calculator, based on René's "ROI taboon project" sheet
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holiday resort ROI – scenario calculator</title>
+<meta name="description" content="Lease land, build bungalows, rent them out per season. When does it pay itself back? A scenario calculator with live results and scenario comparison.">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>const current_version = "20261209-155224";</script>
+<style>
+  :root {
+    --sidebar-w: 330px;
+    --toggle-w: 28px;
+    --bg: #f7f4ee;
+    --panel: #fbf9f5;
+    --card: #ffffff;
+    --text: #16181d;
+    --soft: #4f5662;
+    --faint: #5f6672;
+    --line: #e0d9cc;
+    --blue: #1d4fbf;
+    --red: #c3302a;
+    --amber: #b9800f;
+    --tape: #1d1c1f;
+    accent-color: var(--blue);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; height: 100dvh; display: flex; overflow: hidden;
+    font-family: "IBM Plex Sans", "Segoe UI", sans-serif; font-size: 15px; line-height: 1.5; color: var(--text); background: var(--bg);
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection { background: #f2c230; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  a { color: var(--blue); }
+
+  .dymo {
+    display: inline-block; font-family: "Barlow Condensed", sans-serif; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .12em; line-height: 1; color: #f4f3ef; background-color: var(--tape);
+    background-image: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,0) 42%, rgba(0,0,0,.12));
+    padding: .32em .7em .26em; border-radius: 2px;
+    text-shadow: 0 -1px 0 rgba(0,0,0,.55), 0 1px 0 rgba(255,255,255,.2);
+    box-shadow: 0 2px 3px -1px rgba(30,20,10,.35);
+  }
+  .dymo.red { --tape: var(--red); }
+
+  /* ---------- sidebar (collapsible) ---------- */
+  #sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1001; }
+  #sidebar-overlay.hidden { display: none !important; }
+  #sidebar {
+    width: var(--sidebar-w); min-width: var(--sidebar-w); display: flex; flex-direction: column; overflow: visible;
+    position: relative; flex-shrink: 0; z-index: 1002; background: var(--panel); border-right: 1px solid var(--line);
+    transition: width .25s ease, min-width .25s ease;
+  }
+  #sidebar-header, #sidebar-body, #sidebar-footer { overflow: hidden; }
+  #sidebar.collapsed { width: var(--toggle-w); min-width: var(--toggle-w); }
+  #sidebar.collapsed > *:not(#sidebar-toggle) { display: none; }
+  #sidebar-toggle {
+    position: absolute; top: 50%; right: -16px; transform: translateY(-50%); width: 16px; height: 64px;
+    border: 1px solid rgba(0,0,0,.1); border-left: none; border-radius: 0 6px 6px 0; background: var(--tape); color: #fff;
+    font-size: .75rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 1003;
+    box-shadow: 2px 0 6px rgba(0,0,0,.15); transition: background .15s, width .15s;
+  }
+  #sidebar-toggle:hover { background: var(--red); width: 20px; }
+  #sidebar-header { padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+  #sidebar-header h1 { margin: 0 0 6px; font-size: 1.15rem; }
+  #sidebar-header p { margin: 0; color: var(--faint); font-size: .85rem; }
+  #sidebar-body { flex: 1; overflow-y: auto; padding: 8px 20px 20px; }
+  #sidebar-footer { padding: 12px 20px; border-top: 1px solid var(--line); font-size: .8rem; color: var(--faint); }
+
+  fieldset { border: 0; padding: 0; margin: 16px 0 6px; }
+  legend { font-weight: 600; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); margin-bottom: 8px; padding: 0; }
+  .field { margin: 0 0 12px; }
+  .field label { display: flex; justify-content: space-between; gap: 8px; font-size: .88rem; color: var(--text); margin-bottom: 4px; }
+  .field label output { font-weight: 600; white-space: nowrap; }
+  .field input[type=range] { width: 100%; margin: 0; }
+  .season { display: grid; grid-template-columns: 1fr 58px 96px; gap: 6px; align-items: center; margin-bottom: 6px; font-size: .86rem; }
+  .season input { width: 100%; font: inherit; padding: 5px 6px; border: 1px solid #c9c0b0; border-radius: 4px; background: #fff; text-align: right; }
+  .season .hd { font-size: .74rem; color: var(--faint); }
+  details.costs { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  details.costs summary { cursor: pointer; font-weight: 600; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+  .costrow { display: grid; grid-template-columns: 1fr 96px; gap: 6px; align-items: center; margin: 6px 0; font-size: .84rem; }
+  .costrow small { display: block; color: var(--faint); font-size: .74rem; }
+  .costrow input { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid #c9c0b0; border-radius: 4px; background: #fff; text-align: right; }
+  .btnrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  button.b {
+    font: inherit; font-weight: 500; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--text); background: var(--text); color: #fff; cursor: pointer;
+  }
+  button.b.light { background: transparent; color: var(--text); }
+  button.b:hover { background: var(--red); border-color: var(--red); color: #fff; }
+  button.b:disabled { opacity: .45; cursor: not-allowed; background: transparent; color: var(--text); border-color: var(--text); }
+
+  /* ---------- main ---------- */
+  #main { flex: 1; overflow-y: auto; padding: 26px 34px 40px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
+  .top h2 { margin: 0; font-size: clamp(1.1rem, 2.4vw, 1.5rem); }
+  .top .lead { color: var(--soft); margin: 8px 0 0; max-width: 60ch; }
+  .verdict { margin: 18px 0 22px; font-size: 1.18rem; line-height: 1.45; max-width: 62ch; }
+  .verdict b { font-weight: 600; }
+  .verdict .neg { color: var(--red); }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 2px solid var(--text); border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+  .kpi { padding: 14px 14px 12px 0; }
+  .kpi + .kpi { padding-left: 14px; border-left: 1px solid var(--line); }
+  .kpi span { display: block; font-size: .8rem; color: var(--faint); }
+  .kpi b { display: block; font-size: 1.35rem; font-weight: 600; margin-top: 2px; }
+  .kpi em { display: block; font-style: normal; font-size: .78rem; color: var(--faint); margin-top: 2px; }
+  .kpi b.neg { color: var(--red); }
+  .chartbox { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 8px 0; }
+  #chart { width: 100%; height: 420px; }
+  .legendnote { font-size: .82rem; color: var(--faint); margin: 8px 2px 0; }
+  details.table { margin-top: 22px; }
+  details.table summary { cursor: pointer; font-weight: 600; }
+  .tw { overflow-x: auto; margin-top: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; background: var(--card); }
+  th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-weight: 600; color: var(--soft); background: var(--panel); position: sticky; top: 0; }
+  th:first-child, td:first-child { text-align: left; }
+  td.neg { color: var(--red); }
+  tr.be td { background: #fdf3d8; }
+  .notes { margin-top: 26px; font-size: .84rem; color: var(--faint); max-width: 80ch; }
+  .notes p { margin: 0 0 6px; }
+
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0,1fr)); } .kpi:nth-child(4) { border-left: 0; padding-left: 0; } .kpi:nth-child(n+4) { border-top: 1px solid var(--line); } }
+  @media (max-width: 640px) {
+    #sidebar { position: fixed; top: 0; left: 0; bottom: 0; z-index: 1002; box-shadow: 2px 0 20px rgba(0,0,0,.2); }
+    #sidebar-overlay { display: block; }
+    #main { padding: 20px 16px 40px 44px; }
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .kpi:nth-child(n) { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); }
+    .kpi:nth-child(even) { padding-left: 12px; border-left: 1px solid var(--line); }
+    .kpi:nth-child(-n+2) { border-top: 0; }
+    #chart { height: 340px; }
+  }
+</style>
+</head>
+<body>
+<div id="sidebar-overlay"></div>
+
+<aside id="sidebar">
+  <button id="sidebar-toggle" title="Collapse inputs" aria-label="Collapse inputs">&#x25C4;</button>
+  <div id="sidebar-header">
+    <h1>Your scenario</h1>
+    <p>Move the sliders. Everything updates right away.</p>
+  </div>
+  <div id="sidebar-body">
+    <fieldset>
+      <legend>The resort</legend>
+      <div class="field"><label for="n">Bungalows <output id="n_o"></output></label><input type="range" id="n" min="1" max="30" step="1" value="10"></div>
+      <div class="field"><label for="m2">Size per bungalow <output id="m2_o"></output></label><input type="range" id="m2" min="15" max="80" step="1" value="30"></div>
+      <div class="field"><label for="build">Construction cost per m² <output id="build_o"></output></label><input type="range" id="build" min="8000" max="40000" step="500" value="18000"></div>
+      <div class="field"><label for="rai">Land surface <output id="rai_o"></output></label><input type="range" id="rai" min="0.5" max="5" step="0.25" value="1.25"></div>
+      <div class="field"><label for="lease">Land lease per year <output id="lease_o"></output></label><input type="range" id="lease" min="100000" max="3000000" step="50000" value="1000000"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Income per bungalow</legend>
+      <div class="season"><span class="hd">Season</span><span class="hd">Months</span><span class="hd">Rate / month ฿</span></div>
+      <div class="season"><span>High</span><input type="number" id="m_hi" min="0" max="12" value="3"><input type="number" id="r_hi" min="0" step="1000" value="50000"></div>
+      <div class="season"><span>Mid</span><input type="number" id="m_mid" min="0" max="12" value="4"><input type="number" id="r_mid" min="0" step="1000" value="30000"></div>
+      <div class="season"><span>Low</span><input type="number" id="m_lo" min="0" max="12" value="3"><input type="number" id="r_lo" min="0" step="1000" value="25000"></div>
+      <div class="field" style="margin-top:10px"><label for="opc">Running costs, % of rent <output id="opc_o"></output></label><input type="range" id="opc" min="10" max="80" step="1" value="50"></div>
+      <div class="field"><label for="over">Visa and work permit per year <output id="over_o"></output></label><input type="range" id="over" min="0" max="200000" step="1000" value="58000"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Money</legend>
+      <div class="field"><label for="infl">Inflation of rents and costs <output id="infl_o"></output></label><input type="range" id="infl" min="0" max="8" step="0.5" value="3"></div>
+      <div class="field"><label for="rate">Interest on the balance <output id="rate_o"></output></label><input type="range" id="rate" min="0" max="10" step="0.5" value="4"></div>
+      <div class="field"><label for="buffer">Buffer on start-up costs <output id="buffer_o"></output></label><input type="range" id="buffer" min="0" max="50" step="5" value="20"></div>
+      <div class="field"><label for="years">Horizon <output id="years_o"></output></label><input type="range" id="years" min="5" max="30" step="1" value="30"></div>
+    </fieldset>
+
+    <details class="costs">
+      <summary>Start-up costs, item by item</summary>
+      <div id="costlist"></div>
+    </details>
+
+    <div class="btnrow">
+      <button class="b" id="pin">Pin as scenario A</button>
+      <button class="b light" id="unpin" disabled>Remove pin</button>
+      <button class="b light" id="reset">Reset</button>
+    </div>
+  </div>
+  <div id="sidebar-footer">All amounts in Thai baht (฿). A model, not financial advice.</div>
+</aside>
+
+<div id="main">
+  <div class="top">
+    <div>
+      <h2><span class="dymo">Holiday resort ROI</span></h2>
+      <p class="lead">Lease a piece of land, build bungalows, rent them out per season. How much do you need to put in, and when does it pay itself back?</p>
+    </div>
+  </div>
+
+  <p class="verdict" id="verdict"></p>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="chartbox"><div id="chart"></div></div>
+  <p class="legendnote" id="legendnote"></p>
+
+  <details class="table">
+    <summary>Year by year</summary>
+    <div class="tw"><table id="tbl"></table></div>
+  </details>
+
+  <div class="notes">
+    <p><b>How it works.</b> Year 1 pays the start-up costs (plus the buffer), minus the value of the buildings, which you keep as an asset. Every year you earn rent per bungalow per season and pay running costs, land lease and visa costs. Rents and costs grow with inflation; the land lease stays fixed. The balance earns or costs interest each year.</p>
+    <p><b>Annual return</b> is the yearly growth rate that turns your investment into your investment plus the balance at the end of the horizon.</p>
+    <p>Based on a real feasibility sheet for a bungalow project in Thailand. Background: <a href="https://rcsmit.medium.com/analyzing-real-estate-investments-considerations-risks-and-roi-assessments-d6d32de7662e" target="_blank" rel="noopener">Analyzing real-estate investments</a>.</p>
+  </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Sidebar behaviour
+// ---------------------------------------------------------------------------
+const EXPANDED_ON_LOAD_FOR_DESKTOP = true;
+const EXPANDED_ON_LOAD_FOR_MOBILE  = false;
+(function () {
+  const sidebar = document.getElementById("sidebar");
+  const toggle  = document.getElementById("sidebar-toggle");
+  const overlay = document.getElementById("sidebar-overlay");
+  const main    = document.getElementById("main");
+  function collapse() {
+    sidebar.classList.add("collapsed"); document.body.classList.remove("sidebar-open");
+    toggle.innerHTML = "&#x25BA;"; toggle.title = "Expand inputs"; overlay.classList.add("hidden");
+    setTimeout(() => window.Plotly && Plotly.Plots.resize("chart"), 300);
+  }
+  function expand() {
+    sidebar.classList.remove("collapsed"); document.body.classList.add("sidebar-open");
+    toggle.innerHTML = "&#x25C4;"; toggle.title = "Collapse inputs";
+    if (window.innerWidth <= 640) overlay.classList.remove("hidden");
+    setTimeout(() => window.Plotly && Plotly.Plots.resize("chart"), 300);
+  }
+  const isMobile = window.innerWidth <= 640;
+  if (isMobile ? !EXPANDED_ON_LOAD_FOR_MOBILE : !EXPANDED_ON_LOAD_FOR_DESKTOP) collapse(); else expand();
+  toggle.addEventListener("click", e => { e.stopPropagation(); sidebar.classList.contains("collapsed") ? expand() : collapse(); });
+  overlay.addEventListener("click", collapse);
+  main.addEventListener("click", () => { if (window.innerWidth <= 640 && !sidebar.classList.contains("collapsed")) collapse(); });
+})();
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const fmtB = v => "฿" + Math.round(v).toLocaleString("en-US");
+const fmtM = v => {
+  const a = Math.abs(v), s = v < 0 ? "−" : "";
+  if (a >= 1e6) return s + "฿" + (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + "M";
+  if (a >= 1e3) return s + "฿" + Math.round(a / 1e3) + "k";
+  return s + "฿" + Math.round(a);
+};
+const SLIDERS = {
+  n:      v => `${v}`,
+  m2:     v => `${v} m²`,
+  build:  v => fmtB(v),
+  rai:    v => `${v} rai`,
+  lease:  v => fmtM(v),
+  opc:    v => `${v}%`,
+  over:   v => fmtB(v),
+  infl:   v => `${v}%`,
+  rate:   v => `${v}%`,
+  buffer: v => `${v}%`,
+  years:  v => `${v} years`
+};
+const DEFAULTS = {};
+document.querySelectorAll("#sidebar input").forEach(el => { DEFAULTS[el.id] = el.value; });
+
+// Start-up cost items. qty: a number, or a function of the inputs.
+const COSTS = [
+  { k: "contract",   name: "Lease contract",               unit: 30000,  qty: () => 1 },
+  { k: "dd",         name: "Due diligence",                unit: 20000,  qty: () => 1 },
+  { k: "landoffice", name: "Land office",                  unit: 10000,  qty: () => 4,  note: "per person / parcel" },
+  { k: "survey",     name: "Land survey",                  unit: 15000,  qty: () => 1 },
+  { k: "road",       name: "Road",                         unit: 450000, qty: () => 1 },
+  { k: "water",      name: "Water wells",                  unit: 180000, qty: i => Math.ceil(i.n / 3), note: "one well per 3 bungalows" },
+  { k: "permit",     name: "Building permit",              unit: 20000,  qty: i => i.n, note: "per bungalow" },
+  { k: "bluebook",   name: "Blue book",                    unit: 9000,   qty: i => i.n, note: "per bungalow" },
+  { k: "pea",        name: "Apply for electricity (PEA)",  unit: 8000,   qty: () => 1 },
+  { k: "license",    name: "Bungalow licence",             unit: 20000,  qty: () => 1 },
+  { k: "elec",       name: "Electricity network",          unit: 1000000,qty: () => 1 },
+  { k: "landscape",  name: "Landscaping",                  unit: 100000, qty: () => 1 },
+  { k: "contour",    name: "Contour survey",               unit: 15000,  qty: i => i.rai, note: "per rai" },
+  { k: "company",    name: "Company, bank and paperwork",  unit: 88500,  qty: () => 1, note: "set-up, partner, loan and lease registration" }
+];
+const costUnit = {};
+$("costlist").innerHTML = COSTS.map(c => `
+  <div class="costrow"><label for="c_${c.k}">${c.name}${c.note ? `<small>${c.note}</small>` : ""}</label>
+  <input type="number" id="c_${c.k}" min="0" step="1000" value="${c.unit}" aria-label="${c.name}, price per unit"></div>`).join("");
+COSTS.forEach(c => { costUnit[c.k] = c.unit; DEFAULTS["c_" + c.k] = String(c.unit); });
+
+function read() {
+  const num = id => parseFloat($(id).value) || 0;
+  const i = {
+    n: num("n"), m2: num("m2"), build: num("build"), rai: num("rai"), lease: num("lease"),
+    seasons: [[num("m_hi"), num("r_hi")], [num("m_mid"), num("r_mid")], [num("m_lo"), num("r_lo")]],
+    opc: num("opc") / 100, over: num("over"), infl: num("infl") / 100, rate: num("rate") / 100,
+    buffer: num("buffer") / 100, years: num("years")
+  };
+  COSTS.forEach(c => { costUnit[c.k] = num("c_" + c.k); });
+  return i;
+}
+
+// ---------------------------------------------------------------------------
+// Model
+// ---------------------------------------------------------------------------
+function model(i) {
+  const buildings = i.n * i.m2 * i.build;
+  const items = COSTS.reduce((s, c) => s + costUnit[c.k] * c.qty(i), 0);
+  const startup = (items + buildings) * (1 + i.buffer);
+  const rentPerHouse = i.seasons.reduce((s, [m, r]) => s + m * r, 0);
+  const rows = [];
+  let balance = 0, payback = null;
+  for (let y = 1; y <= i.years; y++) {
+    const g = Math.pow(1 + i.infl, y - 1);
+    const rent = i.n * rentPerHouse * g;
+    const running = rent * i.opc;
+    const overhead = i.over * g;
+    const net = rent - running - overhead - i.lease;
+    balance = y === 1 ? -(startup - buildings) + net : balance * (1 + i.rate) + net;
+    if (payback === null && balance >= 0) payback = y;
+    const wealth = balance + startup;
+    const ret = wealth > 0 ? (Math.pow(wealth / startup, 1 / y) - 1) * 100 : null;
+    rows.push({ y, rent, running, overhead, lease: i.lease, net, balance, ret });
+  }
+  const last = rows[rows.length - 1];
+  return { startup, buildings, items, rentPerHouse, rows, payback, last };
+}
+
+// ---------------------------------------------------------------------------
+// Render
+// ---------------------------------------------------------------------------
+let pinned = null;
+
+function render() {
+  Object.entries(SLIDERS).forEach(([id, f]) => { $(id + "_o").textContent = f($(id).value); });
+  const i = read();
+  const m = model(i);
+  const y1 = m.rows[0];
+
+  // verdict
+  const pb = m.payback
+    ? `pays itself back in <b>year ${m.payback}</b>`
+    : `<b class="neg">does not pay itself back within ${i.years} years</b>`;
+  const ret = m.last.ret === null ? `<b class="neg">a loss</b>` : `<b>${m.last.ret.toFixed(1)}% a year</b>`;
+  $("verdict").innerHTML = `With ${i.n} bungalow${i.n === 1 ? "" : "s"} you put in <b>${fmtM(m.startup)}</b>. The resort ${pb}, and over ${i.years} years it returns ${ret}.`;
+
+  // kpis
+  const kpi = (label, value, sub, neg) => `<div class="kpi"><span>${label}</span><b class="${neg ? "neg" : ""}">${value}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+  $("kpis").innerHTML =
+    kpi("Start-up investment", fmtM(m.startup), `incl. ${Math.round(i.buffer * 100)}% buffer`) +
+    kpi("Turnover year 1", fmtM(y1.rent), `${fmtM(m.rentPerHouse)} per bungalow`) +
+    kpi("Net per year, year 1", fmtM(y1.net), "after all running costs", y1.net < 0) +
+    kpi("Payback", m.payback ? `year ${m.payback}` : "not reached", m.payback ? "balance turns positive" : `within ${i.years} years`, !m.payback) +
+    kpi(`Return over ${i.years} yrs`, m.last.ret === null ? "loss" : m.last.ret.toFixed(1) + "%", "per year, compound", m.last.ret === null);
+
+  // chart
+  const X = m.rows.map(r => r.y);
+  const traces = [
+    { type: "bar", name: "Net result per year", x: X, y: m.rows.map(r => r.net),
+      marker: { color: m.rows.map(r => r.net >= 0 ? "rgba(29,79,191,.28)" : "rgba(195,48,42,.35)") },
+      hovertemplate: "Year %{x}<br>Net: ฿%{y:,.0f}<extra></extra>" },
+    { type: "scatter", mode: "lines", name: "Balance (this scenario)", x: X, y: m.rows.map(r => r.balance),
+      line: { color: "#16181d", width: 3 }, hovertemplate: "Year %{x}<br>Balance: ฿%{y:,.0f}<extra></extra>" }
+  ];
+  if (pinned) {
+    traces.push({ type: "scatter", mode: "lines", name: "Balance (scenario A)", x: pinned.rows.map(r => r.y), y: pinned.rows.map(r => r.balance),
+      line: { color: "#c3302a", width: 2, dash: "dash" }, hovertemplate: "Year %{x}<br>Scenario A: ฿%{y:,.0f}<extra></extra>" });
+  }
+  const shapes = [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#8a8f98", width: 1 } }];
+  const annotations = [];
+  if (m.payback) {
+    shapes.push({ type: "line", x0: m.payback, x1: m.payback, yref: "paper", y0: 0, y1: 1, line: { color: "#b9800f", width: 1.5, dash: "dot" } });
+    annotations.push({ x: m.payback, yref: "paper", y: 1, text: `payback year ${m.payback}`, showarrow: false, xanchor: "left", xshift: 6, yanchor: "top",
+      font: { size: 12, color: "#8a5a12" } });
+  }
+  Plotly.react("chart", traces, {
+    margin: { l: 70, r: 16, t: 16, b: 44 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff",
+    font: { family: "IBM Plex Sans, sans-serif", size: 12, color: "#4f5662" },
+    xaxis: { title: "Year", dtick: i.years > 15 ? 5 : 1, gridcolor: "#efebe3", zeroline: false },
+    yaxis: { tickprefix: "฿", tickformat: "~s", gridcolor: "#efebe3", zeroline: false },
+    legend: { orientation: "h", y: -0.18 }, hovermode: "x unified", shapes, annotations, bargap: .25
+  }, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] });
+  $("legendnote").textContent = pinned
+    ? `Dashed red: scenario A, pinned at ${fmtM(pinned.startup)} investment, payback ${pinned.payback ? "year " + pinned.payback : "not reached"}.`
+    : "Tip: pin this scenario, then change a slider to compare.";
+
+  // table
+  const td = v => `<td class="${v < 0 ? "neg" : ""}">${fmtB(v)}</td>`;
+  $("tbl").innerHTML = `<thead><tr><th>Year</th><th>Rent</th><th>Running costs</th><th>Visa, permit</th><th>Land lease</th><th>Net</th><th>Balance</th><th>Return / yr</th></tr></thead><tbody>` +
+    m.rows.map(r => `<tr class="${r.y === m.payback ? "be" : ""}"><td>${r.y}</td>${td(r.rent)}${td(-r.running)}${td(-r.overhead)}${td(-r.lease)}${td(r.net)}${td(r.balance)}<td>${r.ret === null ? "–" : r.ret.toFixed(1) + "%"}</td></tr>`).join("") + "</tbody>";
+
+  render.last = m;
+}
+
+document.querySelectorAll("#sidebar input").forEach(el => el.addEventListener("input", render));
+$("pin").addEventListener("click", () => {
+  pinned = render.last; $("unpin").disabled = false; $("pin").textContent = "Pin again as A"; render();
+});
+$("unpin").addEventListener("click", () => {
+  pinned = null; $("unpin").disabled = true; $("pin").textContent = "Pin as scenario A"; render();
+});
+$("reset").addEventListener("click", () => {
+  Object.entries(DEFAULTS).forEach(([id, v]) => { if ($(id)) $(id).value = v; }); render();
+});
+
+if (window.Plotly) render();
+else {
+  document.getElementById("chart").innerHTML = '<p style="padding:20px;color:#c3302a">The chart library could not load. Check your connection and reload.</p>';
+  try { render(); } catch (e) { console.warn(e); }
+}
+</script>
+</body>
+</html>

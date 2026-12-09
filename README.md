@@ -133,6 +133,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [forum_romanum](https://rcsmit.github.io/forum_romanum) | Walk through old and current Forum Romanum |
 | [chat_analyzer](https://rcsmit.github.io/chat_analyzer) | Analyze whatsapp chats |
 | [tools](https://rcsmit.github.io/tools) | Small tools: QR generator, color match, Claude history |
+| [resort_roi](https://rcsmit.github.io/resort_roi) | Holiday resort ROI: scenario calculator for a bungalow project on leased land |
 
 ---
 
