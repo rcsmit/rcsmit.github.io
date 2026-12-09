@@ -4,3 +4,22 @@
 - ALWAYS commit and push to `master`. Never to `main`.
 - Never create feature branches or pull requests. Commit directly to `master`.
 - If a `main` branch exists or is checked out, switch to `master` before committing.
+
+## Repo structure
+- Each project is its own folder with `index.html` + `favicon.ico`, served at https://rcsmit.github.io/<folder>.
+- The start page (`index.html`) builds its project list from `items.csv` (columns: `category,directory,description`).
+  - New project? Add a row to `items.csv` in an existing category.
+  - Put a description in double quotes if it contains a comma, otherwise the text after the comma is lost.
+  - Folders that are not in `items.csv` show up as "Uncategorized", unless they are listed in `EXCLUDE_DIRS` in `index.html`.
+    Folders in `EXCLUDE_DIRS` are hidden on purpose: don't add them to `items.csv`.
+- Don't edit old versions or backups (`*_oud`, `*_v1`, `*_v2`, `rome_`, `index_.html`, `* - Copy.html`) unless asked.
+- Don't change `evgeny/`, `luiza/`, `frank/` unless asked.
+
+## HTML rules
+- Single self-contained file per page (HTML + CSS + JS), no build step.
+- Always in `<head>`: `<link rel="icon" type="image/x-icon" href="favicon.ico">`
+- Top of every file: `const version = "yyyymmdd-hhmmss";` (current datetime). Never show it in the UI.
+- Plotly: load from `https://cdn.plot.ly/plotly-2.35.2.min.js`. Never inline Plotly.
+- Avoid green in designs.
+- Deliver complete, working code: no placeholders, no "rest stays the same".
+- Check for console errors before finishing.
