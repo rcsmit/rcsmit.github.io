@@ -6,6 +6,7 @@
 # version : 20261209-145056 - Polish: no eyebrow label, problem-to-tool list for small businesses, separate about block, readable contrast, themed selection/focus/scrollbar, SVG chevrons
 # version : 20261209-145813 - New visual world: workshop pegboard with Dymo labels, job tickets on a rail, screenshots on hooks, inventory sheet archive
 # version : 20261209-153213 - Calmer: drop pegboard, tickets, hooks and clipboard; keep straight Dymo labels as the one signature on a warm paper page
+# version : 20261209-153437 - Remove the 'Everything, by year' archive section
 -->
 <html lang="en">
 <head>
@@ -17,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
-<script>const current_version = "20261209-153213";</script>
+<script>const current_version = "20261209-153437";</script>
 <style>
   :root {
     --text: #16181d;
@@ -131,35 +132,6 @@
   .apps em { font-style: normal; color: var(--faint); font-size: .85rem; grid-row: 1; grid-column: 2; }
   .note { color: var(--faint); font-size: .9rem; margin-top: 18px; }
 
-  /* archive */
-  .tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 8px; }
-  .tools input, .tools select {
-    font: inherit; padding: 10px 14px; border: 1px solid #b9b0a2; border-radius: 6px; color: var(--text); background: #fffdf8;
-  }
-  .tools input { flex: 1 1 260px; }
-  .tools input::placeholder { color: var(--faint); }
-  .tools input:focus-visible, .tools select:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; border-color: transparent; }
-  .count { color: var(--faint); font-size: .9rem; margin: 6px 0 18px; }
-  details.year { border-top: 1px solid var(--line); }
-  details.year > summary {
-    list-style: none; cursor: pointer; padding: 16px 0; display: flex; align-items: center; gap: 12px; font-size: 1.1rem; font-weight: 600;
-  }
-  details.year > summary::-webkit-details-marker { display: none; }
-  details.year > summary svg { width: 14px; height: 14px; color: var(--faint); transition: transform .2s ease; flex: none; }
-  details.year[open] > summary svg { transform: rotate(90deg); }
-  details.year > summary small { color: var(--faint); font-weight: 400; font-size: .88rem; }
-  details.year > summary .dymo { font-size: .95rem; }
-  details.year > summary:hover .dymo { --tape: var(--tape-red); }
-  details.year .rows { padding: 0 0 18px 26px; }
-  .rows a { display: grid; grid-template-columns: 220px 1fr 70px; gap: 16px; padding: 7px 0; text-decoration: none; color: inherit; border-bottom: 1px dotted var(--line); }
-  .rows a:last-child { border-bottom: 0; }
-  .rows a:hover .n { color: var(--blue); text-decoration: underline; }
-  .rows .n { font-weight: 500; }
-  .rows .d { color: var(--soft); font-size: .93rem; }
-  .rows .s { color: var(--faint); font-size: .82rem; text-align: right; white-space: nowrap; }
-  .rows .s i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
-  mark { background: #fde7a6; color: inherit; }
-  .none { color: var(--soft); padding: 20px 0; }
 
   /* contact */
   .contact { padding: 72px 0 48px; }
@@ -174,8 +146,6 @@
     .needs .problem { grid-column: 1 / -1; margin-bottom: 4px; }
     .work { grid-template-columns: 1fr 1fr; }
     .apps { grid-template-columns: 1fr; }
-    .rows a { grid-template-columns: 1fr 64px; }
-    .rows .d { grid-column: 1 / -1; grid-row: 2; }
   }
   @media (max-width: 560px) {
     body { font-size: 16px; }
@@ -186,7 +156,6 @@
     .work { grid-template-columns: 1fr; }
     .about { grid-template-columns: 1fr; gap: 20px; }
     .about img { width: 120px; height: 150px; }
-    details.year .rows { padding-left: 0; }
   }
 </style>
 </head>
@@ -198,7 +167,6 @@
     <nav>
       <a href="#work">Work</a>
       <a href="#about">About</a>
-      <a href="#archive">All projects</a>
       <a href="#contact">Contact</a>
     </nav>
   </header>
@@ -258,24 +226,6 @@
   </div>
 </section>
 
-<section class="section" id="archive">
-  <div class="wrap">
-    <h2 class="dymo">Everything, by year</h2>
-    <p class="lead">The full list, newest first. Click a year to open it. Also as a <a href="../timeline/">timeline</a>.</p>
-    <div class="tools">
-      <input id="q" type="search" placeholder="Search, for example map, tax, weather, Chiang Mai" autocomplete="off" aria-label="Search projects">
-      <select id="src" aria-label="Filter by source">
-        <option value="all">All sources</option>
-        <option value="web">Websites and browser tools</option>
-        <option value="py">Python / Streamlit apps</option>
-        <option value="covid">COVID and health data</option>
-      </select>
-    </div>
-    <div class="count" id="count" aria-live="polite"></div>
-    <div id="years"></div>
-  </div>
-</section>
-
 <div class="wrap">
   <section class="contact" id="contact">
     <h2><span class="dymo">What's the tool</span><br><span class="dymo red" style="margin-top:10px">you keep putting off?</span></h2>
@@ -327,7 +277,6 @@ const title = n => NICE[n] || n;
 const byName = n => P.find(p => p.n === n);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const link = p => `<a href="${p.u}" target="_blank" rel="noopener">${esc(title(p.n))}</a>`;
-const CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 // mail
 const mailHref = "mailto:" + EMAIL + "?subject=" + encodeURIComponent("Project request") +
@@ -382,42 +331,6 @@ const APPS = ["Covid dashboard", "Inkomstenbelasting", "Waiting times", "Life Ex
 document.getElementById("apps").innerHTML = APPS.map(byName).filter(Boolean).map(p => `
   <a href="${p.u}" target="_blank" rel="noopener"><b>${esc(p.n)}</b><em>${p.y.slice(0, 4)}</em><span>${esc(p.d)}</span></a>`).join("");
 
-// archive grouped by year
-const state = { q: "", src: "all" };
-function hl(text) {
-  const t = esc(text), q = state.q.trim();
-  if (!q) return t;
-  const re = new RegExp("(" + esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
-  return t.replace(re, "<mark>$1</mark>");
-}
-function renderArchive() {
-  const q = state.q.trim().toLowerCase();
-  const list = P.filter(p => (state.src === "all" || p.s === state.src) &&
-    (!q || (title(p.n) + " " + p.n + " " + p.d + " " + p.t).toLowerCase().includes(q)))
-    .sort((a, b) => b.y.localeCompare(a.y));
-  document.getElementById("count").textContent = `${list.length} of ${P.length} projects`;
-  if (!list.length) {
-    document.getElementById("years").innerHTML = `<p class="none">Nothing found. Maybe that's the thing I should build for you? <a href="${mailHref}">Let me know</a>.</p>`;
-    return;
-  }
-  const years = {};
-  list.forEach(p => (years[p.y.slice(0, 4)] = years[p.y.slice(0, 4)] || []).push(p));
-  const keys = Object.keys(years).sort().reverse();
-  const openAll = q || state.src !== "all";
-  document.getElementById("years").innerHTML = keys.map((y, i) => `
-    <details class="year"${openAll || i === 0 ? " open" : ""}>
-      <summary>${CHEVRON}<span class="dymo">${y}</span><small>${years[y].length} project${years[y].length === 1 ? "" : "s"}</small></summary>
-      <div class="rows">${years[y].map(p => `
-        <a href="${p.u}" target="_blank" rel="noopener">
-          <span class="n">${hl(title(p.n))}</span>
-          <span class="d">${hl(p.d)}</span>
-          <span class="s"><i style="background:${SRC[p.s].c}"></i>${SRC[p.s].label}</span>
-        </a>`).join("")}</div>
-    </details>`).join("");
-}
-document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; renderArchive(); });
-document.getElementById("src").addEventListener("change", e => { state.src = e.target.value; renderArchive(); });
-renderArchive();
 </script>
 </body>
 </html>
