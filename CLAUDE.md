@@ -9,6 +9,7 @@
 - Each project is its own folder with `index.html` + `favicon.ico`, served at https://rcsmit.github.io/<folder>.
 - The start page (`index.html`) builds its project list from `items.csv` (columns: `category,directory,description`).
   - New project? Add a row to `items.csv` in an existing category.
+    If it is not clear which category fits, ask René before adding the row. Don't guess, and don't create a new category without asking.
   - Put a description in double quotes if it contains a comma, otherwise the text after the comma is lost.
   - Folders that are not in `items.csv` show up as "Uncategorized", unless they are listed in `EXCLUDE_DIRS` in `index.html`.
     Folders in `EXCLUDE_DIRS` are hidden on purpose: don't add them to `items.csv`.
