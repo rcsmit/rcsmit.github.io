@@ -22,8 +22,9 @@ version history
 # version : 20261006-131000 - sanitizeInstagramUrl also handles urls with an account name (instagram.com/<username>/reel/<id>/); fallback always ends with a slash
 # version : 20261006-132000 - Row id shown above each post; switch off with SHOW_IDS = false in the config block
 # version : 20261009-134500 - Search bar (collection, caption_in_video, caption, tags, user; all collections, all words must match) and QR code dialog for the current url incl. deeplink (PNG download, copy link)
+# version : 20261210-124600 - Subcategory support: second chip row per collection, search includes subcategory, new deeplinks ?coll=<collection>&subcat=<subcategory>; old bare links (?bailout) still work and also match subcategories and old category names (legacy alias map); names compared as slugs (case, spaces, & and _ ignored); "_" shown as " & " in chip labels
 -->
-<script>const current_version = "20261009-134500";</script>
+<script>const current_version = "20261210-124600";</script>
 <style>
   :root{
     --ig-black:#0a0a0a;
@@ -84,6 +85,10 @@ version history
   .chip.active{ background:var(--ig-black); color:#fff; border-color:var(--ig-black); }
   .chip .count{ opacity:.55; font-weight:500; margin-left:4px; }
   .chip.active .count{ opacity:.8; }
+  .subchip-row{ padding-top:0; }
+  .subchip-row:empty{ display:none; }
+  .chip.sub{ padding:5px 12px; font-size:12px; font-weight:500; background:#f2f2f2; }
+  .chip.sub.active{ background:#515bd4; color:#fff; border-color:#515bd4; }
 
   main{ max-width:600px; margin:0 auto; padding:20px; min-height:60vh; }
 
@@ -185,6 +190,7 @@ version history
     <div id="search-info"></div>
   </div>
   <div class="chip-row" id="chip-row"></div>
+  <div class="chip-row subchip-row" id="subchip-row"></div>
 </header>
 
 <main>
@@ -229,10 +235,30 @@ const FALLBACK_ROWS = [
   { id:"3", collection:"demo", url:"https://www.instagram.com/reel/C1a2B3c4D5g/", date_added:"2026-06-03T10:00:00+00:00", added_by:"rene", caption:"Chiang Mai community circle", caption_in_video:"", user:"rene", tags:"community,chiangmai", type:"reel", status:"active" },
 ];
 
+/* Category names may use "_" instead of "&" (e.g. entries_exits); chip labels show it as " & " */
+const UNDERSCORE_LABEL = " & ";
+
+/* Old category names (before the 20261210 re-categorisation) so existing links like ?schoulders keep working.
+   Keys and values are compared as slugs, so spelling of & / _ / spaces doesn't matter. */
+const LEGACY_ALIASES = {
+  "schoulders": ["shoulders", ""], "shoulderopening": ["shoulders", "mobility"], "shoudermobility": ["shoulders", "mobility"],
+  "shoulderstrenght": ["shoulders", "strength"], "upper_body_strength": ["shoulders", "strength"], "pikepushup": ["shoulders", "strength"],
+  "stacking": ["shoulders", "position"],
+  "nerves": ["wrists_hands", "wrists"], "hands": ["wrists_hands", "hands"],
+  "gaze": ["technique", "body_awareness"], "anatomy": ["technique", "body_awareness"], "breathing": ["technique", "breathing_core"],
+  "uddiyana_bandha": ["technique", "breathing_core"], "hold": ["technique", "balance"],
+  "entries": ["entries_exits", "various_entries"], "entry": ["entries_exits", "various_entries"], "tuckentries": ["entries_exits", "tuck"],
+  "straddle_entry": ["entries_exits", "straddle_press"], "straddle_press": ["entries_exits", "straddle_press"], "pressup": ["entries_exits", "straddle_press"],
+  "hipflexors": ["training", "flexibility"], "spotting": ["training", "partner_spotting"],
+  "proces": ["mindset", "process"], "learning": ["mindset", "process"], "nervous_system": ["mindset", "fear_nervous_system"],
+  "fun": ["humor_demo", ""], "records": ["humor_demo", "demo"], "unsorted": ["", ""]
+};
+
 let ALL_ROWS = [];
 let ACTIVE_COLLECTION = null;
+let ACTIVE_SUBCAT = null;   /* null = all subcategories of the active collection */
 let SEARCH_QUERY = "";
-const SEARCH_FIELDS = ["collection", "caption_in_video", "caption", "tags", "user", "added_by"];
+const SEARCH_FIELDS = ["collection", "subcategory", "caption_in_video", "caption", "tags", "user", "added_by"];
 let feedObserver = null;
 let anyEmbedMeasured = false;
 let renderGeneration = 0;
@@ -304,23 +330,75 @@ async function loadRows() {
 
 /* ---------------------------------------------------------------------- *
  * Deep link handling                                                      *
- * index.html?berlin            -> collection "berlin"                     *
- * index.html?collection=berlin -> also works                              *
+ * index.html?coll=entries_exits&subcat=bailout -> collection + subcat    *
+ * index.html?coll=entries_exits                -> whole collection       *
+ * index.html?collection=entries_exits          -> also works             *
+ * index.html?bailout   (old style, bare name)  -> collection, else       *
+ *                       subcategory, else old category name (aliases)    *
  * ---------------------------------------------------------------------- */
-function getCollectionFromURL() {
+function slug(s) {
+  return (s || "").toString().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+function displayName(s) {
+  return (s || "").replace(/\s*_\s*/g, UNDERSCORE_LABEL);
+}
+
+function getLinkFromURL() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("collection")) return params.get("collection");
+  const coll = params.get("coll") || params.get("collection");
+  const subcat = params.get("subcat") || params.get("subcategory");
+  if (coll || subcat) return { coll: coll || "", subcat: subcat || "", bare: "" };
 
   const raw = window.location.search.replace(/^\?/, "");
   if (!raw) return null;
   const firstPart = raw.split("&")[0].split("=")[0];
-  return firstPart ? decodeURIComponent(firstPart) : null;
+  return firstPart ? { coll: "", subcat: "", bare: decodeURIComponent(firstPart) } : null;
 }
 
-function setCollectionInURL(collection) {
+/* Turn a link (slugs or real names) into the real collection / subcategory names present in the sheet */
+function resolveLink(link) {
+  if (!link) return { coll: null, subcat: null };
+  const findColl = (s) => s ? (collectionsList().find(c => slug(c) === slug(s)) || null) : null;
+  const findSub = (s, inColl) => {
+    if (!s) return null;
+    const row = ALL_ROWS.find(r => slug(r.subcategory) === slug(s) && (!inColl || r.collection === inColl));
+    return row ? row : null;
+  };
+
+  if (link.bare) {
+    const c = findColl(link.bare);
+    if (c) return { coll: c, subcat: null };
+    const r = findSub(link.bare, null);
+    if (r) return { coll: r.collection, subcat: r.subcategory };
+    const alias = LEGACY_ALIASES[slug(link.bare)];
+    if (alias) return resolveLink({ coll: alias[0], subcat: alias[1], bare: "" });
+    return { coll: null, subcat: null };
+  }
+
+  let coll = findColl(link.coll);
+  let subcat = null;
+  if (link.subcat) {
+    const r = findSub(link.subcat, coll);
+    if (r) { coll = r.collection; subcat = r.subcategory; }
+  }
+  return { coll, subcat };
+}
+
+function setCollectionInURL(collection, subcat) {
   const url = new URL(window.location.href);
-  url.search = collection ? "?" + encodeURIComponent(collection) : "";
+  if (!collection) url.search = "";
+  else url.search = "?coll=" + encodeURIComponent(slug(collection)) + (subcat ? "&subcat=" + encodeURIComponent(slug(subcat)) : "");
   window.history.replaceState(null, "", url);
+}
+
+function collectionsList() {
+  return [...new Set(ALL_ROWS.map(r => r.collection).filter(Boolean))].sort();
+}
+
+function isVisible(r) {
+  return (r.status || "active").toLowerCase() !== "hidden";
 }
 
 /* ---------------------------------------------------------------------- *
@@ -375,9 +453,10 @@ function rowMatches(row, terms) {
 function activeRows() {
   const terms = searchTerms();
   const filtered = ALL_ROWS.filter(r => {
-    if ((r.status || "active").toLowerCase() === "hidden") return false;
+    if (!isVisible(r)) return false;
     if (terms.length) return rowMatches(r, terms);
-    return !ACTIVE_COLLECTION || r.collection === ACTIVE_COLLECTION;
+    if (ACTIVE_COLLECTION && r.collection !== ACTIVE_COLLECTION) return false;
+    return !ACTIVE_SUBCAT || r.subcategory === ACTIVE_SUBCAT;
   });
   return dedupeRows(filtered);
 }
@@ -387,23 +466,54 @@ function activeRows() {
  * ---------------------------------------------------------------------- */
 function renderChips() {
   const chipRow = document.getElementById("chip-row");
-  const collections = [...new Set(ALL_ROWS.map(r => r.collection).filter(Boolean))].sort();
-  const countFor = (c) => ALL_ROWS.filter(r => r.collection === c && (r.status || "active").toLowerCase() !== "hidden").length;
+  const collections = collectionsList();
+  const countFor = (c) => ALL_ROWS.filter(r => r.collection === c && isVisible(r)).length;
+  const searching = !!SEARCH_QUERY.trim();
 
   chipRow.innerHTML = "";
   collections.forEach(c => {
     const chip = document.createElement("button");
-    chip.className = "chip" + (!SEARCH_QUERY.trim() && c === ACTIVE_COLLECTION ? " active" : "");
-    chip.innerHTML = `${escapeHTML(c)}<span class="count">${countFor(c)}</span>`;
+    chip.className = "chip" + (!searching && c === ACTIVE_COLLECTION ? " active" : "");
+    chip.innerHTML = `${escapeHTML(displayName(c))}<span class="count">${countFor(c)}</span>`;
     chip.addEventListener("click", () => {
       ACTIVE_COLLECTION = c;
+      ACTIVE_SUBCAT = null;
       setSearch("", true);
-      setCollectionInURL(c);
+      setCollectionInURL(c, null);
       renderChips();
       renderFeed();
     });
     chipRow.appendChild(chip);
   });
+
+  renderSubChips(searching);
+}
+
+/* Second row: the subcategories of the active collection (hidden while searching or when there are none) */
+function renderSubChips(searching) {
+  const row = document.getElementById("subchip-row");
+  row.innerHTML = "";
+  if (searching || !ACTIVE_COLLECTION) return;
+
+  const inColl = ALL_ROWS.filter(r => r.collection === ACTIVE_COLLECTION && isVisible(r));
+  const subs = [...new Set(inColl.map(r => r.subcategory).filter(Boolean))].sort();
+  if (!subs.length) return;
+
+  const make = (label, value, count) => {
+    const chip = document.createElement("button");
+    chip.className = "chip sub" + (value === ACTIVE_SUBCAT ? " active" : "");
+    chip.innerHTML = `${escapeHTML(label)}<span class="count">${count}</span>`;
+    chip.addEventListener("click", () => {
+      ACTIVE_SUBCAT = value;
+      setCollectionInURL(ACTIVE_COLLECTION, value);
+      renderChips();
+      renderFeed();
+    });
+    row.appendChild(chip);
+  };
+
+  make("all", null, inColl.length);
+  subs.forEach(s => make(displayName(s), s, inColl.filter(r => r.subcategory === s).length));
 }
 
 function renderFeed() {
@@ -440,8 +550,12 @@ function renderFeed() {
     card.className = "post-card";
     card.dataset.url = row.url;
     const rowId = row.id || row.reel_id || "";
+    /* While searching show collection / subcategory; otherwise only the subcategory when "all" is selected */
+    const where = searching
+      ? [row.collection, row.subcategory].filter(Boolean).map(displayName).join(" / ")
+      : (!ACTIVE_SUBCAT && row.subcategory ? displayName(row.subcategory) : "");
     card.innerHTML = `
-      ${(SHOW_IDS && rowId) || searching ? `<div class="post-id">${SHOW_IDS ? escapeHTML(rowId) : ""}${searching && row.collection ? `<span class="coll">${SHOW_IDS && rowId ? "· " : ""}${escapeHTML(row.collection)}</span>` : ""}</div>` : ""}
+      ${(SHOW_IDS && rowId) || where ? `<div class="post-id">${SHOW_IDS ? escapeHTML(rowId) : ""}${where ? `<span class="coll">${SHOW_IDS && rowId ? "· " : ""}${escapeHTML(where)}</span>` : ""}</div>` : ""}
       <div class="post-embed-slot">Loading embed…</div>
     `;
     feed.appendChild(card);
@@ -599,8 +713,10 @@ function initSearch() {
 function currentShareUrl() {
   const url = new URL(window.location.href);
   url.hash = "";
-  /* Make sure the deeplink of the active collection is present */
-  if (ACTIVE_COLLECTION && !url.search) url.search = "?" + encodeURIComponent(ACTIVE_COLLECTION);
+  /* Always share the canonical deeplink of what is on screen */
+  url.search = ACTIVE_COLLECTION
+    ? "?coll=" + encodeURIComponent(slug(ACTIVE_COLLECTION)) + (ACTIVE_SUBCAT ? "&subcat=" + encodeURIComponent(slug(ACTIVE_SUBCAT)) : "")
+    : "";
   return url.toString();
 }
 
@@ -647,7 +763,7 @@ function initQR() {
 
   document.getElementById("qr-download").addEventListener("click", () => {
     const a = document.createElement("a");
-    const name = (ACTIVE_COLLECTION || "insta-collections").replace(/[^A-Za-z0-9_-]+/g, "_");
+    const name = [ACTIVE_COLLECTION || "insta-collections", ACTIVE_SUBCAT].filter(Boolean).map(slug).join("-");
     a.download = `qr-${name}.png`;
     a.href = document.getElementById("qr-canvas").toDataURL("image/png");
     a.click();
@@ -670,13 +786,14 @@ function initQR() {
  * ---------------------------------------------------------------------- */
 (async function init() {
   ALL_ROWS = await loadRows();
-  const collections = [...new Set(ALL_ROWS.map(r => r.collection).filter(Boolean))].sort();
+  const collections = collectionsList();
 
-  const requested = getCollectionFromURL();
-  const matched = requested
-    ? collections.find(c => c.toLowerCase() === requested.toLowerCase())
-    : null;
-  ACTIVE_COLLECTION = matched || collections[0] || null;
+  const link = getLinkFromURL();
+  const resolved = resolveLink(link);
+  ACTIVE_COLLECTION = resolved.coll || collections[0] || null;
+  ACTIVE_SUBCAT = resolved.coll ? resolved.subcat : null;
+  /* Rewrite old-style links (?bailout) to the canonical form so copying the url gives the new format */
+  if (link && resolved.coll) setCollectionInURL(ACTIVE_COLLECTION, ACTIVE_SUBCAT);
 
   document.getElementById("status-msg").style.display = "none";
   document.getElementById("feed-view").style.display = "flex";
