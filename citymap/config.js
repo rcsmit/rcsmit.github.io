@@ -1,4 +1,4 @@
-/* version = "20261211-161500"
+/* version = "20261211-163000"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -17,6 +17,7 @@
                                  from their index.html files
    # version : 20261202-102500 - File renamed from cities.js to config.js
    # version : 20261208-011500 - _all: favourite mark (💛) for places with a ticked "favourite" column in the data tab
+   # version : 20261211-163000 - New city block "kohphangan" (tabs M_KPG / L_KPG)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -450,6 +451,93 @@ window.CITYMAP_CITIES = {
     ],
     fallbackMeta: {
       "Sights": { description: "Sights (demo data).", source: "Demo data" }
+    }
+  },
+
+  // ══ kohphangan ═════════════════════════════════════════════════════════════
+  kohphangan: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René on Koh Phangan",
+    accentWord: "on",                           // shown in italic gold in the title
+    tagline: "A curated map of Koh Phangan",
+    city:"Koh Phangan",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [9.7400, 100.0200],                 // [lat, lon] – middle of the island, Thong Sala to Haad Rin and Bottle Beach in view
+    zoom: 12,
+    listPosition: "right",
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_KPG",
+      layersTab: "L_KPG"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Koh Phangan: deep-sea navy header, beach-sand cream, Gulf-of-Thailand blue accent, sunset-coral highlight (no greens)
+    theme: {
+      cream: "#f6efe2",
+      warmWhite: "#fffaf2",
+      accent: "#0a74a8",
+      accentDark: "#085a83",
+      gold: "#f28c4b",
+      deep: "#0b2a3f",
+      muted: "#56606b",
+      border: "#e0d6c4",
+      borderSoft: "#eee6d8",
+      subtle: "#9c978d",
+      headerSub: "#a5bfd1",
+      disclaimerBg: "#f3ebdc",
+      disclaimerText: "#5e5848",
+      warnBg: "#fdf0d5",
+      warnBorder: "#ecce8a",
+      warnText: "#7a5200",
+      popupWarn: "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background, no greens: sea blue, sunset coral, hibiscus, fire-show red, night purple ...
+    palette: [
+      "#0A74A8","#C2541B","#C2185B","#5B3FA8","#A87A0A","#0B3C7A","#C8102E","#8B4513","#7A3E9D","#C86400",
+      "#4A5568","#0E7CA8","#B0307A","#7D2733","#996515","#2B2B2B","#9C6644","#4361EE","#E0524D","#5E7FA8",
+      "#8E6C8A","#A0522D","#3D405B","#6B4E9B","#A06A76","#7C8A99","#A23B72","#3A5A80","#CC5500","#0B2A3F"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Beaches": "#0A74A8" },   // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "kohphangan",                   // own basemap preference (separate per city)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                         // folding "Filters" panel: min/max ★, min/max reviews and Region
+    // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/kohphangan/" },
+
+    // ── Reference points for svg export (Google Places) ---
+    referencePoints: {
+      name: "Landmarks",
+      points: [
+        { name: "NW – Srithanu Beach",         lat: 9.7553185, lon: 99.9636671 },
+        { name: "NE – Bottle Beach",           lat: 9.7921983, lon: 100.0362283 },
+        { name: "SE – Haad Rin",               lat: 9.6768908, lon: 100.0680503 },
+        { name: "SW – Thong Sala Market",      lat: 9.7091347, lon: 99.9898124 },
+      ]
+    },
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Markets", naam:"Thong Sala Local Market", address:"Thong Sala, Ko Pha-ngan, Surat Thani 84280", LON:"99.9898124", LAT:"9.7091347", website:"", remarks:"Food stalls and stands by the pier; Saturday evening walking street" },
+      { Id:"2", Layer:"Beaches", naam:"Haad Rin", address:"Haad Rin, Ban Tai, Ko Pha-ngan, Surat Thani 84280", LON:"100.0680503", LAT:"9.6768908", website:"", remarks:"Full Moon Party beach; calm and good for swimming by day" },
+      { Id:"3", Layer:"Beaches", naam:"Bottle Beach", address:"Bottle Beach, Ko Pha-ngan, Surat Thani", LON:"100.0362283", LAT:"9.7921983", website:"", remarks:"Remote north-coast bay; take the 4x4 taxi down, not a scooter" },
+      { Id:"4", Layer:"Beaches", naam:"Srithanu Beach", address:"Srithanu, Ko Pha-ngan, Surat Thani 84280", LON:"99.9636671", LAT:"9.7553185", website:"", remarks:"Sunset spot with a sandbank at low tide" }
+    ],
+    fallbackMeta: {
+      "Markets": { description: "Markets (demo data).", source: "Demo data" },
+      "Beaches": { description: "Beaches (demo data).", source: "Demo data" }
     }
   },
 
