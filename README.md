@@ -45,6 +45,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [berlin](https://rcsmit.github.io/berlin) | Touristic info about Berlin, Germany |
 | [hamburg](https://rcsmit.github.io/hamburg) | Touristic info about Hamburg, Germany |
 | [danang](https://rcsmit.github.io/danang) | Touristic info about Da Nang, Vietnam |
+| [pai](https://rcsmit.github.io/pai) | Touristic info about Pai, Thailand |
 | [citymap](https://rcsmit.github.io/citymap) | Citymaps portal |
 | [fab_route](https://rcsmit.github.io/fab_route) | Navigation tool for a camping |
 | [gpxnav](https://rcsmit.github.io/gpxnav) | Follow a GPX track on a map |

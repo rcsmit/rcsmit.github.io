@@ -1,4 +1,4 @@
-/* version = "20261208-011500"
+/* version = "20261211-161500"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -364,6 +364,92 @@ window.CITYMAP_CITIES = {
       "Markets": { description: "Markets (demo data).", source: "Demo data" },
       "Beaches": { description: "Beaches (demo data).", source: "Demo data" },
       "Temples": { description: "Temples (demo data).", source: "Demo data" }
+    }
+  },
+
+  // ══ pai ════════════════════════════════════════════════════════════════════
+  pai: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René in Pai",
+    accentWord: "in",                           // shown in italic gold in the title
+    tagline: "A curated map of Pai",
+    city:"Pai",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [19.3560, 98.4450],                 // [lat, lon] – Pai town, between Walking Street and Mae Hi
+    zoom: 14,
+    listPosition: "right",
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_PAI",
+      layersTab: "L_PAI"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Pai: dusk-plum mountain header, misty cream, canyon-terracotta accent (Pai Canyon at sunset), golden-hour highlight
+    theme: {
+      cream: "#f7efe4",
+      warmWhite: "#fffaf3",
+      accent: "#c2541b",
+      accentDark: "#9e4314",
+      gold: "#f2a93b",
+      deep: "#2a1f3d",
+      muted: "#5f5566",
+      border: "#e1d5c4",
+      borderSoft: "#efe6d9",
+      subtle: "#a39a95",
+      headerSub: "#b9aec9",
+      disclaimerBg: "#f5ebdc",
+      disclaimerText: "#665443",
+      warnBg: "#fdf0d5",
+      warnBorder: "#ecce8a",
+      warnText: "#7a5200",
+      popupWarn: "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background, no greens: canyon terracotta, dusk plum, mountain blue, golden hour ...
+    palette: [
+      "#C2541B","#5B3FA8","#1F6FB2","#A87A0A","#C2185B","#0B3C7A","#8B4513","#7A3E9D","#C8102E","#C86400",
+      "#4A5568","#0E7CA8","#B0307A","#7D2733","#996515","#2B2B2B","#9C6644","#4361EE","#E0524D","#5E7FA8",
+      "#8E6C8A","#A0522D","#3D405B","#6B4E9B","#A06A76","#7C8A99","#A23B72","#3A5A80","#CC5500","#2A1F3D"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Yoga & Sport": "#5B3FA8" },   // optional fixed colour per layer
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "pai",                          // own basemap preference (separate per city)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                         // folding "Filters" panel: min/max ★, min/max reviews and Region
+    // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/pai/" },
+
+    // ── Reference points for svg export (Google Places) ---
+    referencePoints: {
+      name: "Landmarks",
+      points: [
+        { name: "Pai Walking Street",          lat: 19.3596294, lon: 98.4423653 },
+        { name: "Wat Phra That Mae Yen",       lat: 19.3497481, lon: 98.4539932 },
+        { name: "Pai Canyon",                  lat: 19.3061375, lon: 98.4525156 },
+        { name: "Tha-Pai Memorial Bridge",     lat: 19.2974272, lon: 98.4650524 },
+      ]
+    },
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Sights", naam:"Pai Walking Street", address:"Wiang Tai, Pai, Mae Hong Son 58130", LON:"98.4423653", LAT:"19.3596294", website:"", remarks:"Night market street, every evening from 18:00" },
+      { Id:"2", Layer:"Sights", naam:"Wat Phra That Mae Yen", address:"Mae Hi, Pai, Mae Hong Son 58130", LON:"98.4539932", LAT:"19.3497481", website:"", remarks:"White Buddha on the hill, stairs up for the valley view" },
+      { Id:"3", Layer:"Sights", naam:"Pai Canyon", address:"Mae Hi, Pai, Mae Hong Son 58130", LON:"98.4525156", LAT:"19.3061375", website:"", remarks:"Narrow red-earth ridges, best at sunset" },
+      { Id:"4", Layer:"Sights", naam:"Tha-Pai Memorial Bridge", address:"Mae Hi, Pai, Mae Hong Son 58130", LON:"98.4650524", LAT:"19.2974272", website:"", remarks:"Old WWII-era bridge south of town" }
+    ],
+    fallbackMeta: {
+      "Sights": { description: "Sights (demo data).", source: "Demo data" }
     }
   },
 
