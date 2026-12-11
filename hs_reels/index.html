@@ -23,8 +23,9 @@ version history
 # version : 20261006-132000 - Row id shown above each post; switch off with SHOW_IDS = false in the config block
 # version : 20261009-134500 - Search bar (collection, caption_in_video, caption, tags, user; all collections, all words must match) and QR code dialog for the current url incl. deeplink (PNG download, copy link)
 # version : 20261210-124600 - Subcategory support: second chip row per collection, search includes subcategory, new deeplinks ?coll=<collection>&subcat=<subcategory>; old bare links (?bailout) still work and also match subcategories and old category names (legacy alias map); names compared as slugs (case, spaces, & and _ ignored); "_" shown as " & " in chip labels
+# version : 20261211-114500 - Laptop layout (>= 1000px): two columns, controls left (sticky), reels right; "all" pill for collections (default when no deeplink); sort button A–Z / Z–A by id with tooltip; favorites first (column "ranking" or "favorite": 1, 2, … then the rest; ties by id), overriding the sort
 -->
-<script>const current_version = "20261210-124600";</script>
+<script>const version = "20261211-114500"; const current_version = version;</script>
 <style>
   :root{
     --ig-black:#0a0a0a;
@@ -172,6 +173,27 @@ version history
   .qr-actions{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
 
   .empty-note{ text-align:center; color:var(--ig-gray); font-size:13px; padding:12px; }
+
+  /* ---------- sort + favorites ---------- */
+  .tool-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:6px; }
+  .tool-row #search-info{ padding:0 4px; }
+  .sort-btn{ padding:5px 12px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .sort-btn .tri{ display:inline-block; margin-right:5px; font-size:10px; }
+  .post-id .fav{ color:#b45309; margin-right:6px; }
+
+  /* ---------- laptop: controls left, reels right ---------- */
+  @media (min-width: 1000px){
+    header{
+      position:fixed; top:0; left:0; bottom:0; width:380px;
+      border-bottom:0; border-right:1px solid var(--ig-border);
+      overflow-y:auto; padding-bottom:20px;
+    }
+    .header-inner, .search-row, .chip-row{ max-width:none; }
+    .header-inner{ padding:20px 20px 14px; }
+    .chip-row{ flex-wrap:wrap; overflow-x:visible; }
+    main{ margin-left:380px; max-width:none; padding:24px; }
+    #feed-view{ max-width:540px; }
+  }
 </style>
 </head>
 <body>
@@ -187,7 +209,10 @@ version history
       <input type="search" id="search-input" placeholder="Search collection, caption, tags, user…" autocomplete="off" enterkeyhint="search" aria-label="Search">
       <button type="button" class="clear" id="search-clear" aria-label="Clear search">&times;</button>
     </div>
-    <div id="search-info"></div>
+    <div class="tool-row">
+      <div id="search-info"></div>
+      <button type="button" class="icon-btn sort-btn" id="sort-btn"></button>
+    </div>
   </div>
   <div class="chip-row" id="chip-row"></div>
   <div class="chip-row subchip-row" id="subchip-row"></div>
@@ -458,7 +483,58 @@ function activeRows() {
     if (ACTIVE_COLLECTION && r.collection !== ACTIVE_COLLECTION) return false;
     return !ACTIVE_SUBCAT || r.subcategory === ACTIVE_SUBCAT;
   });
-  return dedupeRows(filtered);
+  return sortRows(dedupeRows(filtered));
+}
+
+/* ---------------------------------------------------------------------- *
+ * Sorting: favorites first (ranking/favorite 1, 2, …; ties by id),        *
+ * then the rest by id, A–Z (ascending) or Z–A (descending).              *
+ * ---------------------------------------------------------------------- */
+let SORT_DESC = false;
+try { SORT_DESC = localStorage.getItem("insta_sort") === "desc"; } catch (e) { /* storage unavailable */ }
+
+function favRank(row) {
+  const v = parseFloat((row.ranking || row.favorite || "").toString().replace(",", "."));
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+function compareIds(a, b) {
+  const x = a.id || "", y = b.id || "";
+  const nx = parseFloat(x), ny = parseFloat(y);
+  if (Number.isFinite(nx) && Number.isFinite(ny) && nx !== ny) return nx - ny;
+  return x.localeCompare(y, undefined, { numeric: true });
+}
+
+function sortRows(rows) {
+  return rows.slice().sort((a, b) => {
+    const fa = favRank(a), fb = favRank(b);
+    if (fa !== null || fb !== null) {
+      if (fa === null) return 1;            /* favorites always above the rest */
+      if (fb === null) return -1;
+      if (fa !== fb) return fa - fb;         /* 1 before 2 before 3 … */
+      return compareIds(a, b);               /* same ranking: by id */
+    }
+    return SORT_DESC ? compareIds(b, a) : compareIds(a, b);
+  });
+}
+
+function renderSortButton() {
+  const btn = document.getElementById("sort-btn");
+  btn.innerHTML = SORT_DESC ? `<span class="tri">&#9660;</span>Z–A` : `<span class="tri">&#9650;</span>A–Z`;
+  btn.title = SORT_DESC
+    ? "Now sorted Z–A (highest id / newest first). Click to sort A–Z. Favorites always stay on top."
+    : "Now sorted A–Z (lowest id / oldest first). Click to sort Z–A. Favorites always stay on top.";
+  btn.setAttribute("aria-label", btn.title);
+}
+
+function initSort() {
+  renderSortButton();
+  document.getElementById("sort-btn").addEventListener("click", () => {
+    SORT_DESC = !SORT_DESC;
+    try { localStorage.setItem("insta_sort", SORT_DESC ? "desc" : "asc"); } catch (e) { /* storage unavailable */ }
+    renderSortButton();
+    renderFeed();
+  });
 }
 
 /* ---------------------------------------------------------------------- *
@@ -471,10 +547,13 @@ function renderChips() {
   const searching = !!SEARCH_QUERY.trim();
 
   chipRow.innerHTML = "";
-  collections.forEach(c => {
+  /* First pill: all collections (value null) */
+  [null, ...collections].forEach(c => {
     const chip = document.createElement("button");
     chip.className = "chip" + (!searching && c === ACTIVE_COLLECTION ? " active" : "");
-    chip.innerHTML = `${escapeHTML(displayName(c))}<span class="count">${countFor(c)}</span>`;
+    const label = c === null ? "all" : displayName(c);
+    const count = c === null ? ALL_ROWS.filter(isVisible).length : countFor(c);
+    chip.innerHTML = `${escapeHTML(label)}<span class="count">${count}</span>`;
     chip.addEventListener("click", () => {
       ACTIVE_COLLECTION = c;
       ACTIVE_SUBCAT = null;
@@ -550,12 +629,14 @@ function renderFeed() {
     card.className = "post-card";
     card.dataset.url = row.url;
     const rowId = row.id || row.reel_id || "";
-    /* While searching show collection / subcategory; otherwise only the subcategory when "all" is selected */
-    const where = searching
+    /* Searching or "all" collections: show collection / subcategory; inside a collection with "all" subcategories: only the subcategory */
+    const where = (searching || !ACTIVE_COLLECTION)
       ? [row.collection, row.subcategory].filter(Boolean).map(displayName).join(" / ")
       : (!ACTIVE_SUBCAT && row.subcategory ? displayName(row.subcategory) : "");
+    const fav = favRank(row);
+    const favHtml = fav !== null ? `<span class="fav" title="Favorite ${fav}">&#9733; ${escapeHTML(String(fav))}</span>` : "";
     card.innerHTML = `
-      ${(SHOW_IDS && rowId) || where ? `<div class="post-id">${SHOW_IDS ? escapeHTML(rowId) : ""}${where ? `<span class="coll">${SHOW_IDS && rowId ? "· " : ""}${escapeHTML(where)}</span>` : ""}</div>` : ""}
+      ${(SHOW_IDS && rowId) || where || favHtml ? `<div class="post-id">${favHtml}${SHOW_IDS ? escapeHTML(rowId) : ""}${where ? `<span class="coll">${SHOW_IDS && rowId ? "· " : ""}${escapeHTML(where)}</span>` : ""}</div>` : ""}
       <div class="post-embed-slot">Loading embed…</div>
     `;
     feed.appendChild(card);
@@ -790,13 +871,15 @@ function initQR() {
 
   const link = getLinkFromURL();
   const resolved = resolveLink(link);
-  ACTIVE_COLLECTION = resolved.coll || collections[0] || null;
+  /* No (valid) deeplink, or ?coll=all: show all collections */
+  ACTIVE_COLLECTION = resolved.coll || null;
   ACTIVE_SUBCAT = resolved.coll ? resolved.subcat : null;
   /* Rewrite old-style links (?bailout) to the canonical form so copying the url gives the new format */
-  if (link && resolved.coll) setCollectionInURL(ACTIVE_COLLECTION, ACTIVE_SUBCAT);
+  if (link) setCollectionInURL(ACTIVE_COLLECTION, ACTIVE_SUBCAT);
 
   document.getElementById("status-msg").style.display = "none";
   document.getElementById("feed-view").style.display = "flex";
+  initSort();
   initSearch();
   initQR();
   renderChips();
