@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
-<!-- version = "20261212-122100" -->
 <head>
+    <script>const version = "20261212-122500";</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoNu · Thai Transcription</title>
@@ -752,8 +752,8 @@
 
         <div class="ocr-row" id="ocrTools" style="display:none">
             <button class="ocr-btn" onclick="rotateOcr()">↻ Rotate</button>
-            <button class="ocr-btn" onclick="clearSelection()">⬚ Whole photo</button>
-            <button class="ocr-btn primary" id="ocrRun" onclick="runOcr()">◈ Recognize</button>
+            <button class="ocr-btn" onclick="clearSelection(); setOcrFocus('run')">⬚ Whole photo</button>
+            <button class="ocr-btn filled" id="ocrRun" onclick="runOcr()">◈ Recognize</button>
         </div>
 
         <div class="ocr-progress" id="ocrProgress"><div class="ocr-progress-bar" id="ocrBar"></div></div>
@@ -766,7 +766,7 @@
 
         <div class="ocr-row" style="margin-bottom:0">
             <button class="ocr-btn" onclick="closeOcr()">Close</button>
-            <button class="ocr-btn filled" id="ocrUse" onclick="useOcrText()" disabled>✓ Use text</button>
+            <button class="ocr-btn primary" id="ocrUse" onclick="useOcrText()" disabled>✓ Use text</button>
         </div>
     </div>
 </div>
@@ -958,6 +958,16 @@
     function closeOcr() { document.getElementById('ocrOverlay').classList.remove('visible'); }
     document.getElementById('ocrOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeOcr(); });
 
+    // Highlight the next step: 'run' = Recognize, 'use' = Use text
+    function setOcrFocus(step) {
+        const run = document.getElementById('ocrRun');
+        const use = document.getElementById('ocrUse');
+        run.classList.toggle('filled', step === 'run');
+        run.classList.toggle('primary', step !== 'run');
+        use.classList.toggle('filled', step === 'use');
+        use.classList.toggle('primary', step !== 'use');
+    }
+
     function setOcrStatus(msg, isError) {
         const el = document.getElementById('ocrStatus');
         el.textContent = msg;
@@ -989,6 +999,7 @@
             drawOcrPreview();
             document.getElementById('ocrStage').classList.add('visible');
             document.getElementById('ocrTools').style.display = 'flex';
+            setOcrFocus('run');
             setOcrStatus('Drag a box around the text, then press Recognize.');
         };
         img.onerror = () => { URL.revokeObjectURL(url); setOcrStatus('This file cannot be opened as an image.', true); };
@@ -1019,6 +1030,7 @@
         ctx.drawImage(src, 0, 0);
         ocr.img = c;
         drawOcrPreview();
+        setOcrFocus('run');
     }
 
     function clearSelection() {
@@ -1067,6 +1079,7 @@
             if (!ocr.drag) return;
             ocr.drag = null;
             if (!ocr.sel || ocr.sel.w < 8 || ocr.sel.h < 8) clearSelection();
+            setOcrFocus('run');
         };
         canvas.addEventListener('pointerup', end);
         canvas.addEventListener('pointercancel', end);
@@ -1149,11 +1162,14 @@
         ta.classList.add('visible');
         document.getElementById('ocrThaiOnlyWrap').style.display = 'flex';
         document.getElementById('ocrUse').disabled = !out;
+        setOcrFocus(out ? 'use' : 'run');
         setOcrStatus(out ? 'Done. Check and correct the text if necessary.' : 'No Thai text found. Try a smaller box, rotate the photo, or use a sharper photo.', !out);
     }
     document.getElementById('ocrThaiOnly').addEventListener('change', () => { if (ocr.rawText) showOcrResult(); });
     document.getElementById('ocrResult').addEventListener('input', e => {
-        document.getElementById('ocrUse').disabled = !e.target.value.trim();
+        const has = !!e.target.value.trim();
+        document.getElementById('ocrUse').disabled = !has;
+        setOcrFocus(has ? 'use' : 'run');
     });
 
     async function runOcr() {
