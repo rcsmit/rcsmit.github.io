@@ -130,8 +130,10 @@
    #                             Instagram reel in the popup (fields.instagram, instagramEmbed), remarksLines,
    #                             printButton; config.stylesheet = extra CSS of a map after citymap.css; old name
    #                             basemapSelect still works (= showMapStyle). kloe/ and cmcm/ now use this engine.
+   # version : 20261212-113500 - Sidebar: when only one layer is shown and it has sublayers, the sublayers are shown
+   #                             directly as normal rows (no layer row with chevron above them)
    ========================================================================= */
-const version = "20261208-011500";
+const version = "20261212-113500";
 
 (function () {
   'use strict';
@@ -1350,9 +1352,31 @@ const version = "20261208-011500";
       li.addEventListener('mouseleave', hideTip);
     };
 
+    // Only one layer in the sidebar and it has sublayers: show its sublayers directly as normal rows,
+    // without the layer row and its chevron.
+    const shownNodes = layerTree.filter(node => node.leaves.some(k => present.has(k)));
+    const flatSubs = shownNodes.length === 1 && shownNodes[0].hasSubs;
+
     layerTree.forEach(node => {
       const leaves = node.leaves.filter(k => present.has(k));
       if (!leaves.length) return;
+
+      if (flatSubs) {
+        leaves.forEach(key => {
+          const on = activeLayers.has(key);
+          const li = document.createElement('li');
+          if (on) li.classList.add('active');
+          li.innerHTML = `
+            <span class="layer-dot" style="background:${layerColors[key]}"></span>
+            <span class="layer-name">${escH(leafInfo[key].sub)}</span>
+            <span class="layer-count">(${counts[key] || 0})</span>
+            <span class="layer-check">${on ? '✓' : ''}</span>`;
+          li.addEventListener('click', e => rowClick(e, 'leaf:' + key, [key], !on));
+          addTipEvents(li, key);
+          ul.appendChild(li);
+        });
+        return;
+      }
 
       if (!node.hasSubs) {
         const key = leaves[0], on = activeLayers.has(key);
