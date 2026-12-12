@@ -1,4 +1,4 @@
-/* version = "20261211-160800"
+/* version = "20261212-112800"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -18,6 +18,7 @@
    # version : 20261202-102500 - File renamed from cities.js to config.js
    # version : 20261208-011500 - _all: favourite mark (💛) for places with a ticked "favourite" column in the data tab
    # version : 20261211-160800 - New city block "kohphangan" (tabs M_KPG / L_KPG)
+   # version : 20261212-112800 - New block "kp_d": Daniella Noor's Conscious Guide map (tabs M_KP_DANI / L_KP_DANI)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -538,6 +539,91 @@ window.CITYMAP_CITIES = {
     fallbackMeta: {
       "Markets": { description: "Markets (demo data).", source: "Demo data" },
       "Beaches": { description: "Beaches (demo data).", source: "Demo data" }
+    }
+  },
+
+  // ══ kp_d — Daniella Noor's Koh Phangan Conscious Guide ════════════════════
+  // Data tab M_KP_DANI is a FILTER formula on M_KPG (only rows with Layer = "Dani"),
+  // so places added to M_KPG under layer Dani appear here automatically and no other layer ever does.
+  kp_d: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "Koh Phangan Conscious Guide",
+    accentWord: "Conscious",                    // shown in italic gold in the title
+    tagline: "Where to eat, heal, dance & connect · by Daniella Noor",
+    city:"Koh Phangan",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [9.7400, 100.0200],                 // [lat, lon] – middle of the island
+    zoom: 12,
+    listPosition: "right",
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_KP_DANI",
+      layersTab: "L_KP_DANI"
+    },
+
+    // ── Colours: taken from the guide's PDF (cream #F8F2ED, burgundy #601812, taupe #AE8A78, sand #DEC0A2) ──
+    theme: {
+      cream: "#f8f2ed",
+      warmWhite: "#fcf8f4",
+      accent: "#601812",
+      accentDark: "#45100c",
+      gold: "#dec0a2",
+      deep: "#3b120d",
+      muted: "#7a5f55",
+      border: "#e6d8cc",
+      borderSoft: "#f0e6dd",
+      subtle: "#ae8a78",
+      headerSub: "#dec0a2",
+      disclaimerBg: "#f3e9df",
+      disclaimerText: "#6b4a3f",
+      warnBg: "#fbefe2",
+      warnBorder: "#e3c4a6",
+      warnText: "#7a3d1c",
+      popupWarn: "#8a4a2a"
+    },
+    // 30 fixed layer colours in the guide's earthy palette (burgundy, terracotta, taupe, rose, plum, ocean), no greens,
+    // all readable (3:1+) on the cream sidebar
+    palette: [
+      "#601812","#B45A06","#8E5B4A","#A0522D","#7A3E5C","#2F5D8A","#9C4A3C","#6B4E9B","#C2541B","#8A6A1F",
+      "#7D2733","#5E7FA8","#A23B72","#4A5568","#996515","#3D405B","#B0307A","#8B4513","#5B3FA8","#CC5500",
+      "#6B2E2E","#3A5A80","#A06A76","#7C5A4A","#8E6C8A","#C2185B","#0B3C7A","#9C6644","#45100C","#2B2B2B"
+    ],
+    fonts: { heading: "Barlow Condensed", body: "DM Sans" },   // free stand-ins for the guide's DIN Next Condensed and DM Sans
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Places from the Koh Phangan Conscious Guide 2026 by Daniella Noor (@dani.ellanoor); descriptions in our own words. Details such as opening hours may have changed — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "kp_d",                         // own basemap preference (separate per map)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    showMapStyle: false,
+    showStatus: false,
+    showFilters: false,
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/kp_d/" },
+
+    // ── Reference points for svg export (Google Places) ---
+    referencePoints: {
+      name: "Landmarks",
+      points: [
+        { name: "NW – Zen Beach",               lat: 9.7577607, lon: 99.961105 },
+        { name: "NE – Bottle Beach Viewpoint",  lat: 9.7887787, lon: 100.0403532 },
+        { name: "SE – Haad Wai Nam",            lat: 9.698691,  lon: 100.0785667 },
+        { name: "SW – Thong Sala Night Market", lat: 9.7091347, lon: 99.9898124 },
+      ]
+    },
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Dani", Sublayer:"Beaches", naam:"Hin Kong Beach", address:"Hin Kong, Ko Pha-ngan 84280", LON:"99.9760332", LAT:"9.74554", website:"", remarks:"Pastel sunsets and long sandbanks at low tide" },
+      { Id:"2", Layer:"Dani", Sublayer:"Wellness Spa", naam:"The Dome", address:"Ko Pha-ngan 84280", LON:"99.9862119", LAT:"9.7894966", website:"https://www.instagram.com/thedomephangan/", remarks:"Herbal steam domes with sound healing by a bonfire" },
+      { Id:"3", Layer:"Dani", Sublayer:"Conscious Cafés", naam:"Deli Devi", address:"Ko Pha-ngan 84280", LON:"99.978185", LAT:"9.7509775", website:"https://www.instagram.com/delidevi.phangan/", remarks:"Vegan café known for ceremonial cacao" }
+    ],
+    fallbackMeta: {
+      "Dani": { description: "Koh Phangan Conscious Guide by Daniella Noor (demo data).", source: "Demo data" }
     }
   },
 
