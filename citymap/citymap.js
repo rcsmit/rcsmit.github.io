@@ -132,8 +132,12 @@
    #                             basemapSelect still works (= showMapStyle). kloe/ and cmcm/ now use this engine.
    # version : 20261212-113500 - Sidebar: when only one layer is shown and it has sublayers, the sublayers are shown
    #                             directly as normal rows (no layer row with chevron above them)
+   # version : 20261212-120000 - Optional password: passwordHash (SHA-256 hex of the password) in index.html
+   #                             (window.CITYMAP_CONFIG) or in config.js. The map only loads after the right password;
+   #                             "Remember on this device" keeps it in localStorage (else only for this tab).
+   #                             ?logout=1 forgets it. Make a hash with citymap/password.html
    ========================================================================= */
-const version = "20261212-113500";
+const version = "20261212-120000";
 
 (function () {
   'use strict';
@@ -208,6 +212,7 @@ const version = "20261212-113500";
     printButton: true,          // "Print map" button in the sidebar (Ctrl+P still prints the numbered map)
     showStatus: false,          // true = "Status" dropdown (from the sheet's Status column)
     showFilters: false,         // true = folding "Filters" panel: min/max rating, min/max reviews and the Region dropdown
+    passwordHash: '',           // SHA-256 (hex) of a password; '' = no password. Make one with citymap/password.html
     strings: {
       searchLabel: 'Search',
       searchPlaceholder: 'Filter by name, address, remarks…',
@@ -238,6 +243,13 @@ const version = "20261212-113500";
       loadingMap: 'Loading map…',
       demoData: '⚠ Using demo data — sheet unreachable',
       loadError: 'Error loading data. Check console.',
+      passwordTitle: '',        // '' = the page title
+      passwordText: 'This map is protected. Enter the password.',
+      passwordPlaceholder: 'Password',
+      passwordRemember: 'Remember on this device',
+      passwordButton: 'Open',
+      passwordWrong: 'Incorrect password.',
+      passwordNoCrypto: 'This browser cannot check the password. Open the page over https.',
       noLayers: 'No layers selected — choose one or more from the sidebar.',
       layerNotFound: 'Layer not found:',
       layersNotFound: 'Layers not found:',
@@ -2660,6 +2672,81 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     }
   }
 
+  // ── PASSWORD GATE ───────────────────────────────────────────────────────────
+  // Only a lock on the page: the sheet and config.js stay public. Enough to keep casual visitors out.
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function passwordGate() {
+    const want = String(cfg.passwordHash || '').trim().toLowerCase();
+    const storeKey = 'citymap-pw:' + CITY_KEY;
+    const stores = [];
+    try { stores.push(window.localStorage); } catch (e) { /* blocked storage */ }
+    try { stores.push(window.sessionStorage); } catch (e) { /* blocked storage */ }
+    const getStored = () => stores.some(st => { try { return st.getItem(storeKey) === want; } catch (e) { return false; } });
+    const setStored = (st, v) => { try { v ? st.setItem(storeKey, v) : st.removeItem(storeKey); } catch (e) { /* ignore */ } };
+    if (new URLSearchParams(window.location.search).has('logout')) stores.forEach(st => setStored(st, ''));
+    if (!want || getStored()) return Promise.resolve(true);
+
+    const title = S.passwordTitle || document.title || 'Map';
+    const wrap = document.createElement('div');
+    wrap.id = 'citymap-gate';
+    wrap.innerHTML = `
+      <style>
+        #citymap-gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;
+          padding:20px;background:var(--cream,#faf6f0);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--deep,#1a1208)}
+        #citymap-gate form{background:var(--warm-white,#fffdf9);border:1px solid var(--border,#e2d9cc);border-radius:16px;
+          padding:26px 24px;width:100%;max-width:340px;box-shadow:0 4px 20px rgba(0,0,0,.06)}
+        #citymap-gate h1{font-size:1.15rem;margin:0 0 4px}
+        #citymap-gate p{margin:0 0 16px;color:var(--muted,#6b5c4a);font-size:.9rem}
+        #citymap-gate input[type=password]{box-sizing:border-box;width:100%;font:inherit;padding:10px 12px;
+          border:1px solid var(--border,#e2d9cc);border-radius:10px;margin-bottom:10px}
+        #citymap-gate input[type=password]:focus{outline:2px solid var(--accent,#c0533a);border-color:transparent}
+        #citymap-gate label{display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted,#6b5c4a);margin-bottom:14px}
+        #citymap-gate button{width:100%;font:inherit;font-weight:600;padding:10px;border:0;border-radius:10px;
+          background:var(--accent,#c0533a);color:#fff;cursor:pointer}
+        #citymap-gate button:disabled{opacity:.6;cursor:wait}
+        #citymap-gate .err{color:#b3341e;font-size:.85rem;min-height:1.2em;margin-top:10px}
+      </style>
+      <form autocomplete="off">
+        <h1>${escH(title)}</h1>
+        <p>${escH(S.passwordText)}</p>
+        <input type="password" placeholder="${escH(S.passwordPlaceholder)}" aria-label="${escH(S.passwordPlaceholder)}" required>
+        <label><input type="checkbox" checked> ${escH(S.passwordRemember)}</label>
+        <button type="submit">${escH(S.passwordButton)}</button>
+        <div class="err" role="alert"></div>
+      </form>`;
+    document.body.appendChild(wrap);
+    const form = wrap.querySelector('form'), input = wrap.querySelector('input[type=password]'),
+      remember = wrap.querySelector('input[type=checkbox]'), btn = wrap.querySelector('button'), err = wrap.querySelector('.err');
+    const cryptoOk = !!(window.crypto && crypto.subtle && window.TextEncoder);
+    if (!cryptoOk) { err.textContent = S.passwordNoCrypto; btn.disabled = true; input.disabled = true; }
+    input.focus();
+
+    return new Promise(resolve => {
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!cryptoOk) return;
+        btn.disabled = true;
+        err.textContent = '';
+        let got = '';
+        try { got = await sha256Hex(input.value); } catch (ex) { console.error(ex); }
+        if (got && got === want) {
+          stores.forEach(st => setStored(st, ''));
+          const st = remember.checked ? stores[0] : stores[1] || stores[0];
+          if (st) setStored(st, want);
+          wrap.remove();
+          resolve(true);
+          return;
+        }
+        btn.disabled = false;
+        err.textContent = S.passwordWrong;
+        input.select();
+      });
+    });
+  }
+
   async function boot() {
     if (!CITY_FOUND && !isPlainObject(window.CITYMAP_CONFIG)) {
       return showFatal(Object.keys(CITIES).length
@@ -2673,6 +2760,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       return showFatal('"sheet.id" (Google Sheet id) is missing.');
     }
     applyTheme();
+    await passwordGate();
     showLoader();
     await loadStyles();     // never throws: a missing stylesheet or font must not block the map
     buildShell();

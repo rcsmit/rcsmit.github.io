@@ -204,6 +204,29 @@ Set these keys in `config.js`. Only `center` and `sheet.id` are necessary.
   - `list`: one text block, with `1. Name` on each line, to the right of the map
 - The file is plain SVG 1.1. Each layer is a top-level group with its id as name. Thus, you can open the file in Gravit/Corel Vector, Illustrator, Affinity, Figma and Inkscape.
 
+### Password
+
+You can lock a map with a password.
+
+1. Open `citymap/password.html`.
+2. Type the password. The page shows the SHA-256 hash and a code block.
+3. Put the code block in the `index.html` of the map, before `config.js`:
+   ```html
+   <script>window.CITYMAP_CONFIG = { passwordHash: "…" };</script>
+   ```
+   You can also put `passwordHash: "…"` in the block of the city in `config.js`.
+4. Push the change.
+
+- The map loads only after the correct password.
+- "Remember on this device" keeps the password in the browser (localStorage). Without it, the browser keeps it for this tab only.
+- When you change the password, all visitors must type the new password.
+- Add `?logout=1` to the URL to forget the password on this device.
+- You can change the texts with `strings.passwordTitle`, `passwordText`, `passwordPlaceholder`, `passwordRemember`, `passwordButton` and `passwordWrong`.
+
+CAUTION: The password locks the page only. The Google Sheet and `config.js` stay public. A person who knows the sheet id can read the data. Use this to keep casual visitors out, not for secret data.
+
+CAUTION: The hash is in the page source. Use a long password that is not easy to guess. A short password is easy to find from the hash.
+
 ## Loading
 
 1. The page shows a loading screen (spinner and map name).
