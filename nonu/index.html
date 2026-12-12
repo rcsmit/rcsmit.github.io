@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
+<!-- version = "20261212-121500" -->
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
     <style>
         /* ── LIGHT THEME (default) ── */
@@ -470,6 +473,123 @@
         .overlay-close:hover { background: rgba(154, 111, 30, 0.08); }
         [data-theme="dark"] .overlay-close:hover { background: rgba(212, 175, 85, 0.1); }
 
+        /* ── TRANSLATION ── */
+        .translation {
+            display: none;
+            margin-top: 0.9rem;
+            padding: 0.8rem 1.1rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            animation: fadeUp 0.25s ease both;
+        }
+        .translation.visible { display: block; }
+        .translation-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.35rem; }
+        .translation-label { font-size: 0.62rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-muted); }
+        .translation-tools { display: flex; align-items: center; gap: 0.6rem; }
+        .translation-tools select {
+            background: var(--surface);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-family: 'Cinzel', serif;
+            font-size: 0.6rem;
+            letter-spacing: 0.1em;
+            padding: 0.2rem 0.3rem;
+            cursor: pointer;
+        }
+        .translation-tools a { font-size: 0.8rem; color: var(--gold); text-decoration: none; border-bottom: 1px solid var(--gold-dim); }
+        .translation-text { font-size: 1.15rem; color: var(--text); line-height: 1.5; }
+        .translation-text.muted { color: var(--text-muted); font-style: italic; font-size: 0.95rem; }
+        .translation-text.error { color: var(--red); font-style: italic; font-size: 0.95rem; }
+
+        /* ── PHOTO / OCR ── */
+        .ocr-card { max-width: 640px; padding: 1.8rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+        .ocr-card h2 { margin-bottom: 0.8rem; }
+        .ocr-hint { font-size: 0.92rem !important; margin-bottom: 1rem !important; }
+
+        .ocr-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+
+        .ocr-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 0.7rem 0.8rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            color: var(--text-muted);
+            font-family: 'Cinzel', serif;
+            font-size: 0.62rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .ocr-btn:hover:not(:disabled) { border-color: var(--gold-dim); color: var(--text); }
+        .ocr-btn.primary { color: var(--gold); border-color: var(--gold-dim); }
+        .ocr-btn:disabled { opacity: 0.45; cursor: default; }
+
+        .ocr-stage {
+            position: relative;
+            display: none;
+            margin: 0 auto 1rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            cursor: crosshair;
+            background: var(--surface2);
+            width: fit-content;
+            max-width: 100%;
+        }
+        .ocr-stage.visible { display: block; }
+        .ocr-stage canvas { display: block; max-width: 100%; height: auto; }
+
+        .ocr-sel {
+            position: absolute;
+            border: 2px dashed var(--gold);
+            background: rgba(212, 175, 85, 0.12);
+            box-shadow: 0 0 0 9999px rgba(0,0,0,0.35);
+            display: none;
+            pointer-events: none;
+        }
+
+        .ocr-progress {
+            height: 4px;
+            background: var(--surface2);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+            display: none;
+        }
+        .ocr-progress.visible { display: block; }
+        .ocr-progress-bar { height: 100%; width: 0; background: var(--gold); transition: width 0.2s; }
+
+        .ocr-status { font-size: 0.85rem; font-style: italic; color: var(--text-muted); min-height: 1.2rem; margin-bottom: 0.8rem; }
+        .ocr-status.error { color: var(--red); }
+
+        .ocr-result {
+            width: 100%;
+            min-height: 4.5rem;
+            padding: 0.7rem 0.9rem;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-family: 'Crimson Pro', Georgia, serif;
+            font-size: 1.3rem;
+            resize: vertical;
+            outline: none;
+            display: none;
+            margin-bottom: 0.8rem;
+        }
+        .ocr-result.visible { display: block; }
+        .ocr-result:focus { border-color: var(--gold-dim); }
+
+        .ocr-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem; cursor: pointer; }
+        .ocr-check input { accent-color: var(--gold); }
+
         /* ── RESPONSIVE ── */
         @media (max-width: 600px) {
             header { padding: 1.5rem 1rem 1rem; }
@@ -559,14 +679,32 @@
             >
             <div class="btn-group">
                 <button class="btn btn-primary"   onclick="searchCharacters()">◈ Transcribe</button>
+                <button class="btn btn-secondary" onclick="openOcr()" title="Recognize Thai text from a photo">📷 Photo</button>
                 <button class="btn btn-secondary" onclick="sendToGoogleTranslate()">↗ Translate</button>
                 <button class="btn btn-clear"     onclick="clearInput()">✕</button>
             </div>
         </div>
         <div class="mobile-btns">
-            <button class="mobile-btn primary" onclick="searchCharacters()">◈ Transcribe</button>
+            <button class="mobile-btn primary" onclick="searchCharacters()">◈ Go</button>
+            <button class="mobile-btn" onclick="openOcr()">📷 Photo</button>
             <button class="mobile-btn" onclick="sendToGoogleTranslate()">↗ Translate</button>
-            <button class="mobile-btn" onclick="clearInput()">✕ Clear</button>
+            <button class="mobile-btn" onclick="clearInput()">✕</button>
+        </div>
+
+        <div class="translation" id="translation">
+            <div class="translation-head">
+                <span class="translation-label">Translation</span>
+                <span class="translation-tools">
+                    <select id="trLang" aria-label="Target language">
+                        <option value="en">EN</option>
+                        <option value="nl">NL</option>
+                        <option value="de">DE</option>
+                        <option value="fr">FR</option>
+                    </select>
+                    <a href="#" id="trLink" target="_blank" rel="noopener">Google ↗</a>
+                </span>
+            </div>
+            <div class="translation-text muted" id="trText">…</div>
         </div>
     </div>
 
@@ -585,8 +723,47 @@
         <h2>About NoNu</h2>
         <p>NoNu transcribes Thai script character by character, showing romanization, pronunciation, and example words for each letter.</p>
         <p>Sounds at <a href="https://thai-alphabet.com/" target="_blank">thai-alphabet.com</a></p>
+        <p>Text recognition from photos runs in your browser with <a href="https://github.com/naptha/tesseract.js" target="_blank">Tesseract.js</a>. Photos are not uploaded.</p>
         <p>Made by <strong style="color:var(--text)">Rene Smit</strong> (@rcsmit)</p>
         <button class="overlay-close" id="closeOverlay">Close</button>
+    </div>
+</div>
+
+<div class="overlay-backdrop" id="ocrOverlay">
+    <div class="overlay-card ocr-card">
+        <h2>Text from photo</h2>
+        <p class="ocr-hint">Take or choose a photo with Thai text. Drag a box around the text for a better result. No box = the whole photo.</p>
+
+        <div class="ocr-row">
+            <button class="ocr-btn" onclick="document.getElementById('ocrCamera').click()">📷 Take photo</button>
+            <button class="ocr-btn" onclick="document.getElementById('ocrFile').click()">🖼 Choose photo</button>
+        </div>
+        <input type="file" id="ocrCamera" accept="image/*" capture="environment" hidden>
+        <input type="file" id="ocrFile" accept="image/*" hidden>
+
+        <div class="ocr-stage" id="ocrStage">
+            <canvas id="ocrCanvas"></canvas>
+            <div class="ocr-sel" id="ocrSel"></div>
+        </div>
+
+        <div class="ocr-row" id="ocrTools" style="display:none">
+            <button class="ocr-btn" onclick="rotateOcr()">↻ Rotate</button>
+            <button class="ocr-btn" onclick="clearSelection()">⬚ Whole photo</button>
+            <button class="ocr-btn primary" id="ocrRun" onclick="runOcr()">◈ Recognize</button>
+        </div>
+
+        <div class="ocr-progress" id="ocrProgress"><div class="ocr-progress-bar" id="ocrBar"></div></div>
+        <div class="ocr-status" id="ocrStatus"></div>
+
+        <textarea class="ocr-result" id="ocrResult" spellcheck="false" placeholder="Recognized text"></textarea>
+        <label class="ocr-check" id="ocrThaiOnlyWrap" style="display:none">
+            <input type="checkbox" id="ocrThaiOnly" checked> Keep Thai characters only
+        </label>
+
+        <div class="ocr-row" style="margin-bottom:0">
+            <button class="ocr-btn primary" id="ocrUse" onclick="useOcrText()" disabled>✓ Use text</button>
+            <button class="ocr-btn" onclick="closeOcr()">Close</button>
+        </div>
     </div>
 </div>
 
@@ -625,12 +802,82 @@
     document.getElementById('overlay').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('visible'); });
 
     // ── ACTIONS ──
+    function googleTranslateUrl(text) {
+        return `https://translate.google.com/?sl=th&tl=${trLangSel.value}&text=${encodeURIComponent(text)}&op=translate`;
+    }
+
     function sendToGoogleTranslate() {
-        window.open(`https://translate.google.com/?sl=th&tl=en&text=${encodeURIComponent(document.getElementById('thaiInput').value)}&op=translate`, '_blank');
+        window.open(googleTranslateUrl(document.getElementById('thaiInput').value), '_blank');
+    }
+
+    // ── INLINE TRANSLATION ──
+    const trBox     = document.getElementById('translation');
+    const trTextEl  = document.getElementById('trText');
+    const trLink    = document.getElementById('trLink');
+    const trLangSel = document.getElementById('trLang');
+    const trCache   = new Map();
+    let trTimer = null, trSeq = 0;
+
+    try { trLangSel.value = localStorage.getItem('NoNu-trlang') || 'en'; } catch (e) {}
+    if (!trLangSel.value) trLangSel.value = 'en';
+    trLangSel.addEventListener('change', () => {
+        try { localStorage.setItem('NoNu-trlang', trLangSel.value); } catch (e) {}
+        scheduleTranslate(0);
+    });
+
+    function setTrText(msg, mode) {
+        trTextEl.textContent = msg;
+        trTextEl.className = 'translation-text' + (mode ? ' ' + mode : '');
+    }
+
+    async function fetchTranslation(text, tl) {
+        // 1) Google Translate public endpoint
+        try {
+            const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=' + tl + '&dt=t&q=' + encodeURIComponent(text));
+            if (r.ok) {
+                const j = await r.json();
+                const out = (j[0] || []).map(x => x[0]).join('').trim();
+                if (out) return out;
+            }
+        } catch (e) { /* try fallback */ }
+        // 2) MyMemory fallback
+        const r2 = await fetch('https://api.mymemory.translated.net/get?langpair=th|' + tl + '&q=' + encodeURIComponent(text.slice(0, 480)));
+        if (!r2.ok) throw new Error('HTTP ' + r2.status);
+        const j2 = await r2.json();
+        const out2 = (j2.responseData && j2.responseData.translatedText || '').trim();
+        if (!out2 || j2.responseStatus >= 400) throw new Error(j2.responseDetails || 'no result');
+        return out2;
+    }
+
+    function scheduleTranslate(delay) {
+        clearTimeout(trTimer);
+        trTimer = setTimeout(translateNow, delay);
+    }
+
+    async function translateNow() {
+        const text = document.getElementById('thaiInput').value.trim();
+        if (!/[\u0E00-\u0E7F]/.test(text)) { trBox.classList.remove('visible'); return; }
+        const tl = trLangSel.value;
+        trLink.href = googleTranslateUrl(text);
+        trBox.classList.add('visible');
+        const key = tl + '|' + text;
+        if (trCache.has(key)) { setTrText(trCache.get(key)); return; }
+        const seq = ++trSeq;
+        setTrText('Translating…', 'muted');
+        try {
+            const out = await fetchTranslation(text, tl);
+            trCache.set(key, out);
+            if (seq === trSeq) setTrText(out);
+        } catch (err) {
+            console.error(err);
+            if (seq === trSeq) setTrText('Translation not available right now. Use the Google ↗ link.', 'error');
+        }
     }
 
     function clearInput() {
         document.getElementById('thaiInput').value = '';
+        clearTimeout(trTimer); trSeq++;
+        trBox.classList.remove('visible');
         document.getElementById('results_word').innerHTML = '';
         document.getElementById('results').innerHTML = `<div class="empty-state"><span class="empty-glyph">ก</span><p>Type or paste Thai text above</p><small>Each character will be transcribed instantly</small></div>`;
     }
@@ -693,7 +940,253 @@
             </div>`;
     }
 
-    document.getElementById('thaiInput').addEventListener('input', searchCharacters);
+    // ── PHOTO / OCR ──
+    const ocr = {
+        img: null,          // source canvas (full resolution, rotated)
+        scale: 1,           // display px -> source px
+        sel: null,          // {x,y,w,h} in display px
+        drag: null,
+        worker: null,
+        rawText: ''
+    };
+    const MAX_SIDE = 2400;  // limit size for speed and memory
+
+    function openOcr()  { document.getElementById('ocrOverlay').classList.add('visible'); }
+    function closeOcr() { document.getElementById('ocrOverlay').classList.remove('visible'); }
+    document.getElementById('ocrOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeOcr(); });
+
+    function setOcrStatus(msg, isError) {
+        const el = document.getElementById('ocrStatus');
+        el.textContent = msg;
+        el.classList.toggle('error', !!isError);
+    }
+
+    ['ocrCamera', 'ocrFile'].forEach(id => {
+        document.getElementById(id).addEventListener('change', e => {
+            const file = e.target.files && e.target.files[0];
+            e.target.value = '';
+            if (file) loadOcrImage(file);
+        });
+    });
+
+    function loadOcrImage(file) {
+        setOcrStatus('Loading photo…');
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            // modern browsers apply EXIF orientation when drawing an <img>
+            let w = img.naturalWidth, h = img.naturalHeight;
+            const f = Math.min(1, MAX_SIDE / Math.max(w, h));
+            w = Math.round(w * f); h = Math.round(h * f);
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            URL.revokeObjectURL(url);
+            ocr.img = c;
+            drawOcrPreview();
+            document.getElementById('ocrStage').classList.add('visible');
+            document.getElementById('ocrTools').style.display = 'flex';
+            setOcrStatus('Drag a box around the text, then press Recognize.');
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); setOcrStatus('This file cannot be opened as an image.', true); };
+        img.src = url;
+    }
+
+    function drawOcrPreview() {
+        const canvas = document.getElementById('ocrCanvas');
+        const stage  = document.getElementById('ocrStage');
+        const maxW = Math.min(stage.parentElement.clientWidth || 580, 580);
+        const maxH = Math.max(220, window.innerHeight * 0.45);
+        const f = Math.min(1, maxW / ocr.img.width, maxH / ocr.img.height);
+        canvas.width  = Math.round(ocr.img.width * f);
+        canvas.height = Math.round(ocr.img.height * f);
+        canvas.getContext('2d').drawImage(ocr.img, 0, 0, canvas.width, canvas.height);
+        ocr.scale = 1 / f;
+        clearSelection();
+    }
+
+    function rotateOcr() {
+        if (!ocr.img) return;
+        const src = ocr.img;
+        const c = document.createElement('canvas');
+        c.width = src.height; c.height = src.width;
+        const ctx = c.getContext('2d');
+        ctx.translate(c.width, 0);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(src, 0, 0);
+        ocr.img = c;
+        drawOcrPreview();
+    }
+
+    function clearSelection() {
+        ocr.sel = null;
+        document.getElementById('ocrSel').style.display = 'none';
+    }
+
+    function showSelection() {
+        const el = document.getElementById('ocrSel');
+        const canvas = document.getElementById('ocrCanvas');
+        const k = canvas.clientWidth / canvas.width;   // CSS scaling of the canvas
+        const s = ocr.sel;
+        el.style.left = (s.x * k) + 'px';
+        el.style.top = (s.y * k) + 'px';
+        el.style.width = (s.w * k) + 'px';
+        el.style.height = (s.h * k) + 'px';
+        el.style.display = 'block';
+    }
+
+    (function initSelection() {
+        const canvas = document.getElementById('ocrCanvas');
+        const pos = e => {
+            const r = canvas.getBoundingClientRect();
+            const k = canvas.width / r.width;
+            return {
+                x: Math.max(0, Math.min(canvas.width,  (e.clientX - r.left) * k)),
+                y: Math.max(0, Math.min(canvas.height, (e.clientY - r.top)  * k))
+            };
+        };
+        canvas.addEventListener('pointerdown', e => {
+            if (!ocr.img) return;
+            canvas.setPointerCapture(e.pointerId);
+            ocr.drag = pos(e);
+            ocr.sel = { x: ocr.drag.x, y: ocr.drag.y, w: 0, h: 0 };
+        });
+        canvas.addEventListener('pointermove', e => {
+            if (!ocr.drag) return;
+            const p = pos(e);
+            ocr.sel = {
+                x: Math.min(p.x, ocr.drag.x), y: Math.min(p.y, ocr.drag.y),
+                w: Math.abs(p.x - ocr.drag.x), h: Math.abs(p.y - ocr.drag.y)
+            };
+            showSelection();
+        });
+        const end = () => {
+            if (!ocr.drag) return;
+            ocr.drag = null;
+            if (!ocr.sel || ocr.sel.w < 8 || ocr.sel.h < 8) clearSelection();
+        };
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+    })();
+
+    // Crop, grey-scale, stretch contrast, upscale small text
+    function prepareOcrCanvas() {
+        const src = ocr.img;
+        let sx = 0, sy = 0, sw = src.width, sh = src.height;
+        if (ocr.sel) {
+            sx = Math.round(ocr.sel.x * ocr.scale);
+            sy = Math.round(ocr.sel.y * ocr.scale);
+            sw = Math.max(1, Math.round(ocr.sel.w * ocr.scale));
+            sh = Math.max(1, Math.round(ocr.sel.h * ocr.scale));
+        }
+        // Tesseract works best with text about 30+ px high: upscale small crops
+        const up = Math.min(3, Math.max(1, 1000 / Math.max(sw, sh)));
+        const c = document.createElement('canvas');
+        c.width = Math.round(sw * up); c.height = Math.round(sh * up);
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+
+        const id = ctx.getImageData(0, 0, c.width, c.height);
+        const d = id.data;
+        let min = 255, max = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            d[i] = g;
+            if (g < min) min = g;
+            if (g > max) max = g;
+        }
+        const range = Math.max(1, max - min);
+        for (let i = 0; i < d.length; i += 4) {
+            const g = (d[i] - min) * 255 / range;
+            d[i] = d[i + 1] = d[i + 2] = g;
+        }
+        ctx.putImageData(id, 0, 0);
+        return c;
+    }
+
+    async function getOcrWorker() {
+        if (ocr.worker) return ocr.worker;
+        if (typeof Tesseract === 'undefined') throw new Error('Tesseract.js did not load. Check the internet connection.');
+        setOcrStatus('Loading Thai language model (first time only, about 1–2 MB)…');
+        ocr.worker = await Tesseract.createWorker('tha', 1, {
+            logger: m => {
+                const bar = document.getElementById('ocrBar');
+                if (m.status === 'recognizing text') {
+                    bar.style.width = Math.round(m.progress * 100) + '%';
+                    setOcrStatus('Recognizing text… ' + Math.round(m.progress * 100) + '%');
+                } else if (m.status && typeof m.progress === 'number') {
+                    bar.style.width = Math.round(m.progress * 100) + '%';
+                }
+            }
+        });
+        return ocr.worker;
+    }
+
+    function cleanOcrText(text, thaiOnly) {
+        const THAI = '\u0E00-\u0E7F';
+        return text
+            .split(/\r?\n/)
+            .map(line => {
+                let l = line;
+                if (thaiOnly) l = l.replace(new RegExp('[^' + THAI + '\\s]', 'g'), ' ');
+                // Tesseract often puts spaces between Thai letters: remove them
+                l = l.replace(new RegExp('([' + THAI + '])\\s+(?=[' + THAI + '])', 'g'), '$1');
+                return l.replace(/\s+/g, ' ').trim();
+            })
+            .filter(Boolean)
+            .join(' ');
+    }
+
+    function showOcrResult() {
+        const thaiOnly = document.getElementById('ocrThaiOnly').checked;
+        const out = cleanOcrText(ocr.rawText, thaiOnly);
+        const ta = document.getElementById('ocrResult');
+        ta.value = out;
+        ta.classList.add('visible');
+        document.getElementById('ocrThaiOnlyWrap').style.display = 'flex';
+        document.getElementById('ocrUse').disabled = !out;
+        setOcrStatus(out ? 'Done. Check and correct the text if necessary.' : 'No Thai text found. Try a smaller box, rotate the photo, or use a sharper photo.', !out);
+    }
+    document.getElementById('ocrThaiOnly').addEventListener('change', () => { if (ocr.rawText) showOcrResult(); });
+    document.getElementById('ocrResult').addEventListener('input', e => {
+        document.getElementById('ocrUse').disabled = !e.target.value.trim();
+    });
+
+    async function runOcr() {
+        if (!ocr.img) return;
+        const runBtn = document.getElementById('ocrRun');
+        const prog = document.getElementById('ocrProgress');
+        runBtn.disabled = true;
+        prog.classList.add('visible');
+        document.getElementById('ocrBar').style.width = '0';
+        try {
+            const worker = await getOcrWorker();
+            setOcrStatus('Recognizing text…');
+            const { data } = await worker.recognize(prepareOcrCanvas());
+            ocr.rawText = data.text || '';
+            showOcrResult();
+        } catch (err) {
+            console.error(err);
+            ocr.worker = null;
+            setOcrStatus('Recognition failed: ' + (err && err.message ? err.message : err), true);
+        } finally {
+            runBtn.disabled = false;
+            prog.classList.remove('visible');
+        }
+    }
+
+    function useOcrText() {
+        const text = document.getElementById('ocrResult').value.trim();
+        if (!text) return;
+        document.getElementById('thaiInput').value = text;
+        closeOcr();
+        searchCharacters();
+        scheduleTranslate(0);
+    }
+
+    document.getElementById('thaiInput').addEventListener('input', () => { searchCharacters(); scheduleTranslate(900); });
+    scheduleTranslate(0);
     if (thaiCharacters.length > 0) searchCharacters();
 </script>
 </body>
