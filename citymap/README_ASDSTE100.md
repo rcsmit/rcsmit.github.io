@@ -1,4 +1,4 @@
-<!-- version = "20261212-100800" -->
+<!-- version = "20261212-110500" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -35,13 +35,20 @@ The engine merges objects (for example `theme`, `scores` and `strings`) key by k
 
 ## Add a new city
 
-1. Open `citymap/config.js`. Copy a city block (for example `rome: {…},`).
-2. Change the name of the copied block to the name of the new folder (for example `paris`).
+In the steps below, two names are placeholders. Replace them with your own names:
+
+- `original` is the folder of a city map that operates correctly (for example `rome`). You copy from this city.
+- `new_place` is the folder of the new city (for example `paris`). Use lower case letters, digits and hyphens. This name is also in the URL: `rcsmit.github.io/new_place/`.
+
+The name of the city block in `config.js` must be the same as the folder name.
+
+1. Open `citymap/config.js`. Copy the block of `original` (for example `rome: {…},`).
+2. Change the name of the copied block to `new_place` (for example `paris: {…},`).
 3. In the new block, change these keys: `name`, `city`, `tagline`, `center`, `sheet`, `theme`, `disclaimer`, `popupWarning` and `storageKey`.
 4. Remove `fallbackData` and `fallbackMeta`. As an alternative, replace them with demonstration rows for the new city.
-5. Copy `rome/index.html` to `paris/index.html`.
-6. In `paris/index.html`, change `<title>`, the description and `CITYMAP_CITY`.
-7. Add a `favicon.ico` file to the new folder.
+5. Copy `original/index.html` to `new_place/index.html` (for example `rome/index.html` to `paris/index.html`).
+6. In `new_place/index.html`, change `<title>`, the description and `CITYMAP_CITY` (set it to `"new_place"`).
+7. Add a `favicon.ico` file to the `new_place` folder.
 8. Publish the files.
 
 The script tag `../citymap/citymap.js` operates only if `citymap/` and the city folders are in the same parent folder on the same GitHub Pages domain (`rcsmit.github.io`). If the folders are in different locations, use the full URL `https://rcsmit.github.io/citymap/citymap.js`.
