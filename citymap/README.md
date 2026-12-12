@@ -1,107 +1,225 @@
-<!-- version = "20261202-102500" -->
+<!-- version = "20261212-110500" -->
+<!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
-Shared engine for maps like `rcsmit.github.io/rome/`. One engine, one settings file for all cities, and a tiny `index.html` per city.
+citymap is the shared engine for maps such as `rcsmit.github.io/rome/`. All cities use one engine and one settings file. Each city has a small `index.html` file.
 
 ```
-citymap/          <- publish once (e.g. rcsmit.github.io/citymap/)
+citymap/          <- publish once (for example rcsmit.github.io/citymap/)
   citymap.js      generic code
-  citymap.css     generic styles (colours/fonts are CSS variables)
-  config.js       settings of EVERY city: window.CITYMAP_CITIES = { _all: {...}, rome: {...}, berlin: {...} }
-rome/index.html   <- one folder per city: title, favicon and the three script tags below
+  citymap.css     generic styles (colours and fonts are CSS variables)
+  config.js       settings of ALL cities: window.CITYMAP_CITIES = { _all: {...}, rome: {...}, berlin: {...} }
+rome/index.html   <- one folder for each city: title, favicon and the three script tags below
 paris/index.html
 ```
 
-A city's index.html only names the city:
+The `index.html` file of a city gives only the name of the city:
 ```html
 <script>window.CITYMAP_CITY = "rome";</script>
 <script src="../citymap/config.js"></script>
 <script src="../citymap/citymap.js"></script>
 ```
-Without `CITYMAP_CITY` the folder name is used (`/rome/` → `rome`, case does not matter).
+If you do not set `CITYMAP_CITY`, the engine uses the folder name (`/rome/` → `rome`). Upper case and lower case are the same.
 
-Settings are applied in this order, later wins: defaults in citymap.js → `_all` in config.js (shared by every city) → the city's block in config.js → an optional inline `window.CITYMAP_CONFIG` in that city's index.html → URL parameters (`?filters=1`). Objects such as `theme`, `scores` or `strings` are merged key by key; lists (`palette`, `fallbackData`) are replaced as a whole.
+The engine applies the settings in this sequence. A later setting replaces an earlier setting:
 
-⚠ config.js is shared: one typo (missing comma or bracket) stops **all** city maps. Check the browser console after editing. A city that is not in config.js shows an error message naming the missing block.
+1. The defaults in `citymap.js`.
+2. The `_all` block in `config.js`. All cities use this block.
+3. The block of the city in `config.js`.
+4. A `window.CITYMAP_CONFIG` block in the `index.html` file of the city. This block is not necessary.
+5. The URL parameters (for example `?filters=1`).
 
-## New city in 3 steps
-1. Copy a city block in `citymap/config.js` (e.g. `rome: {…},`) and rename it to the new folder name, e.g. `paris`. Change `name`, `city`, `tagline`, `center`, `sheet`, `theme`, `disclaimer`, `popupWarning`, `storageKey`. Delete `fallbackData`/`fallbackMeta` (or replace with demo rows for that city).
-2. Copy `rome/index.html` to `paris/index.html`; change `<title>`, the description and `CITYMAP_CITY`. Add a `favicon.ico`.
-3. Publish. The script tag `../citymap/citymap.js` works when `citymap/` and the city folders are siblings on the same GitHub Pages domain (`rcsmit.github.io`). Use the absolute URL `https://rcsmit.github.io/citymap/citymap.js` when the folders live elsewhere.
+The engine merges objects (for example `theme`, `scores` and `strings`) key by key. The engine replaces lists (`palette`, `fallbackData`) fully.
+
+⚠ **CAUTION:** All cities use the same `config.js` file. One typing error (for example, a missing comma or bracket) stops **all** city maps. After you change the file, examine the browser console. If a city is not in `config.js`, the map shows an error message. The message gives the name of the missing block.
+
+## Add a new city
+
+In the steps below, two names are placeholders. Replace them with your own names:
+
+- `original` is the folder of a city map that operates correctly (for example `rome`). You copy from this city.
+- `new_place` is the folder of the new city (for example `paris`). Use lower case letters, digits and hyphens. This name is also in the URL: `rcsmit.github.io/new_place/`.
+
+The name of the city block in `config.js` must be the same as the folder name.
+
+1. Open `citymap/config.js`. Copy the block of `original` (for example `rome: {…},`).
+2. Change the name of the copied block to `new_place` (for example `paris: {…},`).
+3. In the new block, change these keys: `name`, `city`, `tagline`, `center`, `sheet`, `theme`, `disclaimer`, `popupWarning` and `storageKey`.
+4. Remove `fallbackData` and `fallbackMeta`. As an alternative, replace them with demonstration rows for the new city.
+5. Copy `original/index.html` to `new_place/index.html` (for example `rome/index.html` to `paris/index.html`).
+6. In `new_place/index.html`, change `<title>`, the description and `CITYMAP_CITY` (set it to `"new_place"`).
+7. Add a `favicon.ico` file to the `new_place` folder.
+8. Publish the files.
+
+The script tag `../citymap/citymap.js` operates only if `citymap/` and the city folders are in the same parent folder on the same GitHub Pages domain (`rcsmit.github.io`). If the folders are in different locations, use the full URL `https://rcsmit.github.io/citymap/citymap.js`.
 
 ## Google Sheet
-Share it as **Anyone with the link → Viewer**.
 
-> ⚠ **The sheet is public.** The sheet's address is written in the map's code (`config.js`), and anyone can see that code in their browser. So anyone who looks can open the sheet. They can read, copy, scrape or reuse **everything** in it: every tab and every column, including the columns the map doesn't show and tabs the map doesn't use (e.g. a `…_posts` tab). They can't change anything. **Never put anything private in this sheet:** no personal phone numbers or e-mail addresses, no passwords, no notes that are not meant for the public.
+Share the sheet with the setting **Anyone with the link → Viewer**.
 
-- Tab `MASTER` (name configurable): columns `Id`, `Layer`, `naam`, `address`, `LON`, `LAT`, `website`, `remarks`. Rename the columns your sheet uses via `fields`.
-- Column `Status` (optional, name configurable via `fields.status`): with `showStatus: true` and the column filled, a **Status** dropdown (default `ALL`) appears in the sidebar and filters places and layers. `?status=Open` preselects a value.
-- Column `Region` (optional, name configurable via `fields.region`, header case does not matter): a **Region** dropdown appears inside the **Filters** panel (so only when `showFilters` is on; without the panel there is no region filter and `?region=` is ignored). Its options (with counts) are the regions of the places in the active layers; it is hidden when those places have no region, and goes back to `ALL` when the chosen region is no longer among them. Places without a region are hidden while a region is selected. `?region=North` preselects a value.
-- Column `Sublayer` (optional, name configurable via `fields.sublayer`, header case does not matter): splits a layer into sublayers, e.g. `Temples` → `Top`, `Old City`, `Outside Moat`, `4 km+`. See **Layers and sublayers** below. Sheets without this column work exactly as before.
-- Tab `LAYERS` (optional): columns `Layer`, `Sublayer` (optional), `Description`, `Source`. Shown as hover tooltip and above each table. A row with an empty `Sublayer` describes the layer; a row with a `Sublayer` describes that sublayer (a sublayer without its own row shows its layer's description in the place list).
-  - Optional columns `in_use` and `visible_default` (TRUE/FALSE, 1/0, ja/nee or a checkbox):
-    - `in_use` = FALSE: the layer (layer row) or that one sublayer (sublayer row) is left out completely: no markers, not in the sidebar, not in the list. Empty = in use.
-    - `visible_default` = TRUE: switched on at load. Only used when `defaultLayers` is **not** set in `config.js` / `index.html`; a `defaultLayers` there always wins. An empty sublayer cell takes the value of its layer row.
-- Places with impossible coordinates (lat outside ±90, lon outside ±180) stay in the list without a marker and are listed as a table in the browser console.
-- The `naam` cell may contain a pasted Google Maps place link (`https://www.google.com/maps/place/…`). The map shows the place name, takes LAT/LON from the link when those cells are empty, and builds the "Google Maps" link from the coordinates and the name (`…/maps/search/?api=1&query=<lat>,<lon>+<name>`). Short `maps.app.goo.gl` links cannot be decoded.
-- `address` and `website` are optional and are shown in the marker popup. The bottom table lists name, distance and the action icons, with the remarks on a full-width line under the name. The printed legend leaves out the address column when no row has one.
-- `Id` is optional. Clicking a place name (or 📍) in the bottom table zooms to that marker and opens its popup; this works for every row with coordinates, with or without an `Id`. When any row has an `Id`, a thin `#` column appears in the table.
-- Distance: the table has a thin **km** column, computed in the browser (haversine). It measures from the visitor's position once the "My location" button has found it, otherwise from the city centre (`distanceCenter`, or `center`). No sheet column needed.
-- `rating` and `reviews` (optional; names configurable via `fields.rating` / `fields.reviews`; headers such as `Google rating`, `rating_count`, `Number of reviews`, `Reviews count` are recognised too; case, spaces and underscores do not matter): a thin **★** and **Rev.** column appear only when the sheet fills them. Ratings may use a comma (`4,6`); review counts may be `1234`, `1.234`, `1,234` or `1.2k`. An optional `rating_date` column (`fields.ratingDate`) is shown when hovering the rating and review values ("… — as of 2026-11-20").
-- Quality and popularity (optional, computed in the browser, nothing to add to the sheet): `scores: { quality: true, popularity: true, weight: 50 }` in the city's block in `config.js` adds a **Q** and/or **P** column (and sort options). Both are off unless that key is present. They need the rating and review columns and are calculated per layer: **Q** = (n × rating + weight × layer average) / (n + weight), the rating corrected for few reviews; **P** = Q × log10(n + 1), scaled so the best place of each layer is 100. `weight` (default 50) is how many reviews it takes before a place's own rating counts for half. It can also be `'auto'` (the median number of reviews in each layer) or set per layer: `weight: { default: 50, Coffee: 20, Temples: 'auto' }` (layer names as in the sheet; layers not listed use `default`).
-- Sorting: click a column header (`#`, Name, km, ★, Rev.) to sort the places within each layer; click again to reverse, a third time for sheet order. Empty values always go last. In the right-hand list (`listPosition: "right"`) a **Sort** dropdown does the same, and distance / rating / reviews are shown under each name.
+> ⚠ **WARNING: The sheet is public.** The address of the sheet is in the code of the map (`config.js`). All persons can see this code in their browser. Thus, all persons can open the sheet. They can read, copy and use **all** data in the sheet. This includes all tabs and all columns, also the columns and tabs that the map does not use (for example a `…_posts` tab). They cannot change the data. **Do not put private data in this sheet.** Do not put personal telephone numbers, e-mail addresses, passwords or private notes in the sheet.
+
+### Tabs and columns
+
+- **Tab `MASTER`:** You can change the name of this tab. The columns are `Id`, `Layer`, `naam`, `address`, `LON`, `LAT`, `website` and `remarks`. If your sheet uses different column names, set them in `fields`.
+- **Column `Status`:** This column is not necessary. You can change its name with `fields.status`. If you set `showStatus: true` and the column has data, the sidebar shows a **Status** list. The default value is `ALL`. The list filters the places and the layers. Use `?status=Open` to select a value at start.
+- **Column `Region`:** This column is not necessary. You can change its name with `fields.region`. Upper case and lower case in the header are the same.
+  - The **Region** list is in the **Filters** panel. Thus, the list shows only if `showFilters` is on. If the panel is off, there is no region filter, and the engine does not use `?region=`.
+  - The list shows the regions of the places in the active layers, with the number of places for each region.
+  - If these places have no region, the list does not show.
+  - If the selected region is not in the active layers, the list goes back to `ALL`.
+  - If you select a region, the map does not show places that have no region.
+  - Use `?region=North` to select a value at start.
+- **Column `Sublayer`:** This column is not necessary. You can change its name with `fields.sublayer`. Upper case and lower case in the header are the same. This column divides a layer into sublayers (for example `Temples` → `Top`, `Old City`, `Outside Moat`, `4 km+`). Refer to **Layers and sublayers** below. Sheets without this column operate as before.
+- **Tab `LAYERS`:** This tab is not necessary. The columns are `Layer`, `Sublayer` (not necessary), `Description` and `Source`. The map shows the description as a tooltip and above each table.
+  - A row with an empty `Sublayer` cell gives the description of the layer.
+  - A row with a `Sublayer` value gives the description of that sublayer.
+  - If a sublayer has no row, the place list shows the description of its layer.
+  - Two more columns are not necessary: `in_use` and `visible_default`. Their values can be TRUE/FALSE, 1/0, ja/nee or a checkbox.
+    - `in_use` = FALSE: The engine does not use the layer (layer row) or the sublayer (sublayer row). The map shows no markers for it. It is not in the sidebar and not in the list. An empty cell means "in use".
+    - `visible_default` = TRUE: The layer is on when the page opens. The engine uses this column only if `defaultLayers` is **not** set in `config.js` or `index.html`. A `defaultLayers` setting always has priority. An empty sublayer cell gets the value of its layer row.
+
+### Data rules
+
+- **Incorrect coordinates:** A latitude must be between −90 and +90. A longitude must be between −180 and +180. If a place has incorrect coordinates, the place stays in the list but has no marker. The browser console shows these places in a table.
+- **Google Maps link in `naam`:** You can paste a Google Maps place link (`https://www.google.com/maps/place/…`) in the `naam` cell. The map then:
+  - shows the name of the place.
+  - gets the LAT and LON from the link, if those cells are empty.
+  - makes the "Google Maps" link from the coordinates and the name (`…/maps/search/?api=1&query=<lat>,<lon>+<name>`).
+
+  The engine cannot read short `maps.app.goo.gl` links.
+- **`address` and `website`:** These columns are not necessary. The marker popup shows them. The bottom table shows the name, the distance and the action icons. The remarks are on a full-width line below the name. If no row has an address, the printed legend does not show the address column.
+- **`Id`:** This column is not necessary. Click a place name (or 📍) in the bottom table to zoom to the marker and open its popup. This operates for all rows with coordinates, also rows without an `Id`. If one or more rows have an `Id`, the table shows a narrow `#` column.
+- **Distance:** The table has a narrow **km** column. The browser calculates the distance (haversine formula). If the visitor used the "My location" button, the distance is from the position of the visitor. If not, the distance is from the city centre (`distanceCenter` or `center`). You do not add a column to the sheet for this.
+- **`rating` and `reviews`:** These columns are not necessary. You can change their names with `fields.rating` and `fields.reviews`.
+  - The engine also knows headers such as `Google rating`, `rating_count`, `Number of reviews` and `Reviews count`. Upper case, lower case, spaces and underscores are the same.
+  - The table shows a narrow **★** column and **Rev.** column only if the sheet has data in them.
+  - A rating can have a comma (`4,6`).
+  - A number of reviews can be `1234`, `1.234`, `1,234` or `1.2k`.
+  - The column `rating_date` (`fields.ratingDate`) is not necessary. If you put the mouse on the rating or the number of reviews, the map shows the date ("… — as of 2026-11-20").
+- **Quality and popularity:** The browser calculates these values. You do not add data to the sheet for this.
+  - To add a **Q** column, a **P** column or both, set `scores: { quality: true, popularity: true, weight: 50 }` in the city block in `config.js`. This also adds sort options.
+  - If this key is not set, both columns are off.
+  - The columns need the rating column and the reviews column. The engine calculates them for each layer.
+  - **Q** = (n × rating + weight × layer average) / (n + weight). This is the rating, corrected for places with few reviews.
+  - **P** = Q × log10(n + 1). The engine scales P so that the best place in each layer has the value 100.
+  - `weight` (default 50) is the number of reviews that a place must have before its own rating has 50% of the effect.
+  - `weight` can also be `'auto'`. Then it is the median number of reviews in each layer.
+  - You can also set `weight` for each layer: `weight: { default: 50, Coffee: 20, Temples: 'auto' }`. Use the layer names from the sheet. Layers that are not in the list use `default`.
+- **Sort:** Click a column header (`#`, Name, km, ★, Rev.) to sort the places in each layer. Click again to sort in the opposite direction. Click a third time to go back to the sequence of the sheet. Empty values are always at the end. In the list on the right side (`listPosition: "right"`), a **Sort** list does the same. The distance, rating and reviews are below each name.
 
 ## Layers and sublayers
-- Fill `Sublayer` for the points of a layer you want to split. In a layer that has sublayers, points with an empty `Sublayer` are grouped as **Other** (string `sublayerOther`).
-- Sidebar: one row per layer. A layer with sublayers has a ▸ button that folds its sublayers open; its checkbox switches all its sublayers, and shows `–` when only some are on. Layers that are only partly on are unfolded when the page opens (`expandSublayers: true` unfolds all of them).
-- Colours: each layer gets the next palette colour, as before. Its first sublayer keeps that colour, the others get lighter/darker shades of it (`sublayerColors: "shades"`) or their own palette colours (`sublayerColors: "palette"`). `layerColors` may pin `"Temples"` or `"Temples/Top"`.
-- Place list, popups, the printed legend and the SVG export name a sublayer `Temples › Top`. Q/P scores are computed per sublayer; `scores.weight` may list `"Temples/Top"` or `"Temples"` (applies to all its sublayers).
-- Deeplinks and `defaultLayers`: `Temples` = the whole layer, `Temples/Top` = one sublayer, e.g. `?layer=Temples/Top,Yoga%20%26%20Sport`. The address bar writes a layer whose sublayers are all on as just its name. With a number, `defaultLayers: 4` switches on the first 4 layers with all their sublayers.
 
-## Config keys (in config.js; all optional except `center` and `sheet.id`)
-| Key | Default | Meaning |
+- **Data:** Put a value in `Sublayer` for the points of a layer that you want to divide. In a layer with sublayers, the engine puts points with an empty `Sublayer` cell in the group **Other** (string `sublayerOther`).
+- **Sidebar:** The sidebar has one row for each layer.
+  - A layer with sublayers has a ▸ button. Click this button to show its sublayers.
+  - The checkbox of the layer sets all its sublayers on or off. If only some sublayers are on, the checkbox shows `–`.
+  - When the page opens, the sidebar shows the sublayers of layers that are partly on. To show the sublayers of all layers, set `expandSublayers: true`.
+- **Colours:** Each layer gets the next colour of the palette, as before. Its first sublayer has the same colour.
+  - With `sublayerColors: "shades"`, the other sublayers get lighter and darker shades of that colour.
+  - With `sublayerColors: "palette"`, each sublayer gets its own colour from the palette.
+  - In `layerColors`, you can set a fixed colour for `"Temples"` or for `"Temples/Top"`.
+- **Names:** The place list, the popups, the printed legend and the SVG export show a sublayer as `Temples › Top`.
+- **Scores:** The engine calculates the Q and P scores for each sublayer. In `scores.weight`, you can use `"Temples/Top"` or `"Temples"`. `"Temples"` applies to all its sublayers.
+- **Deeplinks and `defaultLayers`:** `Temples` is the full layer. `Temples/Top` is one sublayer. Example: `?layer=Temples/Top,Yoga%20%26%20Sport`.
+  - If all sublayers of a layer are on, the address bar shows only the layer name.
+  - If you use a number, for example `defaultLayers: 4`, the first 4 layers and all their sublayers are on.
+
+## Configuration keys
+
+Set these keys in `config.js`. Only `center` and `sheet.id` are necessary.
+
+| Key | Default | Function |
 |---|---|---|
-| `name`, `accentWord`, `tagline`, `documentTitle` | `"City map"` | Sidebar title; `accentWord` is the word in the title shown italic gold |
-| `city` | `name` | City name used in the table's 🔍 Google Maps search (`<place> <city>`), e.g. `"Chiang Mai"` |
-| `center`, `zoom`, `maxZoom` | – / 12 / 19 | Initial map view; `center` is `[lat, lon]` |
-| `sheet` | `{id, dataTab:"MASTER", layersTab:"LAYERS"}` | Google Sheet |
-| `fields`, `metaFields` | see engine | Column names in the two tabs |
-| `theme` | CSS defaults | `cream, warmWhite, accent, accentDark, gold, deep, muted, border, borderSoft, subtle, headerSub, disclaimerBg, disclaimerText, warnBg, warnBorder, warnText, popupWarn`. `accentDark` is derived from `accent` if omitted |
-| `fonts` | Playfair Display / Lato | `{heading, body, url}` — Google Fonts family names (or a full `url`) |
-| `palette`, `layerColors` | 30 fixed colours | Colours given to layers in sheet order; `layerColors` pins a colour per layer name or `"Layer/Sublayer"` |
-| `sublayerColors` | `"shades"` | `"shades"`: sublayers get shades of their layer colour; `"palette"`: each sublayer its own palette colour |
-| `expandSublayers` | `false` | `true` unfolds every layer's sublayers in the sidebar on load |
-| `disclaimer`, `popupWarning` | empty | Sidebar footer text and the line at the bottom of every popup (omitted when empty) |
-| `favourite` | `null` | `{ field: "favourite", match: "", mark: "💛", title: "Favourite" }`: a mark after the name (list, popup, map label). `match: ""` = the cell is TRUE / 1 / yes / x (checkbox column); otherwise the cell must contain `match` |
-| `logo` | `''` | Image in the sidebar header instead of the title: `"logo.jpg"` or `{ src, alt, height: 150, round: true, inset: 0, href }` |
-| `startBounds` | `null` | `[[south, west], [north, east]]`: the map opens on this area (also the "show all" view); a `?layer=` deeplink still fits its places |
-| `edgeHints` | `false` | Arrows with a count at the map edges for places outside the view; click zooms out to them |
-| `fields.instagram`, `instagramEmbed` | `instagram_url`, `'desktop'` | Reel/post link column; the popup shows the reel on `'desktop'`, `'always'` or `'never'` (phones always get the link) |
-| `remarksLines` | `0` | > 0: remarks show at most this many lines in the place list (click for all) |
-| `printButton` | `true` | "Print map" button |
-| `stylesheet` | `''` | Extra CSS file(s) of this map, loaded after citymap.css (relative to the page). Only the differences; colours go in `theme` |
-| `defaultLayers` | `4` | Layers on at load: a number (first N layers), a list of `"Layer"` / `"Layer/Sublayer"` names, or `"all"` |
-| `showMapStyle` | `false` | `true` shows the **Map style** dropdown (the visitor's choice is remembered). Off: the map always uses `defaultBasemap` |
-| `showStatus` | `false` | `true` shows the **Status** dropdown (needs a filled `Status` column). Off: no status filter, `?status=` is ignored |
-| `showFilters` | `false` | `true` adds a folding **Filters** panel under the layers (closed on load, shows "n active" when something is set): min/max Google rating, min/max number of reviews (each row only when the sheet has that column) and the Region dropdown. An empty box means no limit; places without a rating / review count are hidden once a limit on that value is set. The panel hides itself when it has nothing to show. **Clear filters** resets it. `?filters=1` or `?filters=0` in the address overrules this setting (the QR code keeps it) |
-| `edgeHints` | `true` | Small arrows with a count at the map edges (↑ ↗ → … ↖) for places of the active layers that are outside the view; clicking one zooms out just enough to show them. `false` switches them off |
-| `startBounds` | `null` | `[[south, west], [north, east]]`: the map opens on this area instead of on all places (also where the reset button goes back to). A `?layer=` link still fits its own places |
-| `storageKey` | `"citymap"` | Prefix for the saved basemap preference — use one per city |
-| `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels` |
-| `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Marker clustering |
-| `scores` | `{quality:false, popularity:false, weight:50}` | Computed Q / P columns per layer, see above |
-| `showNames` | `false` | Initial state of the "Show names on map" toggle; the visitor's own choice is remembered in the browser. Labels never overlap: each takes the first free spot right/left/above/below its dot, labels without room are hidden until you zoom in (hovering the dot shows it). Earlier layers and earlier sheet rows win when space is short |
-| `locate` | `true` | "My location" button under the zoom control. The position is only requested when it is pressed, shown as a pulsing blue diamond with accuracy circle (top-right, next to the zoom buttons), never stored or tracked. Needs https (GitHub Pages is). `false` removes the button |
-| `resetView` | `true` | "Show all" button under the location button: zooms back to the opening view (all places of the active layers). `false` removes it |
-| `qr` | `{enabled:false, url:""}` | `enabled:true` adds a "QR code" button (modal, SVG download) and a QR on the printed map. It encodes `url` (or the current page address) plus the active `?layer=` selection |
-| `distanceCenter` | `center` | `[lat, lon]` the km column measures from while the visitor has not used "My location" |
-| `listPosition` | `"bottom"` | Place list under the map, or `"right"`: a third column with each place's name, 🔍/📍 icons and description on its own line. Phones always use the bottom list |
-| `allMapsLink` | `{url:"https://rcsmit.github.io/citymap/", text:"ALL CITYMAPS"}` | Banner link under the QR / print buttons. `url:""` hides it |
-| `svgExport` | `true` | "⬇ SVG export" button: downloads the places of the active layers (current filters) at the current zoom. Each layer becomes these SVG layers: `<layer> points small r5` / `medium r7` / `large r9`, `numbers` (in the dots, same numbering as the printed map), `names` and `list` (one text block, `1. Name` per line, to the right of the map). Plain SVG 1.1: every layer is a top-level group named by its id, so it opens in Gravit/Corel Vector, Illustrator, Affinity, Figma and Inkscape |
-| `referencePoints` | `{name:"Reference points", points:[]}` | Extra SVG layer with crosses for aligning the export on a base map, e.g. `{name:"Moat corners", points:[{name:"NE – Si Phum", lat:18.7952, lon:98.99362}, …]}`. Not shown on the map |
-| `fallbackData`, `fallbackMeta` | none | Rows/descriptions used when the sheet is unreachable |
-| `strings` | English | Every UI text, e.g. `placesCount: "{n} plaatsen"` or `loadingMap: "Kaart laden…"` for a Dutch map |
+| `name`, `accentWord`, `tagline`, `documentTitle` | `"City map"` | Title of the sidebar. `accentWord` is the word in the title that shows in italic gold. |
+| `city` | `name` | Name of the city for the 🔍 Google Maps search in the table (`<place> <city>`). Example: `"Chiang Mai"`. |
+| `center`, `zoom`, `maxZoom` | – / 12 / 19 | Map view at start. `center` is `[lat, lon]`. |
+| `sheet` | `{id, dataTab:"MASTER", layersTab:"LAYERS"}` | The Google Sheet. |
+| `fields`, `metaFields` | refer to the engine | Column names in the two tabs. |
+| `theme` | CSS defaults | `cream, warmWhite, accent, accentDark, gold, deep, muted, border, borderSoft, subtle, headerSub, disclaimerBg, disclaimerText, warnBg, warnBorder, warnText, popupWarn`. If you do not set `accentDark`, the engine calculates it from `accent`. |
+| `fonts` | Playfair Display / Lato | `{heading, body, url}`. Use Google Fonts family names or a full `url`. |
+| `palette`, `layerColors` | 30 fixed colours | `palette`: the colours for the layers, in the sequence of the sheet. `layerColors`: a fixed colour for a layer name or for `"Layer/Sublayer"`. |
+| `sublayerColors` | `"shades"` | `"shades"`: sublayers get shades of the colour of their layer. `"palette"`: each sublayer gets its own colour from the palette. |
+| `expandSublayers` | `false` | `true`: when the page opens, the sidebar shows the sublayers of all layers. |
+| `disclaimer`, `popupWarning` | empty | `disclaimer`: text at the bottom of the sidebar. `popupWarning`: line at the bottom of each popup. If the value is empty, the map does not show the text. |
+| `favourite` | `null` | `{ field: "favourite", match: "", mark: "💛", title: "Favourite" }`: a mark after the name (in the list, the popup and the map label). `match: ""`: the cell must be TRUE, 1, yes or x (checkbox column). Other values: the cell must contain the `match` text. |
+| `logo` | `''` | An image in the sidebar header, in place of the title. Use `"logo.jpg"` or `{ src, alt, height: 150, round: true, inset: 0, href }`. |
+| `startBounds` | `null` | `[[south, west], [north, east]]`: the map opens on this area, not on all places. The "Show all" button also goes back to this area. A `?layer=` link continues to show all its places. |
+| `edgeHints` | `false` | `true`: the map shows small arrows with a number at its edges (↑ ↗ → … ↖). The arrows show places of the active layers that are outside the view. Click an arrow to zoom out until these places show. |
+| `fields.instagram`, `instagramEmbed` | `instagram_url`, `'desktop'` | Column with the link to the reel or post. The popup shows the reel with `'desktop'`, `'always'` or `'never'`. Telephones always show the link. |
+| `remarksLines` | `0` | More than 0: the place list shows this maximum number of lines of the remarks. Click to show all lines. |
+| `printButton` | `true` | Shows the "Print map" button. |
+| `stylesheet` | `''` | One or more extra CSS files for this map. The engine loads them after `citymap.css` (path from the page). Put only the differences in these files. Put colours in `theme`. |
+| `defaultLayers` | `4` | The layers that are on when the page opens. Use a number (the first N layers), a list of `"Layer"` or `"Layer/Sublayer"` names, or `"all"`. |
+| `showMapStyle` | `false` | `true`: shows the **Map style** list. The browser keeps the choice of the visitor. `false`: the map always uses `defaultBasemap`. |
+| `showStatus` | `false` | `true`: shows the **Status** list. The `Status` column must have data. `false`: there is no status filter, and the engine does not use `?status=`. |
+| `showFilters` | `false` | `true`: adds a **Filters** panel below the layers. Refer to **Filters panel** below. |
+| `storageKey` | `"citymap"` | Prefix for the saved basemap choice. Use a different prefix for each city. |
+| `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels`. |
+| `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Settings for marker clusters. |
+| `scores` | `{quality:false, popularity:false, weight:50}` | Calculated Q and P columns for each layer. Refer to **Data rules** above. |
+| `showNames` | `false` | Start value of the "Show names on map" switch. Refer to **Names on the map** below. |
+| `locate` | `true` | Shows the "My location" button below the zoom control. Refer to **My location** below. `false`: removes the button. |
+| `resetView` | `true` | Shows the "Show all" button below the location button. The button zooms back to the start view (all places of the active layers). `false`: removes the button. |
+| `qr` | `{enabled:false, url:""}` | `enabled:true`: adds a "QR code" button (window with SVG download) and a QR code on the printed map. The QR code contains `url` (or the current page address) and the active `?layer=` selection. |
+| `distanceCenter` | `center` | `[lat, lon]`: the point for the km column, if the visitor did not use "My location". |
+| `listPosition` | `"bottom"` | `"bottom"`: the place list is below the map. `"right"`: the place list is a third column. Each place shows its name, the 🔍 and 📍 icons and the description on a separate line. Telephones always show the list at the bottom. |
+| `allMapsLink` | `{url:"https://rcsmit.github.io/citymap/", text:"ALL CITYMAPS"}` | Banner link below the QR button and the print button. `url:""`: removes the link. |
+| `svgExport` | `true` | Shows the "⬇ SVG export" button. Refer to **SVG export** below. |
+| `referencePoints` | `{name:"Reference points", points:[]}` | An extra SVG layer with crosses. Use it to align the export on a base map. Example: `{name:"Moat corners", points:[{name:"NE – Si Phum", lat:18.7952, lon:98.99362}, …]}`. The map does not show these points. |
+| `fallbackData`, `fallbackMeta` | none | Rows and descriptions that the engine uses if it cannot get the sheet. |
+| `strings` | English | All texts of the interface. Example for a Dutch map: `placesCount: "{n} plaatsen"` or `loadingMap: "Kaart laden…"`. |
 
-Loading: the page first shows a loading screen (spinner + map name), loads all stylesheets and fonts (fonts wait at most 1.5 s), and only then builds the page, so there is no flash of unstyled text. Optional: put `<style>html{background:#faf6f0}</style>` (your `cream` colour) in the `<head>` of the city's index.html so even the first moment before citymap.js arrives is not white.
+### Filters panel
 
-Deeplinks: `?layer=Gelato,Pizza2` activates those layers on load (`?layer=Temples/Top` a single sublayer); `?status=Open` selects a status; `?region=North` selects a region; `?minrating=4.5&maxrating=5&minreviews=100&maxreviews=5000` fill the Filters panel (and open it); `?filters=1` / `?filters=0` shows or hides the Filters panel, whatever config.js says. Layer names in the sidebar and the place list show the number of places in brackets.
+- When the page opens, the panel is closed. If a filter is set, the panel shows "n active".
+- The panel has rows for the minimum and maximum Google rating and for the minimum and maximum number of reviews. Each row shows only if the sheet has that column. The panel also has the **Region** list.
+- An empty box means "no limit".
+- If you set a limit on a value, the map does not show places that have no value for it.
+- If the panel has no rows, the panel does not show.
+- Click **Clear filters** to remove all filters.
+- `?filters=1` or `?filters=0` in the address has priority over the `showFilters` setting. The QR code keeps this parameter.
+
+### Names on the map
+
+- The browser keeps the choice of the visitor.
+- Two names do not overlap. Each name goes to the first free position: right, left, above or below its dot.
+- If there is no free position, the name does not show until you zoom in. Put the mouse on the dot to show the name.
+- If there is not sufficient space, earlier layers and earlier sheet rows have priority.
+
+### My location
+
+- The browser asks for the position only when you push the button.
+- The map shows the position as a blue diamond that pulses, with a circle for the accuracy. The button is at the top right, adjacent to the zoom buttons.
+- The engine does not keep or track the position.
+- The button needs https. GitHub Pages uses https.
+
+### SVG export
+
+- The button downloads the places of the active layers (with the current filters) at the current zoom level.
+- Each layer becomes these SVG layers:
+  - `<layer> points small r5`, `medium r7` and `large r9`
+  - `numbers`: the numbers in the dots, the same as on the printed map
+  - `names`
+  - `list`: one text block, with `1. Name` on each line, to the right of the map
+- The file is plain SVG 1.1. Each layer is a top-level group with its id as name. Thus, you can open the file in Gravit/Corel Vector, Illustrator, Affinity, Figma and Inkscape.
+
+## Loading
+
+1. The page shows a loading screen (spinner and map name).
+2. The page loads all stylesheets and fonts. The page waits for the fonts for a maximum of 1.5 seconds.
+3. The page then makes the map. Thus, the text does not show without styles.
+
+To prevent a white screen before `citymap.js` loads, you can put `<style>html{background:#faf6f0}</style>` (your `cream` colour) in the `<head>` of the `index.html` file of the city.
+
+## Deeplinks
+
+| Parameter | Function |
+|---|---|
+| `?layer=Gelato,Pizza2` | Sets these layers on when the page opens. `?layer=Temples/Top` sets one sublayer on. |
+| `?status=Open` | Selects a status. |
+| `?region=North` | Selects a region. |
+| `?minrating=4.5&maxrating=5&minreviews=100&maxreviews=5000` | Sets the values in the Filters panel and opens the panel. |
+| `?filters=1` / `?filters=0` | Shows or removes the Filters panel. This has priority over `config.js`. |
+
+The sidebar and the place list show the number of places for each layer in brackets.
