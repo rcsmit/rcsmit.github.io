@@ -1,6 +1,6 @@
 # Insta Collections — Manual
 
-<!-- version = "20261213-144851" -->
+<!-- version = "20261213-154000" -->
 
 Live page: https://rcsmit.github.io/instacoll/
 
@@ -194,7 +194,16 @@ To clear the search, click **✕** or push **Esc**.
    - ▼ shows the highest value first (Z–A, newest first, most first).
 4. Move the mouse on the button to see what a click does.
 
-NOTE: Favorites (column `ranking`) are always at the top, in the order 1, 2, 3. Posts with the same ranking are sorted by ID.
+The start order is: favorites first, then the posts with the most likes.
+
+Favorites are the posts with a value in the column `ranking` (or `favorite`): 1, 2, 3 …
+
+- A favorite has a yellow heart 💛 and its ranking above the post.
+- A favorite has a thick dark blue border.
+- With **Show favorites first** on (default), favorites are at the top: ranking 1, then 2, and so on. Favorites with the same ranking are sorted by most likes, then by ID.
+- Clear **Show favorites first** to sort the favorites with the other posts.
+
+NOTE: **Show favorites first** is only visible if the sheet has favorites.
 
 NOTE: Posts without a value for the selected field go to the end of the list.
 
@@ -238,6 +247,7 @@ The page keeps your choices in the URL. You can copy the URL and share it.
 | `?q=tofu&field=caption` | Searches for "tofu" in the caption only |
 | `?sort=likes_desc` | Sorts the posts by most likes |
 | `?csort=name_asc` | Sorts the collections A–Z |
+| `?fav=0` | Does not show the favorites first |
 | `?coll=vegan&q=tofu&sort=likes_desc` | You can combine the parameters |
 
 The page compares names as "slugs". Upper case, lower case, spaces, `&` and `_` are not important. `?coll=Entries%20%26%20exits` and `?coll=entries_exits` open the same collection.
@@ -316,7 +326,8 @@ Settings in `window.INSTACOLL_CONFIG`:
 | `worksheet` | `"Blad1"` | Name of the worksheet (tab) |
 | `title` | `"Insta Collections"` | Name at the top of the page |
 | `searchScope` | `"collection"` | `"collection"`: the search looks in the selected collection. `"all"`: the search always looks in all collections. |
-| `defaultSort` | `"date_desc"` | Start order of the posts. Values: see `sort` in section 8. |
+| `defaultSort` | `"date_desc"` | Start order of the posts. Values: see `sort` in section 8. instacoll uses `"likes_desc"`. |
+| `favoritesFirst` | `true` | `true`: favorites are at the top at the start. The user can change this with **Show favorites first**. |
 | `defaultChipSort` | `"count_desc"` | Start order of the collection pills. Values: see `csort` in section 8. |
 | `cardFields` | `["fav","date","likes","comments","where"]` | Data in the line above each post: `fav` (favorite), `id`, `date`, `likes`, `comments`, `where` (collection / subcategory) |
 | `underscoreLabel` | `null` | Text that replaces `_` in names. Example: `" & "` shows `entries_exits` as `entries & exits`. |

@@ -32,11 +32,15 @@
  *   collections rose) and soft drop shadows on boxes and post cards          *
  * 20261213-153600 - Phone: pill rows that scroll sideways fade out at the    *
  *   edge with more pills and show round ‹ › arrow buttons                    *
+ * 20261213-154000 - "Show favorites first" checkbox (default on, ?fav=0 to   *
+ *   switch off); favorites with the same ranking ordered by most likes, then *
+ *   id; yellow heart next to the ranking; favorite cards get a thick dark    *
+ *   blue border                                                              *
  * ========================================================================== */
 (function () {
 "use strict";
 
-const version = "20261213-153600";
+const version = "20261213-154000";
 
 /* -------------------------------------------------------------------------- *
  * Config: defaults, overridden by window.INSTACOLL_CONFIG                     *
@@ -50,6 +54,7 @@ const DEFAULTS = {
   searchScope: "collection",
   defaultSort: "date_desc",            /* <field>_<asc|desc>, field = id | date | likes | comments */
   defaultChipSort: "count_desc",       /* count_desc | count_asc | name_asc | name_desc */
+  favoritesFirst: true,                /* favorites (ranking 1, 2, …) above the rest; checkbox in the page */
   /* What the line above each post shows, in this order: fav, id, date, likes, comments, where */
   cardFields: ["fav", "date", "likes", "comments", "where"],
   underscoreLabel: null,               /* e.g. " & ": "entries_exits" is shown as "entries & exits" */
@@ -144,6 +149,8 @@ let SEARCH_FIELD = "all";
 let SORT_BY = "id";
 let SORT_DESC = false;
 let CHIP_SORT = CFG.defaultChipSort;
+let FAV_FIRST = CFG.favoritesFirst !== false;
+let HAS_FAVS = false;
 
 let CURRENT_LIST = [];
 let RENDERED = 0;
@@ -226,7 +233,11 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
 .ic-card{ background:var(--ig-card); border:1px solid var(--ig-border); border-radius:10px; overflow:hidden; box-shadow:0 2px 10px rgba(40,30,80,.07), 0 1px 2px rgba(40,30,80,.05); }
 .ic-card-head{ display:flex; flex-wrap:wrap; gap:4px 12px; padding:7px 12px; font-size:12px; color:var(--ig-gray); background:#fbf8fd; border-bottom:1px solid #efe9f3; font-variant-numeric:tabular-nums; }
 .ic-card-head .id{ font-weight:600; }
-.ic-card-head .fav{ color:#b45309; font-weight:600; }
+.ic-card-head .fav{ color:#1e3a8a; font-weight:700; }
+.ic-card.is-fav{ border:3px solid #1e3a8a; box-shadow:0 3px 14px rgba(30,58,138,.22); }
+.ic-card.is-fav .ic-card-head{ background:#eef2ff; border-bottom-color:#c7d2fe; }
+.ic-fav-toggle{ display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--ig-black); cursor:pointer; user-select:none; }
+.ic-fav-toggle input{ width:16px; height:16px; margin:0; accent-color:#1e3a8a; cursor:pointer; }
 .ic-card-head .where{ margin-left:auto; font-weight:600; color:#555; }
 .ic-embed-slot{ min-height:200px; background:#f2f2f2; display:flex; align-items:center; justify-content:center; color:var(--ig-gray); font-size:13px; }
 .ic-embed-frame{ display:block; width:100%; height:600px; border:0; background:var(--ig-card); }
@@ -279,6 +290,9 @@ function buildPage() {
         <select id="ic-sort-field" class="grow" aria-label="Sort by"></select>
         <button type="button" class="ic-btn ic-dir-btn" id="ic-sort-dir"></button>
       </div>
+      <label class="ic-fav-toggle" id="ic-fav-toggle" style="display:none">
+        <input type="checkbox" id="ic-fav-first"> Show favorites first <span aria-hidden="true">&#128155;</span>
+      </label>
     </section>
 
     <section class="ic-box colls" aria-label="Collections">
@@ -556,6 +570,7 @@ function stateQuery(includeView) {
     if (SEARCH_QUERY && SEARCH_FIELD !== "all") parts.push("field=" + encodeURIComponent(SEARCH_FIELD));
     if (sortParam() !== CFG.defaultSort) parts.push("sort=" + encodeURIComponent(sortParam()));
     if (CHIP_SORT !== CFG.defaultChipSort) parts.push("csort=" + encodeURIComponent(CHIP_SORT));
+    if (HAS_FAVS && FAV_FIRST !== (CFG.favoritesFirst !== false)) parts.push("fav=" + (FAV_FIRST ? "1" : "0"));
   }
   if (SHOW_PRIVATE) parts.push("user=" + encodeURIComponent(CFG.privateUser));
   return parts.length ? "?" + parts.join("&") : "";
@@ -600,12 +615,15 @@ function compareIds(a, b) {
   return c || a._idx - b._idx;
 }
 
-/* Favorites first (1, 2, … ; ties by id), then the chosen sort; empty values always last */
+/* Favorites first (1, 2, … ; same ranking: most likes, then id) when FAV_FIRST is on,
+   then the chosen sort; empty values always last */
 function compareRows(a, b) {
-  if (a._fav !== null || b._fav !== null) {
+  if (FAV_FIRST && (a._fav !== null || b._fav !== null)) {
     if (a._fav === null) return 1;
     if (b._fav === null) return -1;
     if (a._fav !== b._fav) return a._fav - b._fav;
+    const la = isNaN(a._likes) ? -1 : a._likes, lb = isNaN(b._likes) ? -1 : b._likes;
+    if (la !== lb) return lb - la;
     return compareIds(a, b);
   }
   if (SORT_BY === "id") return SORT_DESC ? compareIds(b, a) : compareIds(a, b);
@@ -810,7 +828,7 @@ function cardHead(row) {
   const showWhere = ACTIVE_COLLECTION === ALL_KEY || searchingAll();
   const bits = [];
   for (const f of CFG.cardFields) {
-    if (f === "fav" && row._fav !== null) bits.push(`<span class="fav" title="Favorite ${row._fav}">&#9733; ${escapeHTML(String(row._fav))}</span>`);
+    if (f === "fav" && row._fav !== null) bits.push(`<span class="fav" title="Favorite ${row._fav}">&#128155; ${escapeHTML(String(row._fav))}</span>`);
     else if (f === "id" && row.id) bits.push(`<span class="id">${escapeHTML(row.id)}</span>`);
     else if (f === "date" && row.date) bits.push(`<span title="${escapeHTML(row.date)}">${escapeHTML(fmtDate(row))}</span>`);
     else if (f === "likes" && !isNaN(row._likes)) bits.push(`<span>♥ ${fmtCount(row._likes)}</span>`);
@@ -833,7 +851,7 @@ function appendBatch() {
   for (let i = RENDERED; i < end; i++) {
     const row = CURRENT_LIST[i];
     const card = document.createElement("div");
-    card.className = "ic-card";
+    card.className = "ic-card" + (row._fav !== null ? " is-fav" : "");
     card.dataset.url = row._url;
     card.innerHTML = `${cardHead(row)}<div class="ic-embed-slot">Loading embed…</div>`;
     frag.appendChild(card);
@@ -960,7 +978,7 @@ function renderSortControls() {
   const next = SORT_DESC ? def[3] : def[4];
   const btn = document.getElementById("ic-sort-dir");
   btn.innerHTML = `<span class="tri">${SORT_DESC ? "&#9660;" : "&#9650;"}</span>${escapeHTML(now)}`;
-  btn.title = `Now sorted by ${def[1]}: ${now}. Click for ${next}. Favorites always stay on top.`;
+  btn.title = `Now sorted by ${def[1]}: ${now}. Click for ${next}.` + (HAS_FAVS && FAV_FIRST ? " Favorites stay on top." : "");
   btn.setAttribute("aria-label", btn.title);
 }
 
@@ -986,6 +1004,17 @@ function setupControls() {
   fieldSel.value = SEARCH_FIELD;
   chipSortSel.value = CHIP_SORT;
   renderSortControls();
+
+  /* "Show favorites first": only offered when the sheet has favorites */
+  const favBox = document.getElementById("ic-fav-first");
+  document.getElementById("ic-fav-toggle").style.display = HAS_FAVS ? "flex" : "none";
+  favBox.checked = FAV_FIRST;
+  favBox.addEventListener("change", () => {
+    FAV_FIRST = favBox.checked;
+    renderSortControls();
+    writeStateToURL();
+    renderFeed();
+  });
 
   let timer = null;
   const applySearch = () => {
@@ -1149,6 +1178,7 @@ async function init() {
   }
   COLLECTIONS = [...COUNTS.keys()];
   SEARCH_FIELDS = SEARCH_FIELD_DEFS.map(d => d[0]).filter(f => ALL_ROWS.some(r => r[f]));
+  HAS_FAVS = ALL_ROWS.some(r => r._fav !== null);
   SORT_FIELDS = SORT_FIELD_DEFS.filter(d => ALL_ROWS.some(r => !isNaN(r[d[2]]))).map(d => d[0]);
   if (!SORT_FIELDS.length) SORT_FIELDS = ["id"];
 
@@ -1164,6 +1194,9 @@ async function init() {
     || { by: SORT_FIELDS[0], desc: SORT_FIELDS[0] !== "id" };
   SORT_BY = sort.by;
   SORT_DESC = sort.desc;
+
+  const fp = params.get("fav");
+  if (fp === "0" || fp === "1") FAV_FIRST = fp === "1";
 
   const cs = params.get("csort");
   CHIP_SORT = CHIP_SORT_OPTIONS.some(o => o[0] === cs) ? cs : CFG.defaultChipSort;
