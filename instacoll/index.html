@@ -15,8 +15,15 @@ version history
 # version : 20260809-163000 - Removed post-foot (our own caption/tags block); each card is now just the embed itself
 # version : 20260809-164000 - Fix leftover whitespace between cropped embed and card border (collapse min-height/flex-centering once loaded)
 # version : 20260809-165000 - Reverted footer-crop feature (20260809-162000/164000); embed now renders full and uncropped
+# version : 20261213-133800 - Sorting (newest/oldest, most/fewest likes, most/fewest comments; default newest), search over
+#                             author/created_at/collection/status/caption_first_300/thumbnail_text with field picker,
+#                             "All" chip (new default), "No collection" chip, incremental rendering (batches of 20) for ~15k rows,
+#                             precomputed search index + sort keys, faster CSV parser, small stats strip per card,
+#                             ?q= / ?field= / ?sort= kept in URL next to the collection deep link
+# version : 20261213-134800 - Collection chips sorted by number of posts (default, most first); chip order picker
+#                             (most/fewest posts, name A–Z/Z–A), kept in URL as ?csort=
 -->
-<script>const current_version = "20260809-165000";</script>
+<script>const version = "20261213-134800";</script>
 <style>
   :root{
     --ig-black:#0a0a0a;
@@ -24,6 +31,7 @@ version history
     --ig-border:#dbdbdb;
     --ig-bg:#fafafa;
     --ig-card:#ffffff;
+    --ig-accent:#dd2a7b;
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
@@ -37,13 +45,13 @@ version history
   /* ---------- header ---------- */
   header{
     position:sticky; top:0; z-index:50;
-    background:rgba(255,255,255,.92);
+    background:rgba(255,255,255,.94);
     backdrop-filter:blur(8px);
     border-bottom:1px solid var(--ig-border);
   }
   .header-inner{
     max-width:600px; margin:0 auto;
-    padding:14px 20px;
+    padding:14px 20px 10px;
     display:flex; align-items:center; justify-content:space-between;
     gap:12px;
   }
@@ -56,10 +64,37 @@ version history
     background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4);
   }
 
+  /* ---------- search + sort toolbar ---------- */
+  .toolbar{
+    max-width:600px; margin:0 auto;
+    padding:0 20px 10px;
+    display:flex; flex-wrap:wrap; gap:8px;
+  }
+  .search-wrap{ position:relative; flex:1 1 220px; min-width:0; }
+  .search-wrap input{
+    width:100%;
+    padding:8px 30px 8px 12px;
+    border:1px solid var(--ig-border); border-radius:8px;
+    background:#efefef; font-size:14px; color:var(--ig-black);
+    outline:none;
+  }
+  .search-wrap input:focus{ background:#fff; border-color:var(--ig-gray); }
+  .search-clear{
+    position:absolute; right:6px; top:50%; transform:translateY(-50%);
+    border:0; background:transparent; color:var(--ig-gray);
+    font-size:16px; line-height:1; padding:4px 6px; cursor:pointer; display:none;
+  }
+  .search-clear.show{ display:block; }
+  .toolbar select{
+    flex:0 0 auto;
+    padding:8px 8px; border:1px solid var(--ig-border); border-radius:8px;
+    background:var(--ig-card); font-size:13px; color:var(--ig-black); cursor:pointer;
+  }
+
   /* ---------- collection chips ---------- */
   .chip-row{
     max-width:600px; margin:0 auto;
-    padding:0 20px 14px;
+    padding:0 20px 12px;
     display:flex; gap:8px; overflow-x:auto;
     scrollbar-width:none;
   }
@@ -72,17 +107,25 @@ version history
     background:var(--ig-card);
     font-size:13px; font-weight:600;
     cursor:pointer; white-space:nowrap;
+    color:var(--ig-black);
     transition:background .15s,color .15s,border-color .15s;
   }
   .chip.active{ background:var(--ig-black); color:#fff; border-color:var(--ig-black); }
+  .chip.muted{ font-style:italic; }
   .chip .count{ opacity:.55; font-weight:500; margin-left:4px; }
   .chip.active .count{ opacity:.8; }
 
-  main{ max-width:600px; margin:0 auto; padding:20px; min-height:60vh; }
+  main{ max-width:600px; margin:0 auto; padding:16px 20px 20px; min-height:60vh; }
 
   #status-msg{
     text-align:center; color:var(--ig-gray); font-size:14px; padding:60px 20px;
   }
+  #result-info{
+    max-width:470px; margin:0 auto 14px;
+    font-size:13px; color:var(--ig-gray);
+    display:none;
+  }
+  #result-info a{ color:var(--ig-accent); cursor:pointer; text-decoration:underline; }
 
   /* ---------- feed / scroll view ---------- */
   #feed-view{ display:flex; flex-direction:column; gap:24px; max-width:470px; margin:0 auto; }
@@ -92,8 +135,17 @@ version history
     border-radius:8px;
     overflow:hidden;
   }
+  .post-stats{
+    display:flex; flex-wrap:wrap; gap:4px 12px;
+    padding:7px 12px;
+    font-size:12px; color:var(--ig-gray);
+    border-bottom:1px solid #efefef;
+  }
+  .post-stats .coll{ margin-left:auto; font-weight:600; color:#555; }
   .post-embed-slot{ min-height:200px; background:#f2f2f2; display:flex; align-items:center; justify-content:center; color:var(--ig-gray); font-size:13px; }
 
+  #feed-sentinel{ height:1px; }
+  #load-more-note{ text-align:center; color:var(--ig-gray); font-size:13px; padding:16px; display:none; }
   .empty-note{ text-align:center; color:var(--ig-gray); font-size:13px; padding:12px; }
 </style>
 </head>
@@ -103,12 +155,44 @@ version history
   <div class="header-inner">
     <div class="brand"><span class="dot"></span>Insta Collections</div>
   </div>
+  <div class="toolbar">
+    <div class="search-wrap">
+      <input id="search-input" type="search" placeholder="Search…" autocomplete="off" aria-label="Search">
+      <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">✕</button>
+    </div>
+    <select id="search-field" aria-label="Search in field">
+      <option value="all">All fields</option>
+      <option value="author">Author</option>
+      <option value="created_at">Date</option>
+      <option value="collection">Collection</option>
+      <option value="status">Status</option>
+      <option value="caption_first_300">Caption</option>
+      <option value="thumbnail_text">Thumbnail text</option>
+    </select>
+    <select id="sort-select" aria-label="Sort order">
+      <option value="date_desc">Newest first</option>
+      <option value="date_asc">Oldest first</option>
+      <option value="likes_desc">Most likes</option>
+      <option value="likes_asc">Fewest likes</option>
+      <option value="comments_desc">Most comments</option>
+      <option value="comments_asc">Fewest comments</option>
+    </select>
+    <select id="chip-sort-select" aria-label="Order of collections">
+      <option value="count_desc">Collections: most posts</option>
+      <option value="count_asc">Collections: fewest posts</option>
+      <option value="name_asc">Collections: name A–Z</option>
+      <option value="name_desc">Collections: name Z–A</option>
+    </select>
+  </div>
   <div class="chip-row" id="chip-row"></div>
 </header>
 
 <main>
   <div id="status-msg">Loading collection…</div>
+  <div id="result-info"></div>
   <div id="feed-view" style="display:none;"></div>
+  <div id="feed-sentinel"></div>
+  <div id="load-more-note">Loading more…</div>
 </main>
 
 <script src="https://www.instagram.com/embed.js" async></script>
@@ -120,39 +204,78 @@ const SPREADSHEET_ID = "1VxN3uBwHLji9Eig8YA7DJs9cVBWN2QIV74no16lb8fY";
 const WORKSHEET_NAME = "Blad1";
 const SHEET_CSV_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(WORKSHEET_NAME)}`;
 
+const SEARCH_FIELDS = ["author", "created_at", "collection", "status", "caption_first_300", "thumbnail_text"];
+const SORT_OPTIONS  = ["date_desc", "date_asc", "likes_desc", "likes_asc", "comments_desc", "comments_asc"];
+const DEFAULT_SORT  = "date_desc";
+const CHIP_SORT_OPTIONS = ["count_desc", "count_asc", "name_asc", "name_desc"];
+const DEFAULT_CHIP_SORT = "count_desc";
+const BATCH_SIZE    = 20;          // cards added to the DOM per scroll step
+const ALL_KEY       = "__all__";   // chip: every collection
+const NONE_KEY      = "__none__";  // chip: rows without a collection
+const NONE_URL      = "unsorted";  // deep link name for NONE_KEY
+
 /* Fallback data so the page still demonstrates itself if the sheet can't be reached */
 const FALLBACK_ROWS = [
-  { id:"1", collection:"demo", url:"https://www.instagram.com/reel/C1a2B3c4D5e/", date_added:"2026-06-01T10:00:00+00:00", added_by:"rene", caption:"Acro jam sunset session", tags:"acro,sunset", type:"reel", status:"active" },
-  { id:"2", collection:"demo", url:"https://www.instagram.com/p/C1a2B3c4D5f/", date_added:"2026-06-02T10:00:00+00:00", added_by:"cat", caption:"Handstand progress week 4", tags:"handstand,training", type:"post", status:"active" },
-  { id:"3", collection:"demo", url:"https://www.instagram.com/reel/C1a2B3c4D5g/", date_added:"2026-06-03T10:00:00+00:00", added_by:"rene", caption:"Chiang Mai community circle", tags:"community,chiangmai", type:"reel", status:"active" },
+  { position:"1", url:"https://www.instagram.com/reel/C1a2B3c4D5e/", author:"rene", created_at:"2026-06-01 10:00:00", collection:"demo", status:"ingedeeld", caption_first_300:"Acro jam sunset session", thumbnail_text:"", likes:"120", comments:"8" },
+  { position:"2", url:"https://www.instagram.com/p/C1a2B3c4D5f/",    author:"cat",  created_at:"2026-06-02 10:00:00", collection:"demo", status:"ingedeeld", caption_first_300:"Handstand progress week 4", thumbnail_text:"", likes:"45", comments:"3" },
+  { position:"3", url:"https://www.instagram.com/reel/C1a2B3c4D5g/", author:"rene", created_at:"2026-06-03 10:00:00", collection:"demo", status:"ingedeeld", caption_first_300:"Chiang Mai community circle", thumbnail_text:"", likes:"300", comments:"21" },
 ];
 
-let ALL_ROWS = [];
-let ACTIVE_COLLECTION = null;
-let feedObserver = null;
+let ALL_ROWS = [];              // visible (non-hidden) rows, with precomputed keys
+let COLLECTIONS = [];           // sorted collection names
+let ACTIVE_COLLECTION = ALL_KEY;
+let SEARCH_QUERY = "";
+let SEARCH_FIELD = "all";
+let SORT_KEY = DEFAULT_SORT;
+let CHIP_SORT = DEFAULT_CHIP_SORT;
+
+let CURRENT_LIST = [];          // filtered + sorted rows for the feed
+let RENDERED = 0;               // how many of CURRENT_LIST are in the DOM
+let embedObserver = null;
+let sentinelObserver = null;
 
 /* ---------------------------------------------------------------------- *
  * CSV parsing (handles quoted fields with commas/newlines/escaped quotes) *
+ * Uses indexOf/slice instead of char-by-char concat: fast on ~8 MB.      *
  * ---------------------------------------------------------------------- */
 function parseCSV(text) {
   const rows = [];
-  let row = [], field = "", inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i], next = text[i + 1];
-    if (inQuotes) {
-      if (c === '"' && next === '"') { field += '"'; i++; }
-      else if (c === '"') { inQuotes = false; }
-      else { field += c; }
+  let row = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    let field;
+    if (text.charCodeAt(i) === 34) {            // opening quote
+      let j = i + 1;
+      let parts = [];
+      while (true) {
+        const q = text.indexOf('"', j);
+        if (q === -1) { parts.push(text.slice(j)); i = n; break; }
+        parts.push(text.slice(j, q));
+        if (text.charCodeAt(q + 1) === 34) { parts.push('"'); j = q + 2; continue; }
+        i = q + 1;
+        break;
+      }
+      field = parts.join("");
+      // skip anything up to the delimiter (malformed input safety)
+      while (i < n && text[i] !== "," && text[i] !== "\n" && text[i] !== "\r") i++;
     } else {
-      if (c === '"') inQuotes = true;
-      else if (c === ',') { row.push(field); field = ""; }
-      else if (c === '\r') { /* skip */ }
-      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ""; }
-      else field += c;
+      let j = i;
+      while (j < n && text[j] !== "," && text[j] !== "\n" && text[j] !== "\r") j++;
+      field = text.slice(i, j);
+      i = j;
     }
+    row.push(field);
+    if (i >= n) { rows.push(row); break; }
+    const c = text[i];
+    if (c === ",") { i++; if (i >= n) { row.push(""); rows.push(row); } continue; }
+    // line end (\r\n, \n or \r)
+    if (c === "\r" && text[i + 1] === "\n") i += 2; else i++;
+    rows.push(row);
+    row = [];
   }
-  if (field.length || row.length) { row.push(field); rows.push(row); }
 
+  if (!rows.length) return [];
   const header = rows.shift().map(h => h.trim());
   return rows
     .filter(r => r.some(v => v.trim() !== ""))
@@ -177,9 +300,46 @@ async function loadRows() {
 }
 
 /* ---------------------------------------------------------------------- *
- * Deep link handling                                                      *
- * index.html?berlin            -> collection "berlin"                     *
- * index.html?collection=berlin -> also works                              *
+ * Precompute per-row keys once (sorting/searching 15k rows stays fast)   *
+ * ---------------------------------------------------------------------- */
+/* "2022-05-19 7:37:15" (single-digit hour) -> sortable number. Returns NaN if unparsable. */
+function parseDateKey(s) {
+  const m = (s || "").match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (!m) {
+    const t = Date.parse(s);
+    return isNaN(t) ? NaN : t;
+  }
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+}
+
+function parseCount(s) {
+  const clean = (s || "").replace(/[^\d]/g, "");
+  return clean === "" ? NaN : parseInt(clean, 10);
+}
+
+function normalize(s) {
+  return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+function prepareRow(r, idx) {
+  r._idx = idx;
+  r._date = parseDateKey(r.created_at);
+  r._likes = parseCount(r.likes);
+  r._comments = parseCount(r.comments);
+  r._url = sanitizeInstagramUrl(r.url);
+  r._coll = r.collection || "";
+  r._hay = {};
+  for (const f of SEARCH_FIELDS) r._hay[f] = normalize(r[f]);
+  r._hayAll = SEARCH_FIELDS.map(f => r._hay[f]).join("\n");
+  return r;
+}
+
+/* ---------------------------------------------------------------------- *
+ * URL state                                                               *
+ * index.html?berlin              -> collection "berlin"                   *
+ * index.html?collection=berlin   -> also works                            *
+ * index.html?unsorted            -> rows without a collection             *
+ * extra: &q=<search>&field=<field>&sort=<sort>&csort=<chip order>                          *
  * ---------------------------------------------------------------------- */
 function getCollectionFromURL() {
   const params = new URLSearchParams(window.location.search);
@@ -187,13 +347,22 @@ function getCollectionFromURL() {
 
   const raw = window.location.search.replace(/^\?/, "");
   if (!raw) return null;
-  const firstPart = raw.split("&")[0].split("=")[0];
-  return firstPart ? decodeURIComponent(firstPart) : null;
+  const firstPart = raw.split("&")[0];
+  if (firstPart.includes("=")) return null;   // first part is q=/sort=/..., no collection
+  try { return firstPart ? decodeURIComponent(firstPart.replace(/\+/g, " ")) : null; }
+  catch (e) { return firstPart; }
 }
 
-function setCollectionInURL(collection) {
+function writeStateToURL() {
   const url = new URL(window.location.href);
-  url.search = collection ? "?" + encodeURIComponent(collection) : "";
+  const parts = [];
+  if (ACTIVE_COLLECTION === NONE_KEY) parts.push(NONE_URL);
+  else if (ACTIVE_COLLECTION !== ALL_KEY) parts.push(encodeURIComponent(ACTIVE_COLLECTION));
+  if (SEARCH_QUERY) parts.push("q=" + encodeURIComponent(SEARCH_QUERY));
+  if (SEARCH_QUERY && SEARCH_FIELD !== "all") parts.push("field=" + encodeURIComponent(SEARCH_FIELD));
+  if (SORT_KEY !== DEFAULT_SORT) parts.push("sort=" + encodeURIComponent(SORT_KEY));
+  if (CHIP_SORT !== DEFAULT_CHIP_SORT) parts.push("csort=" + encodeURIComponent(CHIP_SORT));
+  url.search = parts.length ? "?" + parts.join("&") : "";
   window.history.replaceState(null, "", url);
 }
 
@@ -201,7 +370,7 @@ function setCollectionInURL(collection) {
  * Helpers                                                                 *
  * ---------------------------------------------------------------------- */
 function escapeHTML(s) {
-  return (s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
 /* Strip tracking params (?igsh=..., ?utm_source=..., etc.) so the embed widget
@@ -214,24 +383,81 @@ function sanitizeInstagramUrl(url) {
   return `https://www.instagram.com/${kind}/${match[2]}/`;
 }
 
-function dedupeRows(rows) {
-  const seen = new Set();
-  const result = [];
-  for (const row of rows) {
-    const key = sanitizeInstagramUrl(row.url);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(row);
-  }
-  return result;
+const NUM_FMT = new Intl.NumberFormat("en-US");
+function fmtCount(n) { return isNaN(n) ? "–" : NUM_FMT.format(n); }
+
+function fmtDate(row) {
+  if (isNaN(row._date)) return row.created_at || "";
+  const d = new Date(row._date);
+  return d.toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric", timeZone:"UTC" });
 }
 
-function activeRows() {
-  const filtered = ALL_ROWS.filter(r =>
-    (r.status || "active").toLowerCase() !== "hidden" &&
-    (!ACTIVE_COLLECTION || r.collection === ACTIVE_COLLECTION)
-  );
-  return dedupeRows(filtered);
+function collectionLabel(key) {
+  if (key === ALL_KEY) return "All";
+  if (key === NONE_KEY) return "No collection";
+  return key;
+}
+
+/* ---------------------------------------------------------------------- *
+ * Filter / search / sort                                                  *
+ * ---------------------------------------------------------------------- */
+function matchesCollection(r) {
+  if (ACTIVE_COLLECTION === ALL_KEY) return true;
+  if (ACTIVE_COLLECTION === NONE_KEY) return r._coll === "";
+  return r._coll === ACTIVE_COLLECTION;
+}
+
+/* All terms must match (AND). "quoted phrases" stay together. */
+function parseTerms(q) {
+  const terms = [];
+  const re = /"([^"]+)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(q)) !== null) {
+    const t = normalize((m[1] || m[2]).trim());
+    if (t) terms.push(t);
+  }
+  return terms;
+}
+
+function compareRows(a, b) {
+  const [key, dir] = SORT_KEY.split("_");
+  const prop = key === "date" ? "_date" : key === "likes" ? "_likes" : "_comments";
+  const va = a[prop], vb = b[prop];
+  const na = isNaN(va), nb = isNaN(vb);
+  if (na && nb) return a._idx - b._idx;
+  if (na) return 1;            // missing values always last
+  if (nb) return -1;
+  if (va !== vb) return dir === "asc" ? va - vb : vb - va;
+  // tie-break: newest first, then sheet order
+  const da = isNaN(a._date) ? -Infinity : a._date;
+  const db = isNaN(b._date) ? -Infinity : b._date;
+  if (da !== db) return db - da;
+  return a._idx - b._idx;
+}
+
+function buildList() {
+  const terms = parseTerms(SEARCH_QUERY);
+  const seen = new Set();
+  const out = [];
+  for (const r of ALL_ROWS) {
+    if (!matchesCollection(r)) continue;
+    if (terms.length) {
+      const hay = SEARCH_FIELD === "all" ? r._hayAll : r._hay[SEARCH_FIELD];
+      let ok = true;
+      for (const t of terms) { if (!hay.includes(t)) { ok = false; break; } }
+      if (!ok) continue;
+    }
+    out.push(r);
+  }
+  out.sort(compareRows);
+  // dedupe after sorting so the best-ranked copy of a post is kept
+  const result = [];
+  for (const r of out) {
+    if (seen.has(r._url)) continue;
+    seen.add(r._url);
+    result.push(r);
+  }
+  return result;
 }
 
 /* ---------------------------------------------------------------------- *
@@ -239,66 +465,146 @@ function activeRows() {
  * ---------------------------------------------------------------------- */
 function renderChips() {
   const chipRow = document.getElementById("chip-row");
-  const collections = [...new Set(ALL_ROWS.map(r => r.collection).filter(Boolean))].sort();
-  const countFor = (c) => ALL_ROWS.filter(r => r.collection === c && (r.status || "active").toLowerCase() !== "hidden").length;
+  const counts = new Map();
+  let noneCount = 0;
+  for (const r of ALL_ROWS) {
+    if (r._coll) counts.set(r._coll, (counts.get(r._coll) || 0) + 1);
+    else noneCount++;
+  }
 
-  chipRow.innerHTML = "";
-  collections.forEach(c => {
-    const chip = document.createElement("button");
-    chip.className = "chip" + (c === ACTIVE_COLLECTION ? " active" : "");
-    chip.innerHTML = `${escapeHTML(c)}<span class="count">${countFor(c)}</span>`;
-    chip.addEventListener("click", () => {
-      ACTIVE_COLLECTION = c;
-      setCollectionInURL(c);
-      renderChips();
-      renderFeed();
-    });
-    chipRow.appendChild(chip);
+  /* "All" always first, "No collection" always last; the rest follow the chosen order */
+  const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
+  const sorted = [...COLLECTIONS].sort((a, b) => {
+    const ca = counts.get(a) || 0, cb = counts.get(b) || 0;
+    switch (CHIP_SORT) {
+      case "count_asc": return (ca - cb) || byName(a, b);
+      case "name_asc":  return byName(a, b);
+      case "name_desc": return byName(b, a);
+      default:          return (cb - ca) || byName(a, b);
+    }
   });
+  const keys = [ALL_KEY, ...sorted];
+  if (noneCount) keys.push(NONE_KEY);
+
+  const frag = document.createDocumentFragment();
+  keys.forEach(key => {
+    const count = key === ALL_KEY ? ALL_ROWS.length : key === NONE_KEY ? noneCount : (counts.get(key) || 0);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip" + (key === ACTIVE_COLLECTION ? " active" : "") + (key === NONE_KEY ? " muted" : "");
+    chip.innerHTML = `${escapeHTML(collectionLabel(key))}<span class="count">${NUM_FMT.format(count)}</span>`;
+    chip.addEventListener("click", () => setCollection(key));
+    frag.appendChild(chip);
+  });
+  chipRow.innerHTML = "";
+  chipRow.appendChild(frag);
+
+  const active = chipRow.querySelector(".chip.active");
+  if (active) active.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+function setCollection(key) {
+  ACTIVE_COLLECTION = key;
+  writeStateToURL();
+  renderChips();
+  renderFeed();
+}
+
+function renderResultInfo() {
+  const info = document.getElementById("result-info");
+  const total = CURRENT_LIST.length;
+  let html = `${NUM_FMT.format(total)} ${total === 1 ? "post" : "posts"}`;
+  if (ACTIVE_COLLECTION !== ALL_KEY) html += ` in <b>${escapeHTML(collectionLabel(ACTIVE_COLLECTION))}</b>`;
+  if (SEARCH_QUERY) {
+    html += ` matching “${escapeHTML(SEARCH_QUERY)}”`;
+    if (ACTIVE_COLLECTION !== ALL_KEY) html += ` · <a id="search-all-link">search all collections</a>`;
+  }
+  info.innerHTML = html;
+  info.style.display = "block";
+  const link = document.getElementById("search-all-link");
+  if (link) link.addEventListener("click", () => setCollection(ALL_KEY));
 }
 
 function renderFeed() {
   const feed = document.getElementById("feed-view");
-  const rows = activeRows();
+  if (embedObserver) embedObserver.disconnect();
   feed.innerHTML = "";
+  RENDERED = 0;
 
-  if (feedObserver) feedObserver.disconnect();
+  CURRENT_LIST = buildList();
+  renderResultInfo();
 
-  if (!rows.length) {
-    feed.innerHTML = `<div class="empty-note">No links in this collection yet.</div>`;
+  if (!CURRENT_LIST.length) {
+    feed.innerHTML = `<div class="empty-note">${SEARCH_QUERY ? "No posts match this search." : "No links in this collection yet."}</div>`;
+    document.getElementById("load-more-note").style.display = "none";
     return;
   }
 
-  feedObserver = new IntersectionObserver((entries) => {
+  embedObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         loadEmbedInto(entry.target.querySelector(".post-embed-slot"), entry.target.dataset.url);
-        feedObserver.unobserve(entry.target);
+        embedObserver.unobserve(entry.target);
       }
     });
   }, { rootMargin: "300px 0px" });
 
-  rows.forEach(row => {
+  window.scrollTo({ top: 0 });
+  appendBatch();
+}
+
+function appendBatch() {
+  const feed = document.getElementById("feed-view");
+  const end = Math.min(RENDERED + BATCH_SIZE, CURRENT_LIST.length);
+  const frag = document.createDocumentFragment();
+  const showColl = ACTIVE_COLLECTION === ALL_KEY;
+
+  for (let i = RENDERED; i < end; i++) {
+    const row = CURRENT_LIST[i];
     const card = document.createElement("div");
     card.className = "post-card";
-    card.dataset.url = row.url;
+    card.dataset.url = row._url;
+    const coll = showColl ? `<span class="coll">${escapeHTML(row._coll || "No collection")}</span>` : "";
     card.innerHTML = `
+      <div class="post-stats">
+        <span title="${escapeHTML(row.created_at)}">${escapeHTML(fmtDate(row))}</span>
+        <span>♥ ${fmtCount(row._likes)}</span>
+        <span>💬 ${fmtCount(row._comments)}</span>
+        ${coll}
+      </div>
       <div class="post-embed-slot">Loading embed…</div>
     `;
-    feed.appendChild(card);
-    feedObserver.observe(card);
-  });
+    frag.appendChild(card);
+    embedObserver.observe(card);
+  }
+  feed.appendChild(frag);
+  RENDERED = end;
+  document.getElementById("load-more-note").style.display = RENDERED < CURRENT_LIST.length ? "block" : "none";
+}
+
+function setupInfiniteScroll() {
+  sentinelObserver = new IntersectionObserver((entries) => {
+    if (entries.some(e => e.isIntersecting) && RENDERED < CURRENT_LIST.length) appendBatch();
+  }, { rootMargin: "1200px 0px" });
+  sentinelObserver.observe(document.getElementById("feed-sentinel"));
 }
 
 function loadEmbedInto(slot, url) {
   if (!slot) return;
-  const cleanUrl = sanitizeInstagramUrl(url);
-  slot.innerHTML = `<blockquote class="instagram-media" data-instgrm-permalink="${escapeHTML(cleanUrl)}" data-instgrm-version="14" style="margin:0;width:100%;"></blockquote>`;
-  processEmbeds();
+  slot.innerHTML = `<blockquote class="instagram-media" data-instgrm-permalink="${escapeHTML(url)}" data-instgrm-version="14" style="margin:0;width:100%;"></blockquote>`;
+  scheduleProcessEmbeds();
 }
 
+/* Many cards can enter the viewport at once: process them in one call */
+let processPending = false;
+function scheduleProcessEmbeds() {
+  if (processPending) return;
+  processPending = true;
+  setTimeout(processEmbeds, 50);
+}
 function processEmbeds() {
   if (window.instgrm && window.instgrm.Embeds) {
+    processPending = false;
     window.instgrm.Embeds.process();
   } else {
     // embed.js not ready yet — retry shortly
@@ -307,20 +613,96 @@ function processEmbeds() {
 }
 
 /* ---------------------------------------------------------------------- *
+ * Controls                                                                *
+ * ---------------------------------------------------------------------- */
+function setupControls() {
+  const input = document.getElementById("search-input");
+  const clearBtn = document.getElementById("search-clear");
+  const fieldSel = document.getElementById("search-field");
+  const sortSel = document.getElementById("sort-select");
+  const chipSortSel = document.getElementById("chip-sort-select");
+
+  input.value = SEARCH_QUERY;
+  fieldSel.value = SEARCH_FIELD;
+  sortSel.value = SORT_KEY;
+  chipSortSel.value = CHIP_SORT;
+  clearBtn.classList.toggle("show", !!SEARCH_QUERY);
+
+  let timer = null;
+  const applySearch = () => {
+    const q = input.value.trim();
+    clearBtn.classList.toggle("show", !!input.value);
+    if (q === SEARCH_QUERY) return;
+    SEARCH_QUERY = q;
+    writeStateToURL();
+    renderFeed();
+  };
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(applySearch, 250);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { clearTimeout(timer); applySearch(); input.blur(); }
+    if (e.key === "Escape") { input.value = ""; clearTimeout(timer); applySearch(); }
+  });
+  clearBtn.addEventListener("click", () => {
+    input.value = "";
+    clearTimeout(timer);
+    applySearch();
+    input.focus();
+  });
+  fieldSel.addEventListener("change", () => {
+    SEARCH_FIELD = fieldSel.value;
+    writeStateToURL();
+    if (SEARCH_QUERY) renderFeed();
+  });
+  sortSel.addEventListener("change", () => {
+    SORT_KEY = sortSel.value;
+    writeStateToURL();
+    renderFeed();
+  });
+  chipSortSel.addEventListener("change", () => {
+    CHIP_SORT = chipSortSel.value;
+    writeStateToURL();
+    renderChips();
+    document.getElementById("chip-row").scrollLeft = 0;
+  });
+}
+
+/* ---------------------------------------------------------------------- *
  * Init                                                                    *
  * ---------------------------------------------------------------------- */
 (async function init() {
-  ALL_ROWS = await loadRows();
-  const collections = [...new Set(ALL_ROWS.map(r => r.collection).filter(Boolean))].sort();
+  const raw = await loadRows();
+  ALL_ROWS = raw
+    .filter(r => (r.status || "active").toLowerCase() !== "hidden")
+    .map(prepareRow);
+  COLLECTIONS = [...new Set(ALL_ROWS.map(r => r._coll).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
+  const params = new URLSearchParams(window.location.search);
+  SEARCH_QUERY = (params.get("q") || "").trim();
+  const f = params.get("field");
+  SEARCH_FIELD = SEARCH_FIELDS.includes(f) ? f : "all";
+  const s = params.get("sort");
+  SORT_KEY = SORT_OPTIONS.includes(s) ? s : DEFAULT_SORT;
+  const cs = params.get("csort");
+  CHIP_SORT = CHIP_SORT_OPTIONS.includes(cs) ? cs : DEFAULT_CHIP_SORT;
 
   const requested = getCollectionFromURL();
-  const matched = requested
-    ? collections.find(c => c.toLowerCase() === requested.toLowerCase())
-    : null;
-  ACTIVE_COLLECTION = matched || collections[0] || null;
+  if (requested && requested.toLowerCase() === NONE_URL) {
+    ACTIVE_COLLECTION = NONE_KEY;
+  } else if (requested) {
+    const matched = COLLECTIONS.find(c => c.toLowerCase() === requested.toLowerCase());
+    ACTIVE_COLLECTION = matched || ALL_KEY;
+  } else {
+    ACTIVE_COLLECTION = ALL_KEY;
+  }
 
   document.getElementById("status-msg").style.display = "none";
   document.getElementById("feed-view").style.display = "flex";
+  setupControls();
+  setupInfiniteScroll();
   renderChips();
   renderFeed();
 })();
