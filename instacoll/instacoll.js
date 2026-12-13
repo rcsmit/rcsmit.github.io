@@ -26,11 +26,13 @@
  *   - incremental rendering (batches) for large sheets; embeds as plain      *
  *     iframes through a queue (max 3 at a time), Retry / Open on Instagram   *
  *     fallback; QR code dialog for the current deeplink                      *
+ * 20261213-150200 - Subcategories in their own block: line above, tinted     *
+ *   background, so they stand apart from the collection pills                *
  * ========================================================================== */
 (function () {
 "use strict";
 
-const version = "20261213-144851";
+const version = "20261213-150200";
 
 /* -------------------------------------------------------------------------- *
  * Config: defaults, overridden by window.INSTACOLL_CONFIG                     *
@@ -188,14 +190,16 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
 .ic-chip-row{ display:flex; gap:8px; overflow-x:auto; margin-top:10px; scrollbar-width:none; }
 .ic-chip-row::-webkit-scrollbar{ display:none; }
 .ic-chip-row:empty{ display:none; }
-.ic-sub-title{ margin-top:12px; }
+.ic-sub-block{ margin:12px -12px -12px; padding:10px 12px 12px; background:#f3f3fb; border-top:1px solid var(--ig-border); border-radius:0 0 12px 12px; }
+.ic-sub-block .ic-box-title{ color:var(--ig-sub); }
+.ic-sub-block .ic-chip-row{ margin-top:0; }
 .ic-chip{ flex:0 0 auto; padding:6px 13px; border-radius:999px; border:1px solid var(--ig-border); background:var(--ig-card); font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; color:var(--ig-black); font-family:inherit; transition:background .15s,color .15s,border-color .15s; }
 .ic-chip:hover{ border-color:var(--ig-gray); }
 .ic-chip.active{ background:var(--ig-black); color:#fff; border-color:var(--ig-black); }
 .ic-chip.muted{ font-style:italic; }
 .ic-chip .count{ opacity:.55; font-weight:500; margin-left:4px; }
 .ic-chip.active .count{ opacity:.8; }
-.ic-chip.sub{ padding:5px 12px; font-size:12px; font-weight:500; background:#f2f2f2; }
+.ic-chip.sub{ padding:5px 12px; font-size:12px; font-weight:500; background:#fff; border-color:#d6d8f2; }
 .ic-chip.sub.active{ background:var(--ig-sub); color:#fff; border-color:var(--ig-sub); }
 #ic-status{ text-align:center; color:var(--ig-gray); font-size:14px; padding:60px 20px; }
 #ic-info{ max-width:470px; margin:0 auto 14px; font-size:13px; color:var(--ig-gray); display:none; }
@@ -265,8 +269,10 @@ function buildPage() {
       <div class="ic-box-title">Collections</div>
       <select id="ic-chip-sort" style="width:100%" aria-label="Order of collections"></select>
       <div class="ic-chip-row" id="ic-chips"></div>
-      <div class="ic-box-title ic-sub-title" id="ic-sub-title" style="display:none">Subcategories</div>
-      <div class="ic-chip-row" id="ic-subchips"></div>
+      <div class="ic-sub-block" id="ic-sub-block" style="display:none">
+        <div class="ic-box-title">Subcategories</div>
+        <div class="ic-chip-row" id="ic-subchips"></div>
+      </div>
     </section>
   </aside>
 
@@ -662,7 +668,7 @@ function renderChips() {
 /* Second row: subcategories of the active collection (hidden when there are none) */
 function renderSubChips() {
   const row = document.getElementById("ic-subchips");
-  const title = document.getElementById("ic-sub-title");
+  const title = document.getElementById("ic-sub-block");
   row.innerHTML = "";
   title.style.display = "none";
   if (searchingAll() || ACTIVE_COLLECTION === ALL_KEY) return;
