@@ -30,11 +30,13 @@
  *   background, so they stand apart from the collection pills                *
  * 20261213-150400 - Pastel background per box (search peach, order blue,     *
  *   collections rose) and soft drop shadows on boxes and post cards          *
+ * 20261213-153600 - Phone: pill rows that scroll sideways fade out at the    *
+ *   edge with more pills and show round ‹ › arrow buttons                    *
  * ========================================================================== */
 (function () {
 "use strict";
 
-const version = "20261213-150400";
+const version = "20261213-153600";
 
 /* -------------------------------------------------------------------------- *
  * Config: defaults, overridden by window.INSTACOLL_CONFIG                     *
@@ -192,12 +194,21 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
 .ic-btn:hover{ background:#f2f2f2; }
 .ic-dir-btn{ flex:0 0 auto; padding:7px 12px; font-size:12px; font-variant-numeric:tabular-nums; }
 .ic-dir-btn .tri{ display:inline-block; margin-right:5px; font-size:10px; }
-.ic-chip-row{ display:flex; gap:8px; overflow-x:auto; margin-top:10px; scrollbar-width:none; }
+.ic-chip-row{ display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; scroll-behavior:smooth; }
+/* sideways scrolling pill rows (phone): fade + arrow at the side with more pills */
+.ic-scroller{ position:relative; margin-top:10px; }
+.ic-scroller.can-right .ic-chip-row{ -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent); }
+.ic-scroller.can-left .ic-chip-row{ -webkit-mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent); mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent); }
+.ic-scroller.can-left.can-right .ic-chip-row{ -webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent); mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent); }
+.ic-arrow{ position:absolute; top:50%; transform:translateY(-50%); z-index:2; width:30px; height:30px; border-radius:50%; border:1px solid var(--ig-border); background:#fff; color:var(--ig-black); box-shadow:0 2px 6px rgba(40,30,80,.18); font-size:18px; line-height:1; padding:0 0 2px; cursor:pointer; display:none; align-items:center; justify-content:center; font-family:inherit; }
+.ic-arrow.left{ left:-4px; }
+.ic-arrow.right{ right:-4px; }
+.ic-scroller.can-left .ic-arrow.left, .ic-scroller.can-right .ic-arrow.right{ display:flex; }
 .ic-chip-row::-webkit-scrollbar{ display:none; }
 .ic-chip-row:empty{ display:none; }
 .ic-sub-block{ margin:12px -12px -12px; padding:10px 12px 12px; background:#f1f0fc; border-top:1px solid #e3d2e6; border-radius:0 0 12px 12px; }
 .ic-sub-block .ic-box-title{ color:var(--ig-sub); }
-.ic-sub-block .ic-chip-row{ margin-top:0; }
+.ic-sub-block .ic-scroller{ margin-top:0; }
 .ic-chip{ flex:0 0 auto; padding:6px 13px; border-radius:999px; border:1px solid var(--ig-border); background:var(--ig-card); font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; color:var(--ig-black); font-family:inherit; transition:background .15s,color .15s,border-color .15s; }
 .ic-chip:hover{ border-color:var(--ig-gray); }
 .ic-chip.active{ background:var(--ig-black); color:#fff; border-color:var(--ig-black); }
@@ -273,10 +284,18 @@ function buildPage() {
     <section class="ic-box colls" aria-label="Collections">
       <div class="ic-box-title">Collections</div>
       <select id="ic-chip-sort" style="width:100%" aria-label="Order of collections"></select>
-      <div class="ic-chip-row" id="ic-chips"></div>
+      <div class="ic-scroller">
+        <button type="button" class="ic-arrow left" aria-label="Show previous collections">&#8249;</button>
+        <div class="ic-chip-row" id="ic-chips"></div>
+        <button type="button" class="ic-arrow right" aria-label="Show more collections">&#8250;</button>
+      </div>
       <div class="ic-sub-block" id="ic-sub-block" style="display:none">
         <div class="ic-box-title">Subcategories</div>
-        <div class="ic-chip-row" id="ic-subchips"></div>
+        <div class="ic-scroller">
+          <button type="button" class="ic-arrow left" aria-label="Show previous subcategories">&#8249;</button>
+          <div class="ic-chip-row" id="ic-subchips"></div>
+          <button type="button" class="ic-arrow right" aria-label="Show more subcategories">&#8250;</button>
+        </div>
       </div>
     </section>
   </aside>
@@ -648,8 +667,30 @@ function makeChip(label, count, active, extraClass, onClick) {
 function centerActive(row) {
   const active = row.querySelector(".ic-chip.active");
   if (active && row.scrollWidth > row.clientWidth) {
+    row.style.scrollBehavior = "auto";
     row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    row.style.scrollBehavior = "";
   }
+  updateScrollHints(row);
+}
+
+/* Fade + arrow on the side(s) where more pills are hidden */
+function updateScrollHints(row) {
+  const scroller = row.parentElement;
+  if (!scroller || !scroller.classList.contains("ic-scroller")) return;
+  const max = row.scrollWidth - row.clientWidth;
+  scroller.classList.toggle("can-left", max > 2 && row.scrollLeft > 2);
+  scroller.classList.toggle("can-right", max > 2 && row.scrollLeft < max - 2);
+}
+
+function setupScrollHints() {
+  document.querySelectorAll(".ic-scroller").forEach(scroller => {
+    const row = scroller.querySelector(".ic-chip-row");
+    row.addEventListener("scroll", () => updateScrollHints(row), { passive: true });
+    scroller.querySelector(".ic-arrow.left").addEventListener("click", () => row.scrollBy({ left: -row.clientWidth * 0.7 }));
+    scroller.querySelector(".ic-arrow.right").addEventListener("click", () => row.scrollBy({ left: row.clientWidth * 0.7 }));
+  });
+  window.addEventListener("resize", () => document.querySelectorAll(".ic-chip-row").forEach(updateScrollHints));
 }
 
 function renderChips() {
@@ -991,7 +1032,11 @@ function setupControls() {
     CHIP_SORT = chipSortSel.value;
     writeStateToURL();
     renderChips();
-    document.getElementById("ic-chips").scrollLeft = 0;
+    const chips = document.getElementById("ic-chips");
+    chips.style.scrollBehavior = "auto";
+    chips.scrollLeft = 0;
+    chips.style.scrollBehavior = "";
+    updateScrollHints(chips);
   });
 
   const toTop = document.getElementById("ic-to-top");
@@ -1134,6 +1179,7 @@ async function init() {
   document.getElementById("ic-feed").style.display = "flex";
   setupControls();
   setupQR();
+  setupScrollHints();
   setupInfiniteScroll();
   renderChips();
   renderFeed();
