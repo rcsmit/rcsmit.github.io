@@ -1,6 +1,6 @@
 # Insta Collections — Manual
 
-<!-- version = "20261213-142500" -->
+<!-- version = "20261213-142300" -->
 
 Live page: https://rcsmit.github.io/instacoll/
 
@@ -17,38 +17,53 @@ Insta Collections is a web page. It shows Instagram posts and reels from a Googl
 - You can sort the posts by date, likes or comments.
 - You can sort the collections by number of posts or by name.
 
+WARNING: The data is in a public Google Sheet. Anyone with the link can read it. See section 5.
+
 ## 2. Overview of the process
 
-1. Muse reads your saved posts on Instagram.
-2. Muse puts the posts into collections.
-3. Muse makes a CSV file with one row for each post.
-4. You put the CSV data in the Google Sheet.
-5. The page reads the Google Sheet and shows the posts.
+1. You give one prompt to Muse.
+2. Muse reads your saved posts on Instagram.
+3. Muse puts the posts into collections.
+4. Muse makes a CSV file with one row for each post.
+5. You make a new Google Sheet and make it public.
+6. You put the CSV data in the Google Sheet.
+7. You set the ID of the sheet in `index.html`.
+8. The page reads the Google Sheet and shows the posts.
 
 ## 3. Make the CSV file with Muse
 
-### 3.1 Prompts
+### 3.1 Prompt
 
-Give these instructions to Muse. The original prompts were in Dutch. The English text is below each prompt.
+Give this prompt to Muse in one message:
 
-| Dutch (original) | English |
-|---|---|
-| Organiseer mijn opgeslagen posts op instagram | Organize my saved posts on Instagram. |
-| Maak een nieuwe verzameling als je dat goed lijkt | Make a new collection when you think that it is necessary. |
-| Geef me bij elke 250 een voortgangsupdate x/totaal. Geef ook eta | After each 250 posts, give a progress update as x/total. Also give the estimated time to completion. |
-| Kan je ook alle urls in een csv zetten? en positie, URL, auteur, datum, collectie en status | Put all URLs in a CSV file. Add the position, URL, author, date, collection and status. |
-| Kan je ook de tekst in de thumbnail en eerste 300 tekens vd caption erin zetten? En is het aantal views en comments ook op te nemen in de kolommen? | Also add the text in the thumbnail and the first 300 characters of the caption. Also add the number of views and comments as columns. |
+```text
+Organize my saved posts on Instagram. Make a new collection when you think that it is necessary.
+After each 250 posts, give a progress update as x/total. Also give the estimated time to completion.
+Put all posts in a CSV file with these columns:
+id, media_id, url, author, created_at, collection, status, caption_first_300, thumbnail_text, likes, comments.
+- caption_first_300: the first 300 characters of the caption.
+- thumbnail_text: the text in the thumbnail.
+- likes and comments: the number of likes and comments.
+```
 
-NOTE: The current CSV has a `likes` column, not a `views` column. The page uses `likes`.
+Dutch version of the prompt:
+
+```text
+Organiseer mijn opgeslagen posts op Instagram. Maak een nieuwe verzameling als je dat goed lijkt.
+Geef me bij elke 250 een voortgangsupdate x/totaal. Geef ook een ETA.
+Zet alle posts in een CSV met positie, URL, auteur, datum, collectie en status.
+Zet ook de tekst in de thumbnail en de eerste 300 tekens van de caption erin,
+en het aantal likes en comments.
+```
+
+NOTE: If the column names in the CSV are different, change them in row 1 of the sheet. Use the names in section 4.
 
 ### 3.2 Procedure
 
 1. Open Muse.
-2. Give the prompts in 3.1 to Muse, one at a time.
+2. Give the prompt in 3.1 to Muse.
 3. Wait for the progress updates. Each update shows x/total and the estimated time.
 4. Download the CSV file when Muse is ready.
-5. Open the CSV file.
-6. Make sure that the first row has the column names in section 4.
 
 CAUTION: Muse uses your Instagram account. Many requests in a short time can cause a temporary block (error 429, "try again later"). If this occurs, stop. Continue later.
 
@@ -72,30 +87,52 @@ The first row of the sheet must have these column names. The names are case-sens
 
 NOTE: An empty `likes` or `comments` cell is permitted. These posts go to the end of the list when you sort on that column.
 
-## 5. Put the data in the Google Sheet
+## 5. Make a new Google Sheet
 
-1. Open the Google Sheet:
-   https://docs.google.com/spreadsheets/d/1VxN3uBwHLji9Eig8YA7DJs9cVBWN2QIV74no16lb8fY/
-2. Open the worksheet `Blad1`.
-3. Delete the old data.
-4. Paste the CSV data into cell A1.
-5. Make sure that row 1 has the column names.
-6. Click **Share**.
-7. Set **General access** to **Anyone with the link** and **Viewer**.
+WARNING: THE GOOGLE SHEET MUST BE PUBLIC. THE PAGE CAN ONLY READ A PUBLIC SHEET. ANYONE WITH THE LINK CAN READ ALL ROWS, ALSO THE ROWS OF PRIVATE COLLECTIONS (SECTION 9). DO NOT PUT SECRET OR PERSONAL DATA IN THE SHEET.
 
-WARNING: The sheet is public. Anyone with the link can read all rows, also the rows of private collections. Do not put secret data in the sheet.
+1. Go to https://sheets.new. Google makes a new, empty sheet.
+2. Give the sheet a name, for example `Insta Collections`.
+3. Right-click the tab of the worksheet at the bottom.
+4. Click **Rename**.
+5. Type `Blad1`. Push **Enter**.
+6. Click cell A1.
+7. Click **File** > **Import** > **Upload**.
+8. Select the CSV file from Muse.
+9. Select **Replace current sheet**. Click **Import data**.
+10. Make sure that row 1 has the column names in section 4.
+11. Click **Share** (top right).
+12. Below **General access**, select **Anyone with the link**.
+13. Make sure that the role is **Viewer**.
+
+    WARNING: Do not select **Editor**. With **Editor**, anyone with the link can change or delete your data.
+
+14. Click **Done**.
+15. Copy the URL of the sheet from the address bar. You need it in section 6.
+
+NOTE: Step 9 can rename the worksheet to the name of the CSV file. If this occurs, do steps 3 to 5 again.
 
 ## 6. Configure the page
 
-Do this procedure only if you use a different sheet or worksheet.
+1. Find the ID of the sheet in the URL. The ID is the part between `/d/` and `/edit`. Example:
+   `https://docs.google.com/spreadsheets/d/`**`1VxN3uBwHLji9Eig8YA7DJs9cVBWN2QIV74no16lb8fY`**`/edit`
+2. Open `index.html` in a text editor.
+3. Find `const SPREADSHEET_ID`.
+4. Replace the value with the ID of your sheet.
+5. Find `const WORKSHEET_NAME`.
+6. Make sure that the value is the name of your worksheet (`Blad1`).
+7. Save the file.
+8. Commit and push the file to the `master` branch.
+9. Wait approximately 1 minute.
+10. Open the page. Make sure that the posts are visible.
 
-1. Open `index.html` in a text editor.
-2. Find `const SPREADSHEET_ID`.
-3. Replace the value with the ID of your sheet. The ID is the part of the sheet URL between `/d/` and `/edit`.
-4. Find `const WORKSHEET_NAME`.
-5. Replace the value with the name of your worksheet.
-6. Save the file.
-7. Commit and push the file to the `master` branch.
+To update the data later:
+
+1. Open the sheet.
+2. Click cell A1.
+3. Import the new CSV file (steps 7 to 10 in section 5).
+
+NOTE: You do not have to change `index.html` when you update the data. The page reads the sheet each time it opens.
 
 ## 7. Use the page
 
@@ -205,7 +242,7 @@ WARNING: This is not a security function. The page only hides the collections. T
 
 | Problem | Cause | Action |
 |---|---|---|
-| The page shows "Could not reach the sheet — showing demo data". | The page cannot read the sheet. | Make sure that the sheet is shared as **Anyone with the link**. Make sure that the worksheet name is `Blad1`. |
+| The page shows "Could not reach the sheet — showing demo data". | The page cannot read the sheet. | Make sure that the sheet is shared as **Anyone with the link**. Make sure that the worksheet name is `Blad1`. Make sure that `SPREADSHEET_ID` is correct. |
 | **All** shows fewer posts than the sheet has (for example 256). | You opened the file in a preview, for example in the Claude app. The preview stops the large download. | Open https://rcsmit.github.io/instacoll/ in a normal browser. |
 | **All** shows fewer posts than the sheet has, also in a normal browser. | Private collections are hidden. Duplicate URLs show only one time. Rows with status `hidden` are removed. | Add `?user=rene` to the URL. This is correct operation for duplicates and `hidden` rows. |
 | A post shows only a grey box. | Instagram deleted the post, or the account is private. | Do nothing, or set the status of the row to `hidden`. |
