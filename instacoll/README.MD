@@ -1,6 +1,6 @@
 # Insta Collections — Manual
 
-<!-- version = "20261213-142300" -->
+<!-- version = "20261213-142600" -->
 
 Live page: https://rcsmit.github.io/instacoll/
 
@@ -89,7 +89,7 @@ NOTE: An empty `likes` or `comments` cell is permitted. These posts go to the en
 
 ## 5. Make a new Google Sheet
 
-WARNING: THE GOOGLE SHEET MUST BE PUBLIC. THE PAGE CAN ONLY READ A PUBLIC SHEET. ANYONE WITH THE LINK CAN READ ALL ROWS, ALSO THE ROWS OF PRIVATE COLLECTIONS (SECTION 9). DO NOT PUT SECRET OR PERSONAL DATA IN THE SHEET.
+WARNING: THE GOOGLE SHEET MUST BE PUBLIC. THE PAGE CAN ONLY READ A PUBLIC SHEET. ANYONE WITH THE LINK CAN READ ALL ROWS, ALSO THE ROWS OF HIDDEN COLLECTIONS (SECTION 9). DO NOT PUT SECRET OR PERSONAL DATA IN THE SHEET.
 
 1. Go to https://sheets.new. Google makes a new, empty sheet.
 2. Give the sheet a name, for example `Insta Collections`.
@@ -115,7 +115,7 @@ NOTE: Step 9 can rename the worksheet to the name of the CSV file. If this occur
 ## 6. Configure the page
 
 1. Find the ID of the sheet in the URL. The ID is the part between `/d/` and `/edit`. Example:
-   `https://docs.google.com/spreadsheets/d/`**`1VxN3uBwHLji9Eig8YA7DJs9cVBWN2QIV74no16lb8fY`**`/edit`
+   `https://docs.google.com/spreadsheets/d/`**`1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789`**`/edit`
 2. Open `index.html` in a text editor.
 3. Find `const SPREADSHEET_ID`.
 4. Replace the value with the ID of your sheet.
@@ -213,30 +213,29 @@ Values for `csort`: `count_desc`, `count_asc`, `name_asc`, `name_desc`.
 
 Values for `field`: `author`, `created_at`, `collection`, `status`, `caption_first_300`, `thumbnail_text`.
 
-## 9. Private collections
+## 9. Hidden collections
 
-Some collections are not visible by default:
+You can hide collections. A hidden collection is not visible on the page, unless the URL has a user name.
 
-- Plastic surgery
-- Bikini
-- Beauty
-- Bra fitting
-
-To show these collections, add `user=rene` to the URL. Example:
-
-https://rcsmit.github.io/instacoll/?user=rene
-
-When you click on the page, `user=rene` stays in the URL.
-
-To change the list of private collections:
+To hide collections:
 
 1. Open `index.html` in a text editor.
 2. Find `const PRIVATE_COLLECTIONS`.
-3. Add or remove collection names. Use lower case.
-4. Save the file.
-5. Commit and push the file to the `master` branch.
+3. Add the names of the collections that you want to hide. Use lower case. Example: `["collection a", "collection b"]`.
+4. Find `const PRIVATE_USER`.
+5. Type a user name of your choice.
+6. Save the file.
+7. Commit and push the file to the `master` branch.
 
-WARNING: This is not a security function. The page only hides the collections. The data is still in the public Google Sheet.
+To show the hidden collections, add `user=<user name>` to the URL. Example:
+
+`https://<your page>/?user=<user name>`
+
+When you click on the page, `user=<user name>` stays in the URL.
+
+Without the user name, the posts of hidden collections are not in **All**, not in the pills and not in the search results.
+
+WARNING: This is not a security function. The page only hides the collections. Anyone can read the user name in `index.html`. The data is still in the public Google Sheet.
 
 ## 10. Troubleshooting
 
@@ -244,7 +243,7 @@ WARNING: This is not a security function. The page only hides the collections. T
 |---|---|---|
 | The page shows "Could not reach the sheet — showing demo data". | The page cannot read the sheet. | Make sure that the sheet is shared as **Anyone with the link**. Make sure that the worksheet name is `Blad1`. Make sure that `SPREADSHEET_ID` is correct. |
 | **All** shows fewer posts than the sheet has (for example 256). | You opened the file in a preview, for example in the Claude app. The preview stops the large download. | Open https://rcsmit.github.io/instacoll/ in a normal browser. |
-| **All** shows fewer posts than the sheet has, also in a normal browser. | Private collections are hidden. Duplicate URLs show only one time. Rows with status `hidden` are removed. | Add `?user=rene` to the URL. This is correct operation for duplicates and `hidden` rows. |
+| **All** shows fewer posts than the sheet has, also in a normal browser. | Hidden collections are not counted (section 9). Duplicate URLs show only one time. Rows with status `hidden` are removed. | Add `?user=<user name>` to the URL. This is correct operation for duplicates and `hidden` rows. |
 | A post shows only a grey box. | Instagram deleted the post, or the account is private. | Do nothing, or set the status of the row to `hidden`. |
 | The page shows an old version. | The browser or GitHub Pages uses a cached version. | Wait 10 minutes. Then push **Ctrl+F5** (Windows) or **Cmd+Shift+R** (Mac). |
 
