@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<!-- version = "20261213-231800"
+     version history
+     # version : 20261213-231800 - Sidebar can be closed/opened with a tab at its right edge (like the citymap)
+-->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -166,6 +170,25 @@
   .explain-text a {
     color:rgba(255, 234, 178, 0.85); font-size:0.56rem; text-decoration:underline;
   }
+  /* Sidebar close/open tab */
+  .app-body { position:relative; }
+  .sidebar { transition:width 0.25s ease, border-color 0.25s ease; }
+  .app-body.collapsed .sidebar { width:0; border-right-color:transparent; }
+  .sidebar-toggle {
+    position:absolute; top:50%; left:285px; transform:translateY(-50%);
+    width:22px; height:64px; z-index:950; cursor:pointer;
+    background:rgba(8,18,35,0.97); color:var(--gold);
+    border:1px solid rgba(201,168,76,0.35); border-left:none;
+    border-radius:0 6px 6px 0; font-size:0.75rem; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    transition:left 0.25s ease, color 0.2s;
+  }
+  .sidebar-toggle:hover { color:var(--gold-light); }
+  .app-body.collapsed .sidebar-toggle { left:0; }
+  @media (max-width:700px) {
+    .sidebar { width:min(285px, 82vw); }
+    .sidebar-toggle { left:min(285px, 82vw); }
+  }
 </style>
 </head>
 <body>
@@ -247,6 +270,7 @@
 
     </div>
   </aside>
+  <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" title="Close panel" aria-label="Close panel" aria-expanded="true">&#9664;</button>
   <div id="map"></div>
 </div>
 <div class="tt" id="tooltip"></div>
@@ -614,6 +638,18 @@ function calculate(){
     bar.style.width='100%';
     setTimeout(()=>bar.style.width='0',350);
   },60);
+}
+
+// ── SIDEBAR CLOSE / OPEN ──────────────────────────────────────
+function toggleSidebar(){
+  const body=document.querySelector('.app-body');
+  const btn=document.getElementById('sidebarToggle');
+  const closed=body.classList.toggle('collapsed');
+  btn.innerHTML=closed?'&#9654;':'&#9664;';
+  btn.title=closed?'Open panel':'Close panel';
+  btn.setAttribute('aria-label',btn.title);
+  btn.setAttribute('aria-expanded',String(!closed));
+  setTimeout(()=>map.invalidateSize(),280);
 }
 
 window.addEventListener('load',()=>setTimeout(calculate,400));
