@@ -28,11 +28,13 @@
  *     fallback; QR code dialog for the current deeplink                      *
  * 20261213-150200 - Subcategories in their own block: line above, tinted     *
  *   background, so they stand apart from the collection pills                *
+ * 20261213-150400 - Pastel background per box (search peach, order blue,     *
+ *   collections rose) and soft drop shadows on boxes and post cards          *
  * ========================================================================== */
 (function () {
 "use strict";
 
-const version = "20261213-150200";
+const version = "20261213-150400";
 
 /* -------------------------------------------------------------------------- *
  * Config: defaults, overridden by window.INSTACOLL_CONFIG                     *
@@ -172,14 +174,17 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
 .ic-brand{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 14px 2px; }
 .ic-brand-name{ display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; letter-spacing:-.02em; }
 .ic-brand .dot{ width:10px;height:10px;border-radius:50%; background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4); flex:0 0 auto; }
-.ic-box{ background:var(--ig-card); border:1px solid var(--ig-border); border-radius:12px; padding:12px; margin-bottom:12px; }
+.ic-box{ background:var(--ig-card); border:1px solid var(--ig-border); border-radius:12px; padding:12px; margin-bottom:14px; box-shadow:0 2px 8px rgba(40,30,80,.07), 0 1px 2px rgba(40,30,80,.05); }
+.ic-box.search{ background:#fff4ec; border-color:#f3dccb; }
+.ic-box.order{ background:#eef4fd; border-color:#d3e1f5; }
+.ic-box.colls{ background:#fdf0f5; border-color:#f1d3df; }
 .ic-box-title{ font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ig-gray); margin:0 0 8px 2px; }
 .ic-box select{ padding:8px; border:1px solid var(--ig-border); border-radius:8px; background:var(--ig-card); font-size:13px; color:var(--ig-black); cursor:pointer; max-width:100%; font-family:inherit; }
 .ic-line{ display:flex; gap:8px; align-items:center; flex-wrap:nowrap; }
 .ic-line select.grow{ flex:1 1 auto; min-width:0; }
 .ic-search-wrap{ position:relative; flex:1 1 auto; min-width:0; }
-.ic-search-wrap input{ width:100%; padding:8px 30px 8px 12px; border:1px solid var(--ig-border); border-radius:8px; background:#efefef; font-size:14px; color:var(--ig-black); outline:none; font-family:inherit; -webkit-appearance:none; appearance:none; }
-.ic-search-wrap input:focus{ background:#fff; border-color:var(--ig-gray); }
+.ic-search-wrap input{ width:100%; padding:8px 30px 8px 12px; border:1px solid var(--ig-border); border-radius:8px; background:#fff; font-size:14px; color:var(--ig-black); outline:none; font-family:inherit; -webkit-appearance:none; appearance:none; }
+.ic-search-wrap input:focus{ border-color:var(--ig-gray); }
 .ic-search-wrap input::-webkit-search-cancel-button{ display:none; }
 .ic-search-clear{ position:absolute; right:6px; top:50%; transform:translateY(-50%); border:0; background:transparent; color:var(--ig-gray); font-size:16px; line-height:1; padding:4px 6px; cursor:pointer; display:none; }
 .ic-search-clear.show{ display:block; }
@@ -190,7 +195,7 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
 .ic-chip-row{ display:flex; gap:8px; overflow-x:auto; margin-top:10px; scrollbar-width:none; }
 .ic-chip-row::-webkit-scrollbar{ display:none; }
 .ic-chip-row:empty{ display:none; }
-.ic-sub-block{ margin:12px -12px -12px; padding:10px 12px 12px; background:#f3f3fb; border-top:1px solid var(--ig-border); border-radius:0 0 12px 12px; }
+.ic-sub-block{ margin:12px -12px -12px; padding:10px 12px 12px; background:#f1f0fc; border-top:1px solid #e3d2e6; border-radius:0 0 12px 12px; }
 .ic-sub-block .ic-box-title{ color:var(--ig-sub); }
 .ic-sub-block .ic-chip-row{ margin-top:0; }
 .ic-chip{ flex:0 0 auto; padding:6px 13px; border-radius:999px; border:1px solid var(--ig-border); background:var(--ig-card); font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; color:var(--ig-black); font-family:inherit; transition:background .15s,color .15s,border-color .15s; }
@@ -207,8 +212,8 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
 #ic-info .warn{ display:block; color:#c0392b; margin-bottom:4px; }
 #ic-feed{ display:flex; flex-direction:column; gap:24px; max-width:470px; margin:0 auto; }
 @media (min-width:900px){ #ic-info{ max-width:540px; } }
-.ic-card{ background:var(--ig-card); border:1px solid var(--ig-border); border-radius:8px; overflow:hidden; }
-.ic-card-head{ display:flex; flex-wrap:wrap; gap:4px 12px; padding:7px 12px; font-size:12px; color:var(--ig-gray); border-bottom:1px solid #efefef; font-variant-numeric:tabular-nums; }
+.ic-card{ background:var(--ig-card); border:1px solid var(--ig-border); border-radius:10px; overflow:hidden; box-shadow:0 2px 10px rgba(40,30,80,.07), 0 1px 2px rgba(40,30,80,.05); }
+.ic-card-head{ display:flex; flex-wrap:wrap; gap:4px 12px; padding:7px 12px; font-size:12px; color:var(--ig-gray); background:#fbf8fd; border-bottom:1px solid #efe9f3; font-variant-numeric:tabular-nums; }
 .ic-card-head .id{ font-weight:600; }
 .ic-card-head .fav{ color:#b45309; font-weight:600; }
 .ic-card-head .where{ margin-left:auto; font-weight:600; color:#555; }
@@ -246,7 +251,7 @@ function buildPage() {
       <button type="button" class="ic-btn" id="ic-qr-btn" title="Create a QR code for this page">QR code</button>
     </div>
 
-    <section class="ic-box" aria-label="Search">
+    <section class="ic-box search" aria-label="Search">
       <div class="ic-box-title">Search</div>
       <div class="ic-line">
         <div class="ic-search-wrap">
@@ -257,7 +262,7 @@ function buildPage() {
       </div>
     </section>
 
-    <section class="ic-box" aria-label="Order of reels">
+    <section class="ic-box order" aria-label="Order of reels">
       <div class="ic-box-title">Order of reels</div>
       <div class="ic-line">
         <select id="ic-sort-field" class="grow" aria-label="Sort by"></select>
@@ -265,7 +270,7 @@ function buildPage() {
       </div>
     </section>
 
-    <section class="ic-box" aria-label="Collections">
+    <section class="ic-box colls" aria-label="Collections">
       <div class="ic-box-title">Collections</div>
       <select id="ic-chip-sort" style="width:100%" aria-label="Order of collections"></select>
       <div class="ic-chip-row" id="ic-chips"></div>
