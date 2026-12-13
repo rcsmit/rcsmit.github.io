@@ -1,6 +1,6 @@
 # Handstand reels — Manual
 
-<!-- version = "20261213-144851" -->
+<!-- version = "20261213-154500" -->
 
 Live page: https://rcsmit.github.io/hs_reels/
 
@@ -22,9 +22,9 @@ CAUTION: A change in `instacoll/instacoll.js` changes this page and the instacol
 |---|---|---|
 | `worksheet` | `"handstand"` | The page reads the worksheet `handstand`. |
 | `searchScope` | `"all"` | The search always looks in all collections. A click on a pill clears the search. |
-| `defaultSort` | `"id_asc"` | The page shows the lowest ID first. |
+| `defaultSort` | `"likes_desc"` | The page shows the favorites first, then the reels with the most likes. |
 | `defaultChipSort` | `"name_asc"` | The collection pills are in alphabetical order. |
-| `cardFields` | `["fav","id","where"]` | The line above each reel shows the favorite, the ID and the collection / subcategory. |
+| `cardFields` | `["fav","id","likes","comments","where"]` | The line above each reel shows the favorite, the ID, the likes, the comments and the collection / subcategory. |
 | `underscoreLabel` | `" & "` | `entries_exits` shows as `entries & exits`. |
 | `sortStorageKey` | `"insta_sort_hs"` | The browser keeps the order of the reels. |
 | `legacyAliases` | Old category names | Old links, for example `?schoulders`, continue to work. |
@@ -49,6 +49,10 @@ CAUTION: A change in `instacoll/instacoll.js` changes this page and the instacol
 | `own notes` | Search ("Notes") |
 | `tags` | Search |
 | `added_later` | Not used by the page. It shows which rows were added later from `Blad1`. |
+| `likes` | Number of likes. Copied from `Blad1` on 2026-12-13. Sort. |
+| `comments` | Number of comments. Copied from `Blad1` on 2026-12-13. Sort. |
+
+NOTE: The `likes` and `comments` values do not update automatically. They are a copy of `Blad1`. Rows that are not in `Blad1` have empty cells. These reels go to the end of the list when you sort on likes or comments.
 
 ## 4. Links
 
@@ -59,6 +63,7 @@ CAUTION: A change in `instacoll/instacoll.js` changes this page and the instacol
 | `?bailout` | Old link. Opens the subcategory bailout. |
 | `?q=press` | Searches for "press" in all collections |
 | `?sort=id_desc` | Shows the highest ID first |
+| `?sort=comments_desc` | Shows the reels with the most comments first |
 
 See `instacoll/README.MD`, section 8, for all parameters.
 
