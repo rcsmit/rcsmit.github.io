@@ -168,8 +168,8 @@ NOTE: You do not have to change `index.html` when you update the data. The page 
 The controls are in three boxes:
 
 1. **Search**
-2. **Order of reels**
-3. **Collections**
+2. **Collections**
+3. **Order of reels**
 
 ### 7.2 Search for posts
 

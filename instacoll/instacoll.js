@@ -36,11 +36,12 @@
  *   switch off); favorites with the same ranking ordered by most likes, then *
  *   id; yellow heart next to the ranking; favorite cards get a thick dark    *
  *   blue border                                                              *
+ * 20261213-155000 - "Order of reels" box moved below the Collections box     *
  * ========================================================================== */
 (function () {
 "use strict";
 
-const version = "20261213-154000";
+const version = "20261213-155000";
 
 /* -------------------------------------------------------------------------- *
  * Config: defaults, overridden by window.INSTACOLL_CONFIG                     *
@@ -284,16 +285,6 @@ function buildPage() {
       </div>
     </section>
 
-    <section class="ic-box order" aria-label="Order of reels">
-      <div class="ic-box-title">Order of reels</div>
-      <div class="ic-line">
-        <select id="ic-sort-field" class="grow" aria-label="Sort by"></select>
-        <button type="button" class="ic-btn ic-dir-btn" id="ic-sort-dir"></button>
-      </div>
-      <label class="ic-fav-toggle" id="ic-fav-toggle" style="display:none">
-        <input type="checkbox" id="ic-fav-first"> Show favorites first <span aria-hidden="true">&#128155;</span>
-      </label>
-    </section>
 
     <section class="ic-box colls" aria-label="Collections">
       <div class="ic-box-title">Collections</div>
@@ -311,6 +302,17 @@ function buildPage() {
           <button type="button" class="ic-arrow right" aria-label="Show more subcategories">&#8250;</button>
         </div>
       </div>
+    </section>
+
+    <section class="ic-box order" aria-label="Order of reels">
+      <div class="ic-box-title">Order of reels</div>
+      <div class="ic-line">
+        <select id="ic-sort-field" class="grow" aria-label="Sort by"></select>
+        <button type="button" class="ic-btn ic-dir-btn" id="ic-sort-dir"></button>
+      </div>
+      <label class="ic-fav-toggle" id="ic-fav-toggle" style="display:none">
+        <input type="checkbox" id="ic-fav-first"> Show favorites first <span aria-hidden="true">&#128155;</span>
+      </label>
     </section>
   </aside>
 
