@@ -136,8 +136,11 @@
    #                             (window.CITYMAP_CONFIG) or in config.js. The map only loads after the right password;
    #                             "Remember on this device" keeps it in localStorage (else only for this tab).
    #                             ?logout=1 forgets it. Make a hash with citymap/password.html
+   # version : 20261214-231636 - "Info" button between the QR button and ALL CITYMAPS (config.info): a popup that
+   #                             says René makes custom maps, with links to his website, portfolio, LinkedIn and
+   #                             Instagram. On by default; info: { enabled: false } in index.html / config.js hides it
    ========================================================================= */
-const version = "20261212-120000";
+const version = "20261214-231636";
 
 (function () {
   'use strict';
@@ -203,6 +206,23 @@ const version = "20261212-120000";
     locate: true,               // "my location" button; the position is only requested when the button is pressed
     resetView: true,            // "show all" button under the location button: back to the opening view
     qr: { enabled: false, url: '' },   // url = fixed base address; empty = the address of the current page
+    info: {                     // "Info" button + popup: René makes custom maps. enabled: false hides it
+      enabled: true,
+      button: 'ⓘ Info',
+      title: 'Want a map like this?',
+      text: [
+        'Hi, I am René Smit. I make custom maps like this one.',
+        'For your city, your favourite places, your guesthouse, café, retreat or event. You keep the places in a simple Google Sheet; the map shows them with layers, filters, a QR code and a print version.',
+        'Want your own map? Get in touch!'
+      ],
+      links: [
+        { label: 'Website', text: 'rene-smit.com', url: 'https://rene-smit.com' },
+        { label: 'Portfolio', text: 'rcsmit.github.io/cv/portfolio', url: 'https://rcsmit.github.io/cv/portfolio/' },
+        { label: 'LinkedIn', text: 'linkedin.com/in/rcsmit', url: 'https://www.linkedin.com/in/rcsmit' },
+        { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' }
+      ],
+      close: 'Close'
+    },
     allMapsLink: { url: 'https://rcsmit.github.io/citymap/', text: 'ALL CITYMAPS' },   // banner in the sidebar; url '' hides it
     svgExport: true,            // "SVG export" button (points and names per layer, for Illustrator/Inkscape)
     referencePoints: { name: 'Reference points', points: [] },   // extra SVG layer, e.g. moat corners: [{ name, lat, lon }]
@@ -628,6 +648,23 @@ const version = "20261212-120000";
     }
   }
 
+  function infoOn() { return !!(cfg.info && cfg.info.enabled); }
+  function infoModalHtml() {
+    const I = cfg.info;
+    const paras = (Array.isArray(I.text) ? I.text : [I.text]).filter(Boolean).map(t => `<p>${escH(t)}</p>`).join('');
+    const links = (I.links || []).map(l => {
+      const u = safeUrl(l.url);
+      return u ? `<li><span class="info-lbl">${escH(l.label || '')}</span><a href="${escH(u)}" target="_blank" rel="noopener">${escH(l.text || u)}</a></li>` : '';
+    }).join('');
+    return `<div id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
+        <div id="info-card">
+          <div id="info-title">${escH(I.title || '')}</div>
+          <div id="info-text">${paras}</div>
+          ${links ? `<ul id="info-links">${links}</ul>` : ''}
+          <div id="info-actions"><button id="info-close" class="sel-btn" type="button">${escH(I.close || 'Close')}</button></div>
+        </div>
+      </div>`;
+  }
   function allMapsUrl() { return cfg.allMapsLink && cfg.allMapsLink.url ? safeUrl(cfg.allMapsLink.url) : ''; }
 
   // Place list on the right (third column) only when configured and the screen is wide enough.
@@ -667,6 +704,7 @@ const version = "20261212-120000";
           ${cfg.printButton ? `<button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>` : ''}
           ${cfg.svgExport ? `<button id="svg-btn" class="side-btn" type="button" title="${escH(S.svgTitle)}">${escH(S.svgButton)}</button>` : ''}
           ${cfg.qr.enabled ? `<button id="qr-btn" class="side-btn" type="button">${escH(S.qrButton)}</button>` : ''}
+          ${infoOn() ? `<button id="info-btn" class="side-btn" type="button" aria-haspopup="dialog">${escH(cfg.info.button || 'ⓘ Info')}</button>` : ''}
           ${allMapsUrl() ? `<a id="all-maps-link" href="${escH(allMapsUrl())}">${escH(cfg.allMapsLink.text || 'ALL CITYMAPS')}</a>` : ''}
         </div>
         ${cfg.disclaimer ? `<div id="disclaimer"><strong>⚠ ${escH(S.disclaimerLabel)}</strong> ${escH(cfg.disclaimer)}</div>` : ''}
@@ -691,7 +729,8 @@ const version = "20261212-120000";
             <button id="qr-close" class="sel-btn" type="button">${escH(S.qrClose)}</button>
           </div>
         </div>
-      </div>` : ''}`;
+      </div>` : ''}
+      ${infoOn() ? infoModalHtml() : ''}`;
     const sel = document.getElementById('basemap-select');
     if (sel) Object.keys(BASEMAPS).forEach(key => {
       const o = document.createElement('option');
@@ -1968,6 +2007,25 @@ const version = "20261212-120000";
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQr(); });
   }
 
+  // ── INFO POPUP ──────────────────────────────────────────────────────────────
+  function openInfo() {
+    document.getElementById('info-modal').classList.add('open');
+    document.getElementById('info-close').focus();
+  }
+  function closeInfo() {
+    const m = document.getElementById('info-modal');
+    if (!m || !m.classList.contains('open')) return;
+    m.classList.remove('open');
+    document.getElementById('info-btn').focus();
+  }
+  function initInfo() {
+    if (!infoOn()) return;
+    document.getElementById('info-btn').addEventListener('click', openInfo);
+    document.getElementById('info-close').addEventListener('click', closeInfo);
+    document.getElementById('info-modal').addEventListener('click', e => { if (e.target.id === 'info-modal') closeInfo(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeInfo(); });
+  }
+
   // ── SVG EXPORT ──────────────────────────────────────────────────────────────
   // All places of the active layers (with the current filters), projected in Web Mercator at the current
   // zoom level, so 1 SVG unit = 1 screen pixel and the file lines up with a screenshot / tiles of that zoom.
@@ -2608,6 +2666,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     document.addEventListener('click', toggleClamp);
     if (cfg.svgExport) document.getElementById('svg-btn').addEventListener('click', exportSvg);
     initQr();
+    initInfo();
     initNamesToggle();
     document.getElementById('table-wrap').addEventListener('click', e => {
       const btn = e.target.closest('[data-show-id]');
