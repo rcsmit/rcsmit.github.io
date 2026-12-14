@@ -139,8 +139,9 @@
    # version : 20261214-231636 - "Info" button between the QR button and ALL CITYMAPS (config.info): a popup that
    #                             says René makes custom maps, with links to his website, portfolio, LinkedIn and
    #                             Instagram. On by default; info: { enabled: false } in index.html / config.js hides it
+   # version : 20261214-233342 - Info popup: portfolio link now points to rcsmit.github.io
    ========================================================================= */
-const version = "20261214-231636";
+const version = "20261214-233342";
 
 (function () {
   'use strict';
@@ -217,7 +218,7 @@ const version = "20261214-231636";
       ],
       links: [
         { label: 'Website', text: 'rene-smit.com', url: 'https://rene-smit.com' },
-        { label: 'Portfolio', text: 'rcsmit.github.io/cv/portfolio', url: 'https://rcsmit.github.io/cv/portfolio/' },
+        { label: 'Portfolio', text: 'rcsmit.github.io', url: 'https://rcsmit.github.io/' },
         { label: 'LinkedIn', text: 'linkedin.com/in/rcsmit', url: 'https://www.linkedin.com/in/rcsmit' },
         { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' }
       ],
