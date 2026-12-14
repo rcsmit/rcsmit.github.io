@@ -37,11 +37,14 @@
  *   id; yellow heart next to the ranking; favorite cards get a thick dark    *
  *   blue border                                                              *
  * 20261213-155000 - "Order of reels" box moved below the Collections box     *
+ * 20261215-004500 - Computer: collection pills in their own scroll area      *
+ *   (max 38% of the screen height), so the Subcategories block stays in      *
+ *   view; the active collection pill is scrolled into view                   *
  * ========================================================================== */
 (function () {
 "use strict";
 
-const version = "20261213-155000";
+const version = "20261215-004500";
 
 /* -------------------------------------------------------------------------- *
  * Config: defaults, overridden by window.INSTACOLL_CONFIG                     *
@@ -178,6 +181,7 @@ body{ background:var(--ig-bg); color:var(--ig-black); font-family:-apple-system,
   .ic-sidebar{ position:sticky; top:0; height:100vh; overflow-y:auto; padding:20px 4px 20px 0; scrollbar-width:thin; }
   .ic-feed-col{ padding:20px 0 24px; }
   .ic-chip-row{ flex-wrap:wrap; overflow-x:visible; }
+  #ic-chips{ max-height:38vh; overflow-y:auto; scrollbar-width:thin; padding-right:4px; -webkit-mask-image:none !important; mask-image:none !important; }
   #ic-to-top{ display:none !important; }
   #ic-feed{ max-width:540px; }
 }
@@ -689,6 +693,12 @@ function centerActive(row) {
   if (active && row.scrollWidth > row.clientWidth) {
     row.style.scrollBehavior = "auto";
     row.scrollLeft = active.offsetLeft - row.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    row.style.scrollBehavior = "";
+  }
+  /* computer: the collection pills wrap inside a scroll area with a fixed height */
+  if (active && row.scrollHeight > row.clientHeight + 2) {
+    row.style.scrollBehavior = "auto";
+    row.scrollTop = active.offsetTop - row.offsetTop - (row.clientHeight - active.offsetHeight) / 2;
     row.style.scrollBehavior = "";
   }
   updateScrollHints(row);
