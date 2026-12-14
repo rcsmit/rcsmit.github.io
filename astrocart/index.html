@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<!-- version = "20261213-231800"
+<!-- version = "20261213-233500"
      version history
+     # version : 20261213-233500 - Planet positions now geocentric (Astronomy Engine); was heliocentric for Mercury–Pluto. MC/IC zones widen with latitude
      # version : 20261213-231800 - Sidebar can be closed/opened with a tab at its right edge (like the citymap)
 -->
 <html lang="en">
@@ -15,6 +16,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.css" />
 <script src="https://unpkg.com/maplibre-gl@4/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script src="basemap.js"></script>
 
 <style>
@@ -369,6 +371,11 @@ const MEANINGS={
 };
 
 // ── ZONE GEOMETRY ─────────────────────────────────────────────
+function geoEquatorOfDate(body,time){
+  const vec=Astronomy.GeoVector(body,time,true);
+  const eq=Astronomy.EquatorFromVector(Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(time),vec));
+  return {ra:eq.ra*15,dec:eq.dec};
+}
 const ZONE_KM=700, KM_PER_DEG=111.32;
 function buildCorridor(pts,km){
   if(pts.length<2)return null;
@@ -378,10 +385,12 @@ function buildCorridor(pts,km){
   return [...left,...[...right].reverse(),left[0]];
 }
 function buildVerticalCorridor(lon_deg,km){
+  // 700 km east-west is more degrees of longitude at high latitudes
   const off=km/KM_PER_DEG;
-  const lats=[];for(let lat=-85;lat<=85;lat+=5)lats.push(lat);
-  const left=lats.map(lat=>[lat,normLon(lon_deg-off)]);
-  const right=lats.map(lat=>[lat,normLon(lon_deg+off)]);
+  const lats=[];for(let lat=-82;lat<=82;lat+=2)lats.push(lat);
+  const dLon=lat=>Math.min(off/Math.max(cosd(lat),0.05),179);
+  const left=lats.map(lat=>[lat,lon_deg-dLon(lat)]);
+  const right=lats.map(lat=>[lat,lon_deg+dLon(lat)]);
   return [...left,...[...right].reverse(),left[0]];
 }
 
@@ -549,7 +558,9 @@ function calculate(){
       const [h,mi]=timeStr.split(':').map(Number);
       const jd=toJD(y,m,d,h+mi/60-utcOff);
       const T=(jd-2451545)/36525;
-      const eps=obliquity(T), gmst=GMST(jd);
+      // Astronomy Engine: true geocentric positions (light time, aberration, precession, nutation)
+      const astroTime=Astronomy.MakeTime(new Date(Date.UTC(y,m-1,d,h,mi)-utcOff*3600000));
+      const gmst=Astronomy.SiderealTime(astroTime)*15; // apparent sidereal time at Greenwich, degrees
 
       if(lineGroup)map.removeLayer(lineGroup);
       if(zoneGroup)map.removeLayer(zoneGroup);
@@ -567,8 +578,7 @@ function calculate(){
       document.getElementById('legendSection').style.display='';
 
       PLANET_DEFS.forEach(planet=>{
-        const ecl=planet.fn(T);
-        const eq=eclToEq(ecl.lon,ecl.lat,eps);
+        const eq=geoEquatorOfDate(planet.name,astroTime);
         const lines=computeLines(eq.ra,eq.dec,gmst);
         layerStore[planet.id]={};
 
