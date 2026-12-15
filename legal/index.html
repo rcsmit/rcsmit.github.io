@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<!-- version = "20261216-015800"
+<!-- version = "20261216-015900"
      # version : 20261112-104500 - Terms + privacy, NL/EN
      # version : 20261203-225000 - Terms point 4 (usage rights / copyright) and point 9 changed; change notice at the bottom
      # version : 20261216-014000 - Third document: website visitors (privacy + terms of use), NL/EN; client privacy point 4 moved there
-     # version : 20261216-015800 - Visitors split into Voorwaarden + Privacy (second row always visible); rene-smit.com included (Independent Analytics, Hostslim); section on data -->
+     # version : 20261216-015800 - Visitors split into Voorwaarden + Privacy (second row always visible); rene-smit.com included (Independent Analytics, Hostslim); section on data
+     # version : 20261216-015900 - Default language follows the browser language (Dutch browser: NL, otherwise EN); saved choice still wins -->
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
@@ -878,7 +879,7 @@ a { color: var(--sidebar-accent); }
 </div>
 
 <script>
-const version = "20261216-015800";
+const version = "20261216-015900";
 
 const langBtns = document.querySelectorAll('.lang-btn');
 const audBtns = document.querySelectorAll('.aud-btn');
@@ -922,7 +923,12 @@ function docFromHash() {
 }
 
 // Start state: URL hash wins, then saved choice, then defaults
-let currentLang = readStore('site-language', ['nl', 'en'], 'nl');
+// Default language: Dutch browser -> NL, otherwise EN. A saved choice wins.
+function browserLang() {
+  const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  return list.some(l => String(l).toLowerCase().startsWith('nl')) ? 'nl' : 'en';
+}
+let currentLang = readStore('site-language', ['nl', 'en'], browserLang());
 let currentDoc = docFromHash() || readStore('site-document', DOCS, 'terms');
 
 const audOf = doc => doc.startsWith('visitors') ? 'visitors' : 'clients';
