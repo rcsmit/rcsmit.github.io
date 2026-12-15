@@ -151,8 +151,9 @@
    # version : 20261216-015137 - Info popup: links to Terms and Privacy (rcsmit.github.io/legal)
    # version : 20261216-015437 - Info popup: Terms/Privacy links go to the visitors documents (#visitors-terms, #visitors-privacy)
    # version : 20261216-015642 - Info popup: link text "Terms of use"
+   # version : 20261216-021348 - Info popup: Terms/Privacy replaced by one small "Legal" line (config.info.legal)
    ========================================================================= */
-const version = "20261216-015642";
+const version = "20261216-021348";
 
 (function () {
   'use strict';
@@ -231,10 +232,9 @@ const version = "20261216-015642";
         { label: 'Website', text: 'rene-smit.com', url: 'https://rene-smit.com' },
         { label: 'Portfolio', text: 'rcsmit.github.io', url: 'https://rcsmit.github.io/' },
         { label: 'LinkedIn', text: 'linkedin.com/in/rcsmit', url: 'https://www.linkedin.com/in/rcsmit' },
-        { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' },
-        { label: 'Terms', text: 'Terms of use', url: 'https://rcsmit.github.io/legal/#visitors-terms' },
-        { label: 'Privacy', text: 'Privacy', url: 'https://rcsmit.github.io/legal/#visitors-privacy' }
+        { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' }
       ],
+      legal: { text: 'Legal', url: 'https://rcsmit.github.io/legal/#visitors' },   // one small line under the links; url '' hides it
       close: 'Close'
     },
     allMapsLink: { url: 'https://rcsmit.github.io/citymap/', text: 'ALL CITYMAPS' },   // banner in the sidebar; url '' hides it
@@ -671,11 +671,13 @@ const version = "20261216-015642";
       const u = safeUrl(l.url);
       return u ? `<li><span class="info-lbl">${escH(l.label || '')}</span><a href="${escH(u)}" target="_blank" rel="noopener">${escH(l.text || u)}</a></li>` : '';
     }).join('');
+    const lu = I.legal && safeUrl(I.legal.url);
     return `<div id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
         <div id="info-card">
           <div id="info-title">${escH(I.title || '')}</div>
           <div id="info-text">${paras}</div>
           ${links ? `<ul id="info-links">${links}</ul>` : ''}
+          ${lu ? `<div id="info-legal"><a href="${escH(lu)}" target="_blank" rel="noopener">${escH(I.legal.text || 'Legal')}</a></div>` : ''}
           <div id="info-actions"><button id="info-close" class="sel-btn" type="button">${escH(I.close || 'Close')}</button></div>
         </div>
       </div>`;
