@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<!-- version = "20261215-135500" -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kopiëren naar WordPress · Kou kost Nederland negen keer zoveel levens als hitte</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<style>
+  body { font-family: Georgia, serif; font-size: 18px; line-height: 1.6; color: #1e2330; background: #fbfaf8; margin: 0; }
+  .bar { position: sticky; top: 0; background: #1e2330; color: #fff; padding: 12px 20px; font-family: 'Segoe UI', sans-serif; font-size: 15px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; z-index: 2; }
+  .bar button { font: inherit; font-weight: 700; background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+  .bar button.t { background: #374151; }
+  .bar span { opacity: .85; }
+  #artikel { max-width: 720px; margin: 0 auto; padding: 24px 20px 60px; }
+  #artikel img { max-width: 100%; height: auto; }
+  #artikel blockquote { border-left: 4px solid #2563eb; background: #f1f4fb; margin: 18px 0; padding: 8px 16px; }
+  #artikel table { border-collapse: collapse; width: 100%; font-size: .9em; }
+  #artikel th, #artikel td { border-bottom: 1px solid #e5e2dc; padding: 5px; text-align: left; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="b-title" class="t">1. Kopieer titel</button>
+  <button id="b-copy">2. Kopieer artikel</button>
+  <span id="msg">Plak de titel in het titelveld en het artikel in een leeg blok in WordPress.</span>
+</div>
+<div id="artikel">
+<p>Over hittegolven gaat het elke zomer. Maar wie 31 jaar sterftecijfers naast het weer legt, ziet iets anders: elke winter overlijden in Nederland duizenden mensen eerder door kou. En dat zijn vooral de gewone, grijze dagen, niet de vrieskou.</p>
+<p>René Smit · december 2026 · data: CBS, Open-Meteo, WHO FluNet · <a href="https://rcsmit.github.io/koudte_sterfte/">interactief dashboard</a></p>
+<p><strong>5.700</strong> doden per jaar door kou · <strong>660</strong> doden per jaar door hitte · <strong>16,3 °C</strong> de 'gezondste' daggemiddelde temperatuur</p>
+<h2>Wat ik heb gedaan</h2>
+<p>Ik heb het aantal overledenen per dag van het CBS (1995–2025) gekoppeld aan de gemiddelde temperatuur per dag in De Bilt. Daarna heb ik met een statistisch model uitgerekend hoeveel extra sterfte er is op dagen die kouder of warmer zijn dan de temperatuur waarbij de sterfte het laagst is.</p>
+<p>Dat model kijkt niet alleen naar dezelfde dag. Het kijkt ook drie weken vooruit. Kou doodt namelijk zelden meteen. Een koude week verhoogt de bloeddruk en maakt het bloed dikker, en het risico op een hartinfarct, beroerte of longontsteking blijft wekenlang verhoogd.</p>
+<blockquote><p><strong>Verdieping: Hoe werkt het model?</strong></p><p>Een quasi-Poisson tijdreeksmodel met een <i>distributed lag non-linear model</i> (DLNM, Gasparrini). Het verband tussen temperatuur en sterfte is een natural spline met knopen op het 10e, 50e en 90e percentiel. Het vertraagde effect is gemodelleerd over 0–21 dagen (natural spline, drie knopen op logschaal).</p><p>Trend en seizoen zitten in een natural spline van de tijd met 7 vrijheidsgraden per jaar, plus dag van de week. De covidperiode (maart 2020 – juni 2022) is niet gebruikt om het model te schatten.</p><p>De toe te schrijven sterfte is berekend met de <i>forward</i>-methode van Gasparrini &amp; Leone (2014): voor elke dag het extra risico van die temperatuur, vermenigvuldigd met de sterfte in de drie weken erna. De onzekerheidsmarges komen uit 1000 simulaties van de modelcoëfficiënten.</p><p>Temperatuur: Open-Meteo Historical Weather API (ERA5-heranalyse), dezelfde bron als mijn <a href="https://rcsmit.github.io/weather" target="_blank">Weather Explorer</a>. Code en data: zie het <a href="https://rcsmit.github.io/koudte_sterfte/">dashboard</a>.</p></blockquote>
+<h2>De curve: een scheve U</h2>
+<p>De sterfte is het laagst bij een daggemiddelde van ongeveer 16 °C. Dat is warm voor Nederland: op bijna vier van de vijf dagen is het kouder. Daaronder loopt het risico langzaam op, daarboven veel sneller.</p>
+<img alt="Relatief sterfterisico per daggemiddelde temperatuur" src="https://rcsmit.github.io/koudte_sterfte/kou-hitte-curve.png"/><p><em>Relatief risico op overlijden (over 21 dagen) ten opzichte van de optimale temperatuur. 1 = normaal, 1,2 = 20% meer sterfte. Grijs: hoe vaak elke temperatuur voorkomt.</em></p>
+<p>Een hete dag is per dag gevaarlijker dan een koude dag. Maar warme dagen zijn zeldzaam, en koele dagen hebben we maanden achter elkaar. Daarom wint kou het ruim in aantallen.</p>
+<p>Extreme kou, onder de -1,6 °C, is goed voor maar 12% van de koudesterfte. De rest, bijna 5.000 doden per jaar, valt op gewone winterdagen. Bij hitte is het andersom: ruim de helft komt van de 3% heetste dagen.</p>
+<blockquote><p><strong>Verdieping: Waarom 'toe te schrijven' en niet 'veroorzaakt'?</strong></p><p>Dit is een ecologische analyse: hele bevolking, per dag. Het laat zien dat er op koude dagen meer mensen sterven dan je op grond van het seizoen en de trend zou verwachten. Het zegt niets over de doodsoorzaak van één persoon.</p><p>Een deel van die sterfte is ook 'vervroeging': iemand die erg ziek was, overlijdt een paar dagen eerder. Bij hitte zie je dat terug: vanaf ruim een week na een hete dag ligt de sterfte iets onder normaal. Bij kou zie ik dat nauwelijks.</p></blockquote>
+<h2>Elk jaar weer</h2>
+<img alt="Toe te schrijven sterfte door kou en hitte per jaar" src="https://rcsmit.github.io/koudte_sterfte/kou-hitte-per-jaar.png"/><p><em>Toe te schrijven sterfte per jaar, met 95%-betrouwbaarheidsinterval. Grijs gebied: covidjaren (wel berekend, niet gebruikt om het model te schatten).</em></p>
+<p>Koudesterfte is opvallend stabiel: tussen de 4.200 en 7.900 per jaar. Hittesterfte springt op in hete zomers zoals 2006 en 2018 en komt dan boven de 1.200 uit. Sinds 2018 ligt hittesterfte de meeste jaren tussen de 850 en 1.100. Vóór 2015 kwam dat maar drie keer voor. Warmere zomers en een oudere bevolking liggen voor de hand als verklaring, maar dat heb ik niet apart getest.</p>
+<h2>Is het niet gewoon griep?</h2>
+<p>Dat is de logische tegenwerping. Griep en kou komen tegelijk. In een studie uit 1993 (Kunst e.a.) zakte de koudesterfte met een derde na correctie voor griep.</p>
+<p>Ik heb daarom de wekelijkse griepcijfers toegevoegd: het aantal positieve griepmonsters in Nederland sinds 1996, uit de WHO-database FluNet (aangeleverd door RIVM en Nivel). Resultaat: de koudesterfte daalt niet. Ze gaat zelfs iets omhoog, van 5.800 naar 6.100 per jaar.</p>
+<p>Dat komt doordat het model al rekening houdt met het seizoen. Griepgolven worden daardoor al grotendeels 'weggefilterd'. Alleen als ik die seizoenscorrectie bijna weghaal, maakt griepcorrectie verschil (−15%). Het oude cijfer van een derde ging dus over modellen met weinig seizoenscorrectie.</p>
+<blockquote><p><strong>Verdieping: Hoe is griep in het model gezet?</strong></p><p>Het aantal tests is na 2020 enorm gestegen, dus ruwe aantallen positieven zijn niet vergelijkbaar tussen jaren. Daarom is elk griepseizoen (juli–juni) geschaald naar zijn eigen piek: een getal tussen 0 en 1 dat aangeeft <i>wanneer</i> de griep er was. Het model krijgt per seizoen een eigen coëfficiënt en schat zelf <i>hoe zwaar</i> dat seizoen was (14-daags voortschrijdend gemiddelde, periode 1997–2025).</p><table><tbody><tr><th>Seizoenscorrectie</th><th>Kou zonder griep</th><th>Kou met griep</th><th>Hitte met griep</th></tr><tr><td>2 df/jaar</td><td>10.584</td><td>8.977</td><td>620</td></tr><tr><td>4 df/jaar</td><td>4.549</td><td>6.081</td><td>631</td></tr><tr><td>7 df/jaar (hoofdmodel)</td><td>5.841</td><td>6.125</td><td>714</td></tr><tr><td>10 df/jaar</td><td>4.134</td><td>5.102</td><td>1.104</td></tr></tbody></table><p>De uitkomst hangt meer af van de seizoenscorrectie dan van griep. Bij 4 en 10 vrijheidsgraden schuift de optimale temperatuur, waardoor kou en hitte anders verdeeld worden. De orde van grootte blijft: kou 4.000–9.000, hitte 600–1.100 per jaar. Niet meegenomen: RS-virus, corona, luchtvervuiling.</p></blockquote>
+<h2>Wie overlijdt er?</h2>
+<p>Vooral 80-plussers. Bij hen is bijna 6% van alle sterfte toe te schrijven aan kou en 0,6% aan hitte. Onder de 65 zijn beide effecten klein en statistisch niet zeker.</p>
+<h2>Helpt gassubsidie?</h2>
+<p>Ongeveer 500.000 huishoudens leefden in 2025 in energiearmoede, zo'n 6% van alle huishoudens. Een deel daarvan stookt uit angst voor de rekening te weinig. Volgens het kabinet gaat het om ongeveer 119.000 huishoudens met een laag inkomen en een slecht geïsoleerde woning. Ze houden de thermostaat op 15 of 16 graden of zetten de verwarming soms helemaal niet aan.</p>
+<p>Wat levert het op als je hen het gas betaalt om hun huis een paar graden warmer te stoken? Dat kan mijn model niet direct zeggen: het meet buitentemperatuur, niet de temperatuur binnen. Een ruwe schatting kan wel, met een paar aannames die je in de rekenhulp zelf kunt aanpassen.</p>
+<p><strong><a href="https://rcsmit.github.io/koudte_sterfte/rekenhulp.html">Probeer de rekenhulp: reken zelf met andere aannames →</a></strong></p>
+<p>Met de middelste aannames voorkomt een gerichte regeling ongeveer <b>55</b> sterfgevallen per jaar en kost ze ongeveer <b>€55 mln per jaar</b>. De bandbreedte is groot: van 15 tot 130 doden.</p>
+<table><tbody><tr><th>Scenario</th><th>Graden warmer</th><th>Kwetsbaarheid</th><th>Te voorkomen</th><th>Doden/jaar</th><th>Kosten/jaar</th><th>Per levensjaar</th></tr><tr><td>Laag</td><td>2,0</td><td>1,5×</td><td>10%</td><td><b>13</b></td><td>€44 mln</td><td>€1,1 mln</td></tr><tr><td>Midden</td><td>2,5</td><td>2,5×</td><td>25%</td><td><b>54</b></td><td>€55 mln</td><td>€339k</td></tr><tr><td>Hoog</td><td>3,0</td><td>3,0×</td><td>50%</td><td><b>130</b></td><td>€66 mln</td><td>€169k</td></tr></tbody></table>
+<p>Per gewonnen levensjaar is dat ruim boven wat de zorg normaal betaalt. Het Zorginstituut hanteert €20.000 tot €80.000 per gezond levensjaar, afhankelijk van de ernst van de ziekte. Puur op sterfte is gassubsidie dus een dure manier om levens te redden.</p>
+<p>Maar sterfte is maar een deel van het verhaal. Kinderen in koude, vochtige huizen krijgen vaker astma. Ouderen krijgen vaker hart- en longklachten. En TNO vond dat de zorgkosten bij lage inkomens in slecht geïsoleerde woningen gemiddeld 5 procentpunt hoger liggen. Die winst zit niet in deze som. Een deel van het geld is bovendien een overdracht tussen burgers en geen verlies voor de samenleving.</p>
+<p>Wat wel duidelijk is: <b>breed</b> subsidiëren werkt veel slechter. Ruim 40% van de Nederlanders is bang voor de energierekening. Als je een even groot deel van de huishoudens één graad extra betaalt, kost dat ongeveer €638 mln per jaar. De meeste van die huishoudens hebben het al warm genoeg, dus de gezondheidswinst blijft vrijwel gelijk.</p>
+<blockquote><p><strong>Verdieping: Hoe is de rekenhulp opgebouwd?</strong></p><ul>
+<li><b>Startpunt:</b> 6.100 koudedoden per jaar (model met griepcorrectie, 1997–2025).</li>
+<li><b>Aandeel van de groep:</b> 119.000 van ongeveer 8,4 miljoen huishoudens = 1,4%. Ik neem aan dat hun aandeel in de bevolking even groot is.</li>
+<li><b>Kwetsbaarheid:</b> energiearme huishoudens zijn vaker oud, ziek en wonen kouder. In Engeland was de wintersterfte in de koudste kwart van de woningen bijna drie keer zo hoog als in de warmste kwart (Marmot Review, 2011). Ik gebruik 1,5 tot 3.</li>
+<li><b>Te voorkomen deel:</b> een warmer huis haalt alleen het binnendeel van het kouderisico weg. Buiten blijft het koud. Engelse schattingen schrijven 10% van de extra wintersterfte toe aan energiearmoede en 21,5% aan koude woningen. Ik gebruik 10–50% van de koudesterfte van de doelgroep.</li>
+<li><b>Gas:</b> 125 m³ per graad per jaar voor een gemiddeld huishouden (ANWB), à €1,35 per m³, plus 10% uitvoeringskosten. Kleine woningen gebruiken minder, slecht geïsoleerde woningen meer.</li>
+<li><b>Levensjaren:</b> koudesterfte treft vooral ouderen met een kortere levensverwachting. Ik neem 3 jaar per voorkomen sterfgeval. Dit getal is onzeker.</li>
+</ul><p>Dit is een orde-van-grootte-schatting op basis van literatuur, geen uitkomst van mijn eigen data. Er is geen Nederlands onderzoek dat direct meet hoeveel levens een warmer huis redt.</p></blockquote>
+<h2>Wat betekent dit?</h2>
+<p>Hitte krijgt de aandacht, kou maakt de meeste slachtoffers. Dat zegt niet dat hitte onbelangrijk is: per dag is hitte gevaarlijker, en in de warme zomers van de laatste jaren lag de hittesterfte hoger. Maar wie levens wil redden in de winter, moet niet alleen naar vorst kijken. Het gaat om de vele dagen tussen 0 en 12 graden, om ouderen, en om huizen die te koud blijven omdat de rekening te hoog is.</p>
+<p>Of gassubsidie daarvoor de beste weg is, is een politieke keuze. Op basis van sterfte alleen is het duur. Isolatie van slechte woningen pakt het probleem structureel aan, maar kost meer tijd en geld vooraf. Met de rekenhulp kun je zelf zien welke aannames het verschil maken.</p>
+<blockquote><p><strong>Verdieping: Beperkingen</strong></p><ul>
+<li>Eén meetpunt (De Bilt) voor heel Nederland; ERA5-heranalyse in plaats van KNMI-stationsdata.</li>
+<li>Geen correctie voor luchtvervuiling, luchtvochtigheid, RS-virus of corona.</li>
+<li>Eén curve voor 31 jaar: aanpassing en een verschuivende optimale temperatuur zitten er niet in.</li>
+<li>De optimale temperatuur ligt op een vlak stuk van de curve (14–19 °C) en is gevoelig voor modelkeuzes.</li>
+<li>De gassubsidie-schatting leunt op Engels onderzoek en eigen aannames.</li>
+</ul></blockquote>
+<h2>Bronnen</h2>
+<ol>
+<li>CBS StatLine 70703ned (overledenen per dag) en 70895ned (per week en leeftijd).</li>
+<li>Open-Meteo Historical Weather API, De Bilt.</li>
+<li>WHO FluNet, Nederland (RIVM/Nivel).</li>
+<li>Gasparrini A. e.a. (2015), Mortality risk attributable to high and low ambient temperature, <i>The Lancet</i>.</li>
+<li>Gasparrini A. &amp; Leone M. (2014), Attributable risk from distributed lag models, <i>BMC Med Res Methodol</i>.</li>
+<li>Kunst A.E. e.a. (1993), Outdoor air temperature and mortality in the Netherlands, <i>Am J Epidemiol</i>.</li>
+<li><a href="https://www.cbs.nl/nl-nl/nieuws/2026/30/afname-energiearmoede-stagneert-in-2025" target="_blank">CBS/TNO (2026), Afname energiearmoede stagneert in 2025</a>.</li>
+<li><a href="https://www.welingelichtekringen.nl/samenleving/wie-zuinig-stookt-valt-juist-buiten-het-noodfonds-energie" target="_blank">Welingelichte Kringen (2026), over de Kamerbrief: 119.000 huishoudens met onderconsumptie</a>.</li>
+<li><a href="https://www.anwb.nl/kampioen/themadossier/energiebesparen-winter" target="_blank">ANWB Energiedashboard 2026</a> (angst voor de energierekening; 125 m³ gas per graad).</li>
+<li><a href="https://www.anwb.nl/energie/wat-kost-een-kuub-gas" target="_blank">ANWB, gasprijs per m³ (2026)</a>.</li>
+<li>Marmot Review Team (2011), <i>The Health Impacts of Cold Homes and Fuel Poverty</i>; <a href="https://post.parliament.uk/approved-work-winter-mortality/" target="_blank">UK POST, Winter mortality</a>.</li>
+<li><a href="https://berthub.eu/tkconv/getraw/2026D03664" target="_blank">Zorginstituut, referentiewaarden kosteneffectiviteit</a>.</li>
+<li><a href="https://rene-smit.com/van-correlatie-naar-causaliteit-hoe-temperatuur-de-sterfte-beinvloedt-mechanismen-lag-effecten-en-limieten-van-het-bewijs/" target="_blank">René Smit, Van correlatie naar causaliteit</a>.</li>
+</ol>
+</div>
+<script>
+const TITLE = 'Kou kost Nederland negen keer zoveel levens als hitte';
+const msg = document.getElementById('msg');
+document.getElementById('b-title').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(TITLE);
+  msg.textContent = 'Titel gekopieerd. Plak hem in het titelveld.';
+});
+document.getElementById('b-copy').addEventListener('click', async () => {
+  const el = document.getElementById('artikel');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([el.innerHTML], {type: 'text/html'}),
+      'text/plain': new Blob([el.innerText], {type: 'text/plain'})
+    })]);
+    msg.textContent = 'Artikel gekopieerd. Plak het (Ctrl+V / Cmd+V) in een leeg blok in WordPress.';
+  } catch (e) {
+    const r = document.createRange(); r.selectNodeContents(el);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand('copy');
+    msg.textContent = 'Artikel geselecteerd en gekopieerd. Plak het in WordPress.';
+  }
+});
+</script>
+</body>
+</html>

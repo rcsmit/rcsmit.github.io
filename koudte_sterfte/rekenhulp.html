@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<!-- version = "20261215-135500" -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rekenhulp: hoeveel levens redt gerichte gassubsidie?</title>
+<meta name="description" content="Reken zelf uit hoeveel sterfgevallen door kou een gerichte gassubsidie voorkomt, en wat dat kost.">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@600;700&display=swap');
+  :root { --bg: #fbfaf8; --text: #1e2330; --muted: #6b7280; --border: #e5e2dc; --cold: #2563eb; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Lato', Georgia, serif; font-size: 17px; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; padding: 36px 20px 60px; }
+  h1 { font-family: 'Montserrat', sans-serif; font-size: 1.7rem; line-height: 1.25; margin-bottom: 10px; }
+  h2 { font-family: 'Montserrat', sans-serif; font-size: 1.1rem; margin: 28px 0 8px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--cold); }
+  .lead { color: #374151; font-size: 1.08rem; }
+  .calc { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin: 18px 0 22px; }
+  .calc label { display: grid; grid-template-columns: 1fr 210px; gap: 12px; align-items: center; font-size: .92rem; margin: 10px 0; }
+  .calc .ctl { display: flex; align-items: center; gap: 8px; }
+  .calc input[type=range] { flex: 1; accent-color: var(--cold); }
+  .calc output { font-weight: 700; min-width: 70px; text-align: right; }
+  .calc small { display: block; color: var(--muted); font-size: .78rem; }
+  .res { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .res span { display: block; font-size: .78rem; color: var(--muted); }
+  .res b { font-family: 'Montserrat', sans-serif; font-size: 1.4rem; }
+  .res .key b { color: var(--cold); }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .presets button { font: inherit; font-size: .85rem; border: 1px solid var(--border); background: var(--bg); border-radius: 16px; padding: 4px 12px; cursor: pointer; }
+  .presets button:hover { border-color: var(--cold); color: var(--cold); }
+  .ref { font-size: .9rem; color: #374151; background: #f1f4fb; border-left: 4px solid var(--cold); padding: 10px 14px; border-radius: 4px; }
+  ul { padding-left: 20px; margin-bottom: 14px; } li { margin: 4px 0; }
+  .src { font-size: .85rem; } .src li { margin: 3px 0; }
+  @media (max-width: 560px) { .calc label { grid-template-columns: 1fr; gap: 2px; } h1 { font-size: 1.4rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rekenhulp: hoeveel levens redt gerichte gassubsidie?</h1>
+  <p class="lead">Ongeveer 119.000 huishoudens stoken uit angst voor de rekening te weinig. Stel dat je hun extra gas betaalt. Hoeveel sterfgevallen door kou voorkom je dan, en wat kost dat? Schuif met de aannames en kijk wat er verandert.</p>
+
+  <div class="calc">
+    <div class="presets">
+      <button data-p="laag">Voorzichtig</button>
+      <button data-p="midden">Midden</button>
+      <button data-p="hoog">Ruim</button>
+    </div>
+    <label><span>Aantal huishoudens<small>119.000 = onderconsumptie volgens de Kamerbrief</small></span>
+      <span class="ctl"><input type="range" id="i-hh" min="50000" max="500000" step="1000" value="119000"><output id="o-hh"></output></span></label>
+    <label><span>Graden warmer binnen<small>van 15–16 °C naar 18 °C is 2–3 graden</small></span>
+      <span class="ctl"><input type="range" id="i-deg" min="1" max="4" step="0.5" value="2.5"><output id="o-deg"></output></span></label>
+    <label><span>Kwetsbaarheid t.o.v. gemiddeld<small>ouder, zieker, kouder huis</small></span>
+      <span class="ctl"><input type="range" id="i-mult" min="1" max="4" step="0.5" value="2.5"><output id="o-mult"></output></span></label>
+    <label><span>Deel van hun koudesterfte te voorkomen<small>buiten blijft het koud</small></span>
+      <span class="ctl"><input type="range" id="i-frac" min="5" max="60" step="5" value="25"><output id="o-frac"></output></span></label>
+    <label><span>Levensjaren per voorkomen sterfgeval<small>vooral ouderen</small></span>
+      <span class="ctl"><input type="range" id="i-ly" min="0.5" max="8" step="0.5" value="3"><output id="o-ly"></output></span></label>
+    <label><span>Gasprijs per m³</span>
+      <span class="ctl"><input type="range" id="i-price" min="0.8" max="2.5" step="0.05" value="1.35"><output id="o-price"></output></span></label>
+    <div class="res">
+      <div class="key"><span>Voorkomen doden per jaar</span><b id="r-d"></b></div>
+      <div><span>Kosten per jaar</span><b id="r-c"></b></div>
+      <div><span>Per voorkomen sterfgeval</span><b id="r-cd"></b></div>
+      <div class="key"><span>Per gewonnen levensjaar</span><b id="r-cl"></b></div>
+    </div>
+  </div>
+
+  <p class="ref" id="ref"></p>
+
+  <h2>Hoe werkt de som?</h2>
+  <ul>
+    <li><b>Koudesterfte:</b> <span id="t-base"></span> doden per jaar in heel Nederland (eigen model met griepcorrectie, 1997–2025).</li>
+    <li><b>Aandeel van de groep:</b> aantal huishoudens gedeeld door ongeveer 8,4 miljoen huishoudens. Hun aandeel in de bevolking is gelijk verondersteld.</li>
+    <li><b>Voorkomen doden</b> = koudesterfte × aandeel × kwetsbaarheid × te voorkomen deel.</li>
+    <li><b>Kosten</b> = huishoudens × graden × 125 m³ per graad × gasprijs × 1,10 (uitvoeringskosten).</li>
+    <li><b>Per levensjaar</b> = kosten ÷ voorkomen doden ÷ levensjaren per sterfgeval.</li>
+  </ul>
+  <p>Niet in de som: minder ziekte (astma bij kinderen, hart- en longklachten), lagere zorgkosten en beter welzijn. Een deel van het geld is een overdracht tussen burgers en geen verlies voor de samenleving. Het is een schatting van de orde van grootte op basis van literatuur, geen meting.</p>
+  <p>Achtergrond: <a href="artikel.html">Kou kost Nederland negen keer zoveel levens als hitte</a> · <a href="index.html">dashboard</a>.</p>
+
+  <h2>Bronnen</h2>
+  <ul class="src">
+    <li><a href="https://www.cbs.nl/nl-nl/nieuws/2026/30/afname-energiearmoede-stagneert-in-2025" target="_blank">CBS/TNO (2026), energiearmoede 2025: 503.000 huishoudens, 6%</a></li>
+    <li><a href="https://www.welingelichtekringen.nl/samenleving/wie-zuinig-stookt-valt-juist-buiten-het-noodfonds-energie" target="_blank">Over de Kamerbrief: 119.000 huishoudens met onderconsumptie</a></li>
+    <li><a href="https://www.anwb.nl/kampioen/themadossier/energiebesparen-winter" target="_blank">ANWB: 125 m³ gas per graad</a> · <a href="https://www.anwb.nl/energie/wat-kost-een-kuub-gas" target="_blank">gasprijs per m³</a></li>
+    <li>Marmot Review Team (2011), <i>The Health Impacts of Cold Homes and Fuel Poverty</i>; <a href="https://post.parliament.uk/approved-work-winter-mortality/" target="_blank">UK POST, Winter mortality</a></li>
+    <li><a href="https://berthub.eu/tkconv/getraw/2026D03664" target="_blank">Zorginstituut, referentiewaarden €20.000–€80.000 per QALY</a></li>
+  </ul>
+</main>
+<script>
+const version = "20261215-135500";
+const BASE = 6125, HH_TOT = 503000 / 0.06, M3 = 125, ADMIN = 0.10;
+const nf0 = new Intl.NumberFormat('nl-NL', {maximumFractionDigits: 0});
+const nf1 = new Intl.NumberFormat('nl-NL', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const nf2 = new Intl.NumberFormat('nl-NL', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const eur = v => v >= 1e9 ? '€' + nf1.format(v / 1e9) + ' mld' : v >= 1e7 ? '€' + nf0.format(v / 1e6) + ' mln' : v >= 1e6 ? '€' + nf1.format(v / 1e6) + ' mln' : '€' + nf0.format(Math.round(v / 1e3)) + 'k';
+const ids = ['hh', 'deg', 'mult', 'frac', 'ly', 'price'];
+const PRESETS = {laag: {deg: 2, mult: 1.5, frac: 10}, midden: {deg: 2.5, mult: 2.5, frac: 25}, hoog: {deg: 3, mult: 3, frac: 50}};
+const $ = id => document.getElementById(id);
+$('t-base').textContent = nf0.format(Math.round(BASE / 100) * 100);
+function calc() {
+  const v = Object.fromEntries(ids.map(k => [k, +$('i-' + k).value]));
+  $('o-hh').textContent = nf0.format(v.hh);
+  $('o-deg').textContent = nf1.format(v.deg) + ' °C';
+  $('o-mult').textContent = nf1.format(v.mult) + '×';
+  $('o-frac').textContent = v.frac + '%';
+  $('o-ly').textContent = nf1.format(v.ly) + ' jaar';
+  $('o-price').textContent = '€' + nf2.format(v.price);
+  const d = BASE * (v.hh / HH_TOT) * v.mult * (v.frac / 100);
+  const c = v.hh * v.deg * M3 * v.price * (1 + ADMIN);
+  const cl = c / d / v.ly;
+  $('r-d').textContent = nf0.format(d);
+  $('r-c').textContent = eur(c);
+  $('r-cd').textContent = eur(c / d);
+  $('r-cl').textContent = eur(cl);
+  const x = cl / 80000;
+  $('ref').innerHTML = `Ter vergelijking: in de zorg geldt €20.000 tot €80.000 per gezond levensjaar als grens, afhankelijk van de ernst van de ziekte. ` +
+    (x > 1 ? `Met deze aannames kost een gewonnen levensjaar <b>${nf1.format(x)} keer</b> de hoogste grens.` : `Met deze aannames blijft een gewonnen levensjaar <b>onder</b> de hoogste grens.`);
+}
+ids.forEach(k => $('i-' + k).addEventListener('input', calc));
+document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener('click', () => {
+  const p = PRESETS[btn.dataset.p];
+  Object.entries(p).forEach(([k, val]) => { $('i-' + k).value = val; });
+  calc();
+}));
+calc();
+</script>
+</body>
+</html>

@@ -75,6 +75,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [israel](https://rcsmit.github.io/israel) | Graphs about the inhabitants of Israel in the history |
 | [smokyseason](https://rcsmit.github.io/smokyseason) | Chiang Mai smoky season: daily PM2.5 and AQI, year comparison |
 | [weather_europe](https://rcsmit.github.io/weather_europe) | Weather in Europe over the last days |
+| [koudte_sterfte](https://rcsmit.github.io/koudte_sterfte) | Deaths from cold and heat in the Netherlands: DLNM model, flu correction, gas subsidy calculator |
 
 ---
 

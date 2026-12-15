@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<!-- version = "20261215-131500" -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kou kost Nederland negen keer zoveel levens als hitte</title>
+<meta name="description" content="Hoeveel Nederlanders overlijden door kou en door hitte? Een analyse van 31 jaar CBS-sterfte en temperatuur, met griepcorrectie en een rekensom voor gassubsidie.">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Montserrat:wght@600;700&display=swap');
+  :root {
+    --bg: #fbfaf8; --text: #1e2330; --muted: #6b7280; --border: #e5e2dc;
+    --cold: #2563eb; --heat: #dc2626; --flu: #7c3aed; --box: #f1f4fb; --box-b: #c9d6f2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Lato', Georgia, serif; font-size: 18px; line-height: 1.65; }
+  article { max-width: 720px; margin: 0 auto; padding: 40px 20px 60px; }
+  .kicker { font-family: 'Montserrat', sans-serif; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cold); font-weight: 700; }
+  h1 { font-family: 'Montserrat', sans-serif; font-size: 2.1rem; line-height: 1.2; margin: 8px 0 14px; }
+  h2 { font-family: 'Montserrat', sans-serif; font-size: 1.35rem; line-height: 1.3; margin: 38px 0 10px; }
+  p { margin: 0 0 16px; }
+  .lead { font-size: 1.18rem; color: #374151; }
+  .byline { color: var(--muted); font-size: .9rem; margin-bottom: 26px; }
+  a { color: var(--cold); }
+  .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 22px 0 26px; }
+  .big div { border-top: 4px solid var(--border); padding-top: 8px; }
+  .big b { display: block; font-family: 'Montserrat', sans-serif; font-size: 2rem; line-height: 1.1; }
+  .big span { font-size: .9rem; color: var(--muted); }
+  .big .c { border-color: var(--cold); } .big .c b { color: var(--cold); }
+  .big .h { border-color: var(--heat); } .big .h b { color: var(--heat); }
+  .big .f { border-color: var(--flu); } .big .f b { color: var(--flu); }
+  figure { margin: 18px 0 24px; }
+  figcaption { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .chart { width: 100%; height: 340px; }
+  details.box { background: var(--box); border: 1px solid var(--box-b); border-left: 4px solid var(--cold); border-radius: 6px; margin: 18px 0 24px; padding: 0 16px; font-size: .95rem; }
+  details.box summary { cursor: pointer; font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: .9rem; padding: 12px 0; list-style: none; }
+  details.box summary::before { content: '＋ '; color: var(--cold); }
+  details.box[open] summary::before { content: '－ '; }
+  details.box summary::-webkit-details-marker { display: none; }
+  details.box > *:not(summary) { margin-bottom: 12px; }
+  details.box ul { padding-left: 20px; }
+  .tag { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; background: #fff; border: 1px solid var(--box-b); border-radius: 3px; padding: 0 5px; margin-left: 6px; color: var(--muted); vertical-align: 2px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 8px 0 14px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px 6px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-family: 'Montserrat', sans-serif; font-size: .75rem; color: var(--muted); font-weight: 600; }
+  .tw { overflow-x: auto; }
+  .calc { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 18px 0 24px; }
+  .calc h3 { font-family: 'Montserrat', sans-serif; font-size: 1rem; margin-bottom: 8px; }
+  .calc label { display: grid; grid-template-columns: 1fr 120px; gap: 10px; align-items: center; font-size: .88rem; margin: 8px 0; }
+  .calc input[type=range] { width: 100%; }
+  .calc output { font-weight: 700; }
+  .calc .res { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .calc .res div span { display: block; font-size: .78rem; color: var(--muted); }
+  .calc .res div b { font-family: 'Montserrat', sans-serif; font-size: 1.3rem; }
+  @media (max-width: 560px) { .calc label { grid-template-columns: 1fr; gap: 2px; } h1 { font-size: 1.6rem; } body { font-size: 17px; } }
+  blockquote { border-left: 3px solid var(--border); padding-left: 14px; color: #374151; margin: 0 0 16px; }
+  .sources { font-size: .85rem; color: #374151; } .sources li { margin: 4px 0; }
+  .sources ol { padding-left: 20px; }
+</style>
+</head>
+<body>
+<article>
+  <div class="kicker">Data · Klimaat &amp; gezondheid</div>
+  <h1>Kou kost Nederland negen keer zoveel levens als hitte</h1>
+  <p class="lead">Over hittegolven gaat het elke zomer. Maar wie 31 jaar sterftecijfers naast het weer legt, ziet iets anders: elke winter overlijden in Nederland duizenden mensen eerder door kou. En dat zijn vooral de gewone, grijze dagen, niet de vrieskou.</p>
+  <p class="byline">René Smit · december 2026 · data: CBS, Open-Meteo, WHO FluNet · <a href="index.html">interactief dashboard</a></p>
+
+  <div class="big">
+    <div class="c"><b id="k-cold"></b><span>doden per jaar door kou</span></div>
+    <div class="h"><b id="k-heat"></b><span>doden per jaar door hitte</span></div>
+    <div><b id="k-mmt"></b><span>de 'gezondste' daggemiddelde temperatuur</span></div>
+  </div>
+
+  <h2>Wat ik heb gedaan</h2>
+  <p>Ik heb het aantal overledenen per dag van het CBS (1995–2025) gekoppeld aan de gemiddelde temperatuur per dag in De Bilt. Daarna heb ik met een statistisch model uitgerekend hoeveel extra sterfte er is op dagen die kouder of warmer zijn dan de temperatuur waarbij de sterfte het laagst is.</p>
+  <p>Dat model kijkt niet alleen naar dezelfde dag. Het kijkt ook drie weken vooruit. Kou doodt namelijk zelden meteen. Een koude week verhoogt de bloeddruk en maakt het bloed dikker, en het risico op een hartinfarct, beroerte of longontsteking blijft wekenlang verhoogd.</p>
+
+  <details class="box">
+    <summary>Hoe werkt het model? <span class="tag">verdieping</span></summary>
+    <p>Een quasi-Poisson tijdreeksmodel met een <i>distributed lag non-linear model</i> (DLNM, Gasparrini). Het verband tussen temperatuur en sterfte is een natural spline met knopen op het 10e, 50e en 90e percentiel. Het vertraagde effect is gemodelleerd over 0–21 dagen (natural spline, drie knopen op logschaal).</p>
+    <p>Trend en seizoen zitten in een natural spline van de tijd met 7 vrijheidsgraden per jaar, plus dag van de week. De covidperiode (maart 2020 – juni 2022) is niet gebruikt om het model te schatten.</p>
+    <p>De toe te schrijven sterfte is berekend met de <i>forward</i>-methode van Gasparrini &amp; Leone (2014): voor elke dag het extra risico van die temperatuur, vermenigvuldigd met de sterfte in de drie weken erna. De onzekerheidsmarges komen uit 1000 simulaties van de modelcoëfficiënten.</p>
+    <p>Temperatuur: Open-Meteo Historical Weather API (ERA5-heranalyse), dezelfde bron als mijn <a href="https://rcsmit.github.io/weather" target="_blank">Weather Explorer</a>. Code en data: zie het <a href="index.html">dashboard</a>.</p>
+  </details>
+
+  <h2>De curve: een scheve U</h2>
+  <p>De sterfte is het laagst bij een daggemiddelde van ongeveer <span id="t-mmt"></span>. Dat is warm voor Nederland: op bijna vier van de vijf dagen is het kouder. Daaronder loopt het risico langzaam op, daarboven veel sneller.</p>
+  <figure><div id="c-curve" class="chart"></div>
+    <figcaption>Relatief risico op overlijden (over 21 dagen) ten opzichte van de optimale temperatuur. 1 = normaal, 1,2 = 20% meer sterfte. Grijs: hoe vaak elke temperatuur voorkomt.</figcaption></figure>
+  <p>Een hete dag is per dag gevaarlijker dan een koude dag. Maar warme dagen zijn zeldzaam, en koele dagen hebben we maanden achter elkaar. Daarom wint kou het ruim in aantallen.</p>
+  <p id="t-moderate"></p>
+
+  <details class="box">
+    <summary>Waarom 'toe te schrijven' en niet 'veroorzaakt'? <span class="tag">verdieping</span></summary>
+    <p>Dit is een ecologische analyse: hele bevolking, per dag. Het laat zien dat er op koude dagen meer mensen sterven dan je op grond van het seizoen en de trend zou verwachten. Het zegt niets over de doodsoorzaak van één persoon.</p>
+    <p>Een deel van die sterfte is ook 'vervroeging': iemand die erg ziek was, overlijdt een paar dagen eerder. Bij hitte zie je dat terug: vanaf ruim een week na een hete dag ligt de sterfte iets onder normaal. Bij kou zie ik dat nauwelijks.</p>
+  </details>
+
+  <h2>Elk jaar weer</h2>
+  <figure><div id="c-years" class="chart"></div>
+    <figcaption>Toe te schrijven sterfte per jaar, met 95%-betrouwbaarheidsinterval. Grijs gebied: covidjaren (wel berekend, niet gebruikt om het model te schatten).</figcaption></figure>
+  <p>Koudesterfte is opvallend stabiel: tussen de 4.200 en 7.900 per jaar. Hittesterfte springt op in hete zomers zoals 2006 en 2018 en komt dan boven de 1.200 uit. Sinds 2018 ligt hittesterfte de meeste jaren tussen de 850 en 1.100. Vóór 2015 kwam dat maar drie keer voor. Warmere zomers en een oudere bevolking liggen voor de hand als verklaring, maar dat heb ik niet apart getest.</p>
+
+  <h2>Is het niet gewoon griep?</h2>
+  <p>Dat is de logische tegenwerping. Griep en kou komen tegelijk. In een studie uit 1993 (Kunst e.a.) zakte de koudesterfte met een derde na correctie voor griep.</p>
+  <p>Ik heb daarom de wekelijkse griepcijfers toegevoegd: het aantal positieve griepmonsters in Nederland sinds 1996, uit de WHO-database FluNet (aangeleverd door RIVM en Nivel). Resultaat: de koudesterfte daalt niet. Ze gaat zelfs iets omhoog, van <span id="t-flu0"></span> naar <span id="t-flu1"></span> per jaar.</p>
+  <p>Dat komt doordat het model al rekening houdt met het seizoen. Griepgolven worden daardoor al grotendeels 'weggefilterd'. Alleen als ik die seizoenscorrectie bijna weghaal, maakt griepcorrectie verschil (−15%). Het oude cijfer van een derde ging dus over modellen met weinig seizoenscorrectie.</p>
+
+  <details class="box">
+    <summary>Hoe is griep in het model gezet? <span class="tag">verdieping</span></summary>
+    <p>Het aantal tests is na 2020 enorm gestegen, dus ruwe aantallen positieven zijn niet vergelijkbaar tussen jaren. Daarom is elk griepseizoen (juli–juni) geschaald naar zijn eigen piek: een getal tussen 0 en 1 dat aangeeft <i>wanneer</i> de griep er was. Het model krijgt per seizoen een eigen coëfficiënt en schat zelf <i>hoe zwaar</i> dat seizoen was (14-daags voortschrijdend gemiddelde, periode 1997–2025).</p>
+    <div class="tw"><table id="t-grid"></table></div>
+    <p>De uitkomst hangt meer af van de seizoenscorrectie dan van griep. Bij 4 en 10 vrijheidsgraden schuift de optimale temperatuur, waardoor kou en hitte anders verdeeld worden. De orde van grootte blijft: kou 4.000–9.000, hitte 600–1.100 per jaar. Niet meegenomen: RS-virus, corona, luchtvervuiling.</p>
+  </details>
+
+  <h2>Wie overlijdt er?</h2>
+  <p>Vooral 80-plussers. Bij hen is bijna 6% van alle sterfte toe te schrijven aan kou en 0,6% aan hitte. Onder de 65 zijn beide effecten klein en statistisch niet zeker.</p>
+
+  <h2>Helpt gassubsidie?</h2>
+  <p>Ongeveer 500.000 huishoudens leefden in 2025 in energiearmoede, zo'n 6% van alle huishoudens. Een deel daarvan stookt uit angst voor de rekening te weinig. Volgens het kabinet gaat het om ongeveer 119.000 huishoudens met een laag inkomen en een slecht geïsoleerde woning. Ze houden de thermostaat op 15 of 16 graden of zetten de verwarming soms helemaal niet aan.</p>
+  <p>Wat levert het op als je hen het gas betaalt om hun huis een paar graden warmer te stoken? Dat kan mijn model niet direct zeggen: het meet buitentemperatuur, niet de temperatuur binnen. Een ruwe schatting kan wel, met een paar aannames die je hieronder zelf kunt aanpassen.</p>
+
+  <div class="calc" id="calc">
+    <h3>Rekenhulp: gerichte gassubsidie</h3>
+    <label>Aantal huishoudens <span><input type="range" id="i-hh" min="50000" max="500000" step="1000" value="119000"> <output id="o-hh"></output></span></label>
+    <label>Graden warmer binnen <span><input type="range" id="i-deg" min="1" max="4" step="0.5" value="2.5"> <output id="o-deg"></output></span></label>
+    <label>Hoeveel kwetsbaarder dan gemiddeld <span><input type="range" id="i-mult" min="1" max="4" step="0.5" value="2.5"> <output id="o-mult"></output></span></label>
+    <label>Deel van hun koudesterfte te voorkomen <span><input type="range" id="i-frac" min="5" max="60" step="5" value="25"> <output id="o-frac"></output></span></label>
+    <label>Gewonnen levensjaren per voorkomen sterfgeval <span><input type="range" id="i-ly" min="0.5" max="8" step="0.5" value="3"> <output id="o-ly"></output></span></label>
+    <div class="res">
+      <div><span>Voorkomen doden per jaar</span><b id="r-d"></b></div>
+      <div><span>Kosten per jaar</span><b id="r-c"></b></div>
+      <div><span>Per voorkomen sterfgeval</span><b id="r-cd"></b></div>
+      <div><span>Per gewonnen levensjaar</span><b id="r-cl"></b></div>
+    </div>
+  </div>
+
+  <p>Met de middelste aannames voorkomt een gerichte regeling ongeveer <b id="t-mid-d"></b> sterfgevallen per jaar en kost ze ongeveer <b id="t-mid-c"></b>. De bandbreedte is groot: van <span id="t-lo"></span> tot <span id="t-hi"></span> doden.</p>
+
+  <div class="tw"><table id="t-scen"></table></div>
+
+  <p>Per gewonnen levensjaar is dat ruim boven wat de zorg normaal betaalt. Het Zorginstituut hanteert €20.000 tot €80.000 per gezond levensjaar, afhankelijk van de ernst van de ziekte. Puur op sterfte is gassubsidie dus een dure manier om levens te redden.</p>
+  <p>Maar sterfte is maar een deel van het verhaal. Kinderen in koude, vochtige huizen krijgen vaker astma. Ouderen krijgen vaker hart- en longklachten. En TNO vond dat de zorgkosten bij lage inkomens in slecht geïsoleerde woningen gemiddeld 5 procentpunt hoger liggen. Die winst zit niet in deze som. Een deel van het geld is bovendien een overdracht tussen burgers en geen verlies voor de samenleving.</p>
+  <p>Wat wel duidelijk is: <b>breed</b> subsidiëren werkt veel slechter. Ruim 40% van de Nederlanders is bang voor de energierekening. Als je een even groot deel van de huishoudens één graad extra betaalt, kost dat ongeveer <span id="t-broad"></span> per jaar. De meeste van die huishoudens hebben het al warm genoeg, dus de gezondheidswinst blijft vrijwel gelijk.</p>
+
+  <details class="box">
+    <summary>Hoe is de rekenhulp opgebouwd? <span class="tag">verdieping</span></summary>
+    <ul>
+      <li><b>Startpunt:</b> <span id="t-calc-base"></span> koudedoden per jaar (model met griepcorrectie, 1997–2025).</li>
+      <li><b>Aandeel van de groep:</b> 119.000 van ongeveer 8,4 miljoen huishoudens = 1,4%. Ik neem aan dat hun aandeel in de bevolking even groot is.</li>
+      <li><b>Kwetsbaarheid:</b> energiearme huishoudens zijn vaker oud, ziek en wonen kouder. In Engeland was de wintersterfte in de koudste kwart van de woningen bijna drie keer zo hoog als in de warmste kwart (Marmot Review, 2011). Ik gebruik 1,5 tot 3.</li>
+      <li><b>Te voorkomen deel:</b> een warmer huis haalt alleen het binnendeel van het kouderisico weg. Buiten blijft het koud. Engelse schattingen schrijven 10% van de extra wintersterfte toe aan energiearmoede en 21,5% aan koude woningen. Ik gebruik 10–50% van de koudesterfte van de doelgroep.</li>
+      <li><b>Gas:</b> 125 m³ per graad per jaar voor een gemiddeld huishouden (ANWB), à €1,35 per m³, plus 10% uitvoeringskosten. Kleine woningen gebruiken minder, slecht geïsoleerde woningen meer.</li>
+      <li><b>Levensjaren:</b> koudesterfte treft vooral ouderen met een kortere levensverwachting. Ik neem 3 jaar per voorkomen sterfgeval. Dit getal is onzeker.</li>
+    </ul>
+    <p>Dit is een orde-van-grootte-schatting op basis van literatuur, geen uitkomst van mijn eigen data. Er is geen Nederlands onderzoek dat direct meet hoeveel levens een warmer huis redt.</p>
+  </details>
+
+  <h2>Wat betekent dit?</h2>
+  <p>Hitte krijgt de aandacht, kou maakt de meeste slachtoffers. Dat zegt niet dat hitte onbelangrijk is: per dag is hitte gevaarlijker, en in de warme zomers van de laatste jaren lag de hittesterfte hoger. Maar wie levens wil redden in de winter, moet niet alleen naar vorst kijken. Het gaat om de vele dagen tussen 0 en 12 graden, om ouderen, en om huizen die te koud blijven omdat de rekening te hoog is.</p>
+  <p>Of gassubsidie daarvoor de beste weg is, is een politieke keuze. Op basis van sterfte alleen is het duur. Isolatie van slechte woningen pakt het probleem structureel aan, maar kost meer tijd en geld vooraf. Met de rekenhulp kun je zelf zien welke aannames het verschil maken.</p>
+
+  <details class="box">
+    <summary>Beperkingen <span class="tag">verdieping</span></summary>
+    <ul>
+      <li>Eén meetpunt (De Bilt) voor heel Nederland; ERA5-heranalyse in plaats van KNMI-stationsdata.</li>
+      <li>Geen correctie voor luchtvervuiling, luchtvochtigheid, RS-virus of corona.</li>
+      <li>Eén curve voor 31 jaar: aanpassing en een verschuivende optimale temperatuur zitten er niet in.</li>
+      <li>De optimale temperatuur ligt op een vlak stuk van de curve (14–19 °C) en is gevoelig voor modelkeuzes.</li>
+      <li>De gassubsidie-schatting leunt op Engels onderzoek en eigen aannames.</li>
+    </ul>
+  </details>
+
+  <h2>Bronnen</h2>
+  <div class="sources"><ol>
+    <li>CBS StatLine 70703ned (overledenen per dag) en 70895ned (per week en leeftijd).</li>
+    <li>Open-Meteo Historical Weather API, De Bilt.</li>
+    <li>WHO FluNet, Nederland (RIVM/Nivel).</li>
+    <li>Gasparrini A. e.a. (2015), Mortality risk attributable to high and low ambient temperature, <i>The Lancet</i>.</li>
+    <li>Gasparrini A. &amp; Leone M. (2014), Attributable risk from distributed lag models, <i>BMC Med Res Methodol</i>.</li>
+    <li>Kunst A.E. e.a. (1993), Outdoor air temperature and mortality in the Netherlands, <i>Am J Epidemiol</i>.</li>
+    <li><a href="https://www.cbs.nl/nl-nl/nieuws/2026/30/afname-energiearmoede-stagneert-in-2025" target="_blank">CBS/TNO (2026), Afname energiearmoede stagneert in 2025</a>.</li>
+    <li><a href="https://www.welingelichtekringen.nl/samenleving/wie-zuinig-stookt-valt-juist-buiten-het-noodfonds-energie" target="_blank">Welingelichte Kringen (2026), over de Kamerbrief: 119.000 huishoudens met onderconsumptie</a>.</li>
+    <li><a href="https://www.anwb.nl/kampioen/themadossier/energiebesparen-winter" target="_blank">ANWB Energiedashboard 2026</a> (angst voor de energierekening; 125 m³ gas per graad).</li>
+    <li><a href="https://www.anwb.nl/energie/wat-kost-een-kuub-gas" target="_blank">ANWB, gasprijs per m³ (2026)</a>.</li>
+    <li>Marmot Review Team (2011), <i>The Health Impacts of Cold Homes and Fuel Poverty</i>; <a href="https://post.parliament.uk/approved-work-winter-mortality/" target="_blank">UK POST, Winter mortality</a>.</li>
+    <li><a href="https://berthub.eu/tkconv/getraw/2026D03664" target="_blank">Zorginstituut, referentiewaarden kosteneffectiviteit</a>.</li>
+    <li><a href="https://rene-smit.com/van-correlatie-naar-causaliteit-hoe-temperatuur-de-sterfte-beinvloedt-mechanismen-lag-effecten-en-limieten-van-het-bewijs/" target="_blank">René Smit, Van correlatie naar causaliteit</a>.</li>
+  </ol></div>
+</article>
+
+<script>
+const version = "20261215-131500";
+const A = /*__DATA__*/null;
+
+const COLD = '#2563eb', HEAT = '#dc2626', GREY = '#6b7280';
+const nf0 = new Intl.NumberFormat('nl-NL', {maximumFractionDigits: 0});
+const nf1 = new Intl.NumberFormat('nl-NL', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const r100 = v => Math.round(v / 100) * 100;
+const eur = v => v >= 1e9 ? '€' + nf1.format(v / 1e9) + ' mld' : v >= 1e7 ? '€' + nf0.format(v / 1e6) + ' mln' : v >= 1e6 ? '€' + nf1.format(v / 1e6) + ' mln' : '€' + nf0.format(Math.round(v / 1e3)) + 'k';
+const CFG = {responsive: true, displaylogo: false, displayModeBar: false};
+const L = (x) => Object.assign({margin: {l: 50, r: 10, t: 10, b: 42}, font: {family: 'Lato, sans-serif', size: 12, color: '#1e2330'},
+  paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', legend: {orientation: 'h', y: 1.1, x: 0}, separators: ',.',
+  xaxis: {gridcolor: '#ebe8e2', zeroline: false}, yaxis: {gridcolor: '#ebe8e2', zeroline: false}}, x || {});
+
+const T = A.total;
+document.getElementById('k-cold').textContent = nf0.format(r100(T.cold_per_year));
+document.getElementById('k-heat').textContent = nf0.format(Math.round(T.heat_per_year / 10) * 10);
+document.getElementById('k-mmt').textContent = nf1.format(A.mmt) + ' °C';
+document.getElementById('t-mmt').textContent = nf0.format(A.mmt) + ' °C';
+const E = A.extreme;
+document.getElementById('t-moderate').innerHTML =
+  `Extreme kou, onder de ${nf1.format(A.pct.p2_5)} °C, is goed voor maar ${nf0.format(E.cold_extreme / (E.cold_extreme + E.cold_moderate) * 100)}% van de koudesterfte. ` +
+  `De rest, bijna ${nf0.format(Math.round(E.cold_moderate / 100) * 100)} doden per jaar, valt op gewone winterdagen. Bij hitte is het andersom: ruim de helft komt van de ${nf0.format(A.pct_hot_days)}% heetste dagen.`;
+
+// curve
+(function () {
+  const c = A.curve, i0 = c.t.findIndex(v => v >= A.mmt);
+  const seg = (s, e, col, fill) => [
+    {x: c.t.slice(s, e), y: c.hi.slice(s, e), mode: 'lines', line: {width: 0}, hoverinfo: 'skip', showlegend: false},
+    {x: c.t.slice(s, e), y: c.lo.slice(s, e), mode: 'lines', line: {width: 0}, fill: 'tonexty', fillcolor: fill, hoverinfo: 'skip', showlegend: false},
+    {x: c.t.slice(s, e), y: c.rr.slice(s, e), mode: 'lines', line: {color: col, width: 3}, showlegend: false, hovertemplate: '%{x:.1f} °C: %{y:.2f}<extra></extra>'}];
+  const b = A.bins;
+  Plotly.newPlot('c-curve', [...seg(0, i0 + 1, COLD, 'rgba(37,99,235,.15)'), ...seg(i0, c.t.length, HEAT, 'rgba(220,38,38,.15)'),
+    {x: b.map(v => v.t + .5), y: b.map(v => v.days), type: 'bar', yaxis: 'y2', marker: {color: 'rgba(107,114,128,.16)'}, hoverinfo: 'skip', showlegend: false, width: .9}],
+    L({xaxis: {title: 'Gemiddelde temperatuur per dag (°C)', gridcolor: '#ebe8e2', range: [-10, 28]},
+       yaxis: {title: 'Relatief risico', gridcolor: '#ebe8e2', range: [0.95, 1.5]},
+       yaxis2: {overlaying: 'y', showticklabels: false, showgrid: false, range: [0, Math.max(...b.map(v => v.days)) * 3.5]},
+       shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: {color: GREY, width: 1}}]}), CFG);
+})();
+
+// years
+(function () {
+  const y = A.years, x = y.map(v => v.key);
+  const tr = (k, col, n) => ({x, y: y.map(v => v[k]), type: 'bar', name: n, marker: {color: col},
+    error_y: {type: 'data', symmetric: false, array: y.map(v => v[k + '_hi'] - v[k]), arrayminus: y.map(v => v[k] - v[k + '_lo']), thickness: 1, width: 0, color: '#374151'},
+    hovertemplate: '%{x}: %{y:,.0f}<extra>' + n + '</extra>'});
+  Plotly.newPlot('c-years', [tr('cold', COLD, 'Kou'), tr('heat', HEAT, 'Hitte')], L({barmode: 'group', bargap: .2,
+    yaxis: {title: 'Doden per jaar', gridcolor: '#ebe8e2'}, xaxis: {dtick: 5},
+    shapes: [{type: 'rect', x0: 2019.5, x1: 2022.5, yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(107,114,128,.08)', line: {width: 0}}]}), CFG);
+})();
+
+// flu
+const F = A.flu;
+document.getElementById('t-flu0').textContent = nf0.format(r100(F.zonder.cold_per_year));
+document.getElementById('t-flu1').textContent = nf0.format(r100(F.met.cold_per_year));
+document.getElementById('t-grid').innerHTML = '<tr><th>Seizoenscorrectie</th><th>Kou zonder griep</th><th>Kou met griep</th><th>Hitte met griep</th></tr>' +
+  F.grid.map(g => `<tr><td>${g.df} df/jaar${g.df === 7 ? ' (hoofdmodel)' : ''}</td><td>${nf0.format(g.zonder.vrij.cold)}</td><td>${nf0.format(g.met.vrij.cold)}</td><td>${nf0.format(g.met.vrij.heat)}</td></tr>`).join('');
+
+// gas calculator
+const BASE = F.met.cold_per_year, HH_TOT = 503000 / 0.06, M3 = 125, PRICE = 1.35, ADMIN = 0.10;
+document.getElementById('t-calc-base').textContent = nf0.format(r100(BASE));
+function scen(hh, deg, mult, frac, ly) {
+  const d = BASE * (hh / HH_TOT) * mult * frac;
+  const c = hh * deg * M3 * PRICE * (1 + ADMIN);
+  return {d, c, cd: c / d, cl: c / d / ly};
+}
+const ids = ['hh', 'deg', 'mult', 'frac', 'ly'];
+function calc() {
+  const v = Object.fromEntries(ids.map(k => [k, +document.getElementById('i-' + k).value]));
+  document.getElementById('o-hh').textContent = nf0.format(v.hh);
+  document.getElementById('o-deg').textContent = nf1.format(v.deg) + ' °C';
+  document.getElementById('o-mult').textContent = nf1.format(v.mult) + '×';
+  document.getElementById('o-frac').textContent = v.frac + '%';
+  document.getElementById('o-ly').textContent = nf1.format(v.ly) + ' jaar';
+  const s = scen(v.hh, v.deg, v.mult, v.frac / 100, v.ly);
+  document.getElementById('r-d').textContent = nf0.format(s.d);
+  document.getElementById('r-c').textContent = eur(s.c);
+  document.getElementById('r-cd').textContent = eur(s.cd);
+  document.getElementById('r-cl').textContent = eur(s.cl);
+}
+ids.forEach(k => document.getElementById('i-' + k).addEventListener('input', calc));
+calc();
+const SC = [['Laag', 2, 1.5, .10], ['Midden', 2.5, 2.5, .25], ['Hoog', 3, 3, .50]].map(([n, deg, m, f]) => [n, deg, m, f, scen(119000, deg, m, f, 3)]);
+document.getElementById('t-scen').innerHTML = '<tr><th>Scenario</th><th>Graden warmer</th><th>Kwetsbaarheid</th><th>Te voorkomen</th><th>Doden/jaar</th><th>Kosten/jaar</th><th>Per levensjaar</th></tr>' +
+  SC.map(([n, deg, m, f, s]) => `<tr><td>${n}</td><td>${nf1.format(deg)}</td><td>${nf1.format(m)}×</td><td>${f * 100}%</td><td><b>${nf0.format(s.d)}</b></td><td>${eur(s.c)}</td><td>${eur(s.cl)}</td></tr>`).join('');
+document.getElementById('t-mid-d').textContent = nf0.format(Math.round(SC[1][4].d / 5) * 5);
+document.getElementById('t-mid-c').textContent = eur(SC[1][4].c) + ' per jaar';
+document.getElementById('t-lo').textContent = nf0.format(Math.round(SC[0][4].d / 5) * 5);
+document.getElementById('t-hi').textContent = nf0.format(Math.round(SC[2][4].d / 10) * 10);
+document.getElementById('t-broad').textContent = eur(0.41 * HH_TOT * M3 * PRICE * (1 + ADMIN));
+</script>
+</body>
+</html>

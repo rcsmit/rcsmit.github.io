@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<!-- version = "20261215-124500" -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sterfte door kou en hitte in Nederland</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&family=Montserrat:wght@500;700&display=swap');
+  :root {
+    --bg: #f5f6f8; --surface: #fff; --border: #e2e5ea;
+    --cold: #2563eb; --cold-l: #93b4f5; --heat: #dc2626; --heat-l: #f4a3a3;
+    --text: #1e2330; --muted: #6b7280; --radius: 8px;
+    --font-body: 'Lato','Segoe UI',sans-serif; --font-head: 'Montserrat','Segoe UI',sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-body); background: var(--bg); color: var(--text); line-height: 1.55; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 28px 20px 22px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { padding: 0; }
+  h1 { font-family: var(--font-head); font-size: 1.65rem; line-height: 1.25; }
+  h2 { font-family: var(--font-head); font-size: 1.15rem; margin-bottom: 6px; }
+  h3 { font-family: var(--font-head); font-size: .98rem; margin: 14px 0 4px; }
+  .sub { color: var(--muted); margin-top: 6px; max-width: 760px; }
+  a { color: var(--cold); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 22px 0 8px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi .lbl { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .val { font-family: var(--font-head); font-size: 1.7rem; font-weight: 700; margin-top: 2px; }
+  .kpi .ci { font-size: .82rem; color: var(--muted); }
+  .kpi.cold .val { color: var(--cold); } .kpi.heat .val { color: var(--heat); }
+  section.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 18px 10px; margin: 16px 0; }
+  .note { color: var(--muted); font-size: .88rem; margin-bottom: 8px; }
+  .chart { width: 100%; height: 420px; }
+  .chart.small { height: 340px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } .chart { height: 360px; } h1 { font-size: 1.35rem; } }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 6px 0 12px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-family: var(--font-head); font-weight: 500; font-size: .8rem; color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 8px; font-size: .9rem; }
+  select { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+  ul.lim { padding-left: 20px; margin: 6px 0 12px; } ul.lim li { margin: 4px 0; }
+  .c { color: var(--cold); font-weight: 700; } .h { color: var(--heat); font-weight: 700; }
+  footer { color: var(--muted); font-size: .82rem; padding: 20px 0 40px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Hoeveel mensen overlijden in Nederland door kou en door hitte?</h1>
+  <p class="sub">Daggemiddelde temperatuur De Bilt (Open-Meteo, zoals in <a href="https://rcsmit.github.io/weather" target="_blank">Weather Explorer</a>) gekoppeld aan de CBS-sterfte. Quasi-Poisson distributed lag non-linear model (DLNM). Achtergrond: <a href="https://rene-smit.com/van-correlatie-naar-causaliteit-hoe-temperatuur-de-sterfte-beinvloedt-mechanismen-lag-effecten-en-limieten-van-het-bewijs/" target="_blank">Van correlatie naar causaliteit</a>.</p>
+</div></header>
+
+<div class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <section class="card">
+    <h2>Temperatuur en sterfterisico</h2>
+    <p class="note" id="curve-note"></p>
+    <div id="ch-curve" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Toe te schrijven sterfte per jaar</h2>
+    <p class="note">Dagmodel 1995–2025 (CBS 70703ned). Foutbalken: 95%-betrouwbaarheidsinterval. <span id="y2026"></span></p>
+    <div class="controls">
+      <label>Weergave <select id="sel-year-mode">
+        <option value="n">Aantal doden</option>
+        <option value="pct">% van alle sterfte</option>
+      </select></label>
+    </div>
+    <div id="ch-years" class="chart"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Vertraagd effect (lag)</h2>
+      <p class="note" id="lag-note"></p>
+      <div id="ch-lag" class="chart small"></div>
+    </section>
+    <section class="card">
+      <h2>Per maand</h2>
+      <p class="note">Gemiddeld aantal toe te schrijven doden per jaar, naar maand van blootstelling.</p>
+      <div id="ch-month" class="chart small"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Matige kou doet het meeste werk</h2>
+    <p class="note">Toe te schrijven doden per jaar per graad daggemiddelde temperatuur (balk) en aantal dagen (lijn).</p>
+    <div id="ch-bins" class="chart small"></div>
+    <div class="tablewrap"><table id="tbl-ext"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Is het kou of griep?</h2>
+    <p class="note" id="flu-note"></p>
+    <div class="grid2">
+      <div id="ch-flu-curve" class="chart small"></div>
+      <div id="ch-flu-season" class="chart small"></div>
+    </div>
+    <h3>Seizoenscorrectie × griepcorrectie (1997–2025, doden per jaar)</h3>
+    <div class="tablewrap"><table id="tbl-flu"></table></div>
+    <p class="note">Griep: WHO FluNet, positieve influenzamonsters in Nederland per week (bron: RIVM/Nivel), per seizoen geschaald naar de piek. Model: F × seizoen, 14-daags gemiddelde. Rechts: risico bij de piek van elk seizoen, ten opzichte van geen griep, na correctie voor temperatuur en tijdtrend. Covid-seizoenen 2020/21 en 2021/22 ontbreken.</p>
+  </section>
+
+  <section class="card">
+    <h2>Per leeftijdsgroep</h2>
+    <p class="note">Weekmodel (CBS 70895ned, ISO-weken, lag 0–3 weken). Weektemperatuur dempt korte hittepieken, dus hitte valt hier lager uit dan in het dagmodel.</p>
+    <div class="grid2">
+      <div id="ch-age" class="chart small"></div>
+      <div id="ch-age-curve" class="chart small"></div>
+    </div>
+    <div class="tablewrap"><table id="tbl-age"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Verkenner per dag</h2>
+    <div class="controls">
+      <label>Jaar <select id="sel-year"></select></label>
+    </div>
+    <div id="ch-day" class="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>Gevoeligheid</h2>
+    <p class="note">Het aantal vrijheidsgraden per jaar voor de tijdspline bepaalt hoeveel van het seizoenspatroon (o.a. griepgolven) het model aan de tijdtrend geeft in plaats van aan temperatuur. De uitkomst is niet monotoon: bij 10 df/jaar zakt de MMT naar 15,1 °C, waardoor meer dagen als 'warm' tellen. De orde van grootte (kou ≈ 4.000–6.000, hitte ≈ 650–1.250 per jaar) blijft gelijk.</p>
+    <div class="tablewrap"><table id="tbl-sens"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Methode</h2>
+    <ul class="lim">
+      <li><b>Temperatuur:</b> <span id="m-temp"></span>.</li>
+      <li><b>Sterfte:</b> CBS StatLine 70703ned (per dag, 1995–2025) en 70895ned (per week en leeftijd, t/m <span id="m-last"></span>). CBS-weken die op de jaargrens zijn gesplitst zijn samengevoegd tot ISO-weken.</li>
+      <li><b>Model:</b> log E[sterfte<sub>t</sub>] = α + cb(T<sub>t</sub>, lag) + ns(tijd, 7 df/jaar) + dag van de week. Quasi-Poisson (dispersie <span id="m-disp"></span>).</li>
+      <li><b>Cross-basis:</b> natural spline voor temperatuur met knopen op P10, P50 en P90; natural spline voor lag 0–21 dagen met drie knopen op logschaal. Weekmodel: lag 0–3 weken.</li>
+      <li><b>MMT:</b> temperatuur met het laagste cumulatieve risico, gezocht tussen P1 en P99.</li>
+      <li><b>Toe te schrijven sterfte:</b> forward perspective (Gasparrini &amp; Leone 2014): AN<sub>t</sub> = (1 − e<sup>−β(T<sub>t</sub>)</sup>) × gemiddelde sterfte van dag t t/m t+21. Kou = dagen onder MMT, hitte = dagen boven MMT. 95%-interval uit 1000 Monte-Carlo-trekkingen van de coëfficiënten.</li>
+      <li><b>Griep:</b> WHO FluNet, positieve influenzamonsters per ISO-week (alle Nederlandse bronnen). Het testvolume stijgt sterk na 2020, dus elk seizoen (juli–juni) is geschaald naar zijn eigen piek (F tussen 0 en 1). In het model komt F × seizoen: het verloop komt uit de data, de zwaarte per seizoen schat het model. Periode 1997–2025.</li>
+      <li><b>Covid:</b> 1 maart 2020 – 30 juni 2022 niet gebruikt om het model te schatten. De toe te schrijven sterfte voor die jaren is wel berekend met de geschatte coëfficiënten.</li>
+    </ul>
+    <h3>Beperkingen</h3>
+    <ul class="lim">
+      <li>Eén meetpunt (De Bilt) voor heel Nederland; Open-Meteo is een heranalyse (ERA5) en geen KNMI-stationsmeting.</li>
+      <li>Griep is gecorrigeerd met laboratoriumuitslagen, niet met de Nivel-incidentie van griepachtige klachten (die reeks is niet openbaar). RS-virus, corona en andere luchtweginfecties zijn niet meegenomen, net als luchtvervuiling (ozon, fijnstof) en luchtvochtigheid.</li>
+      <li>Eén blootstelling-respons curve voor 31 jaar: aanpassing (airco, hitteplannen) en een verschuivende MMT zitten er niet in.</li>
+      <li>Ecologisch ontwerp: dit zegt iets over de bevolking, niet over de doodsoorzaak van een individu.</li>
+      <li>De grens MMT is gevoelig voor modelkeuzes (zie tabel Gevoeligheid). De curve is vlak tussen ongeveer 14 en 19 °C.</li>
+      <li>2026 (weekmodel) is gebaseerd op voorlopige CBS-cijfers.</li>
+    </ul>
+  </section>
+
+  <footer>Bronnen: CBS StatLine 70703ned en 70895ned · WHO FluNet · Open-Meteo Historical Weather API · Gasparrini A. et al., Lancet 2015 · Gasparrini &amp; Leone, BMC Med Res Methodol 2014.</footer>
+</div>
+
+<script>
+const version = "20261215-124500";
+const R = /*__RESULTS__*/null;
+
+const COLD = '#2563eb', COLD_L = 'rgba(37,99,235,.18)', HEAT = '#dc2626', HEAT_L = 'rgba(220,38,38,.18)', GREY = '#6b7280';
+const nf0 = new Intl.NumberFormat('nl-NL', {maximumFractionDigits: 0});
+const nf1 = new Intl.NumberFormat('nl-NL', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const nf2 = new Intl.NumberFormat('nl-NL', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const CFG = {responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d']};
+const baseLayout = (extra) => Object.assign({
+  margin: {l: 58, r: 16, t: 10, b: 46},
+  font: {family: 'Lato, Segoe UI, sans-serif', size: 12, color: '#1e2330'},
+  paper_bgcolor: '#fff', plot_bgcolor: '#fff',
+  legend: {orientation: 'h', y: 1.08, x: 0},
+  hoverlabel: {font: {family: 'Lato, sans-serif'}},
+  xaxis: {gridcolor: '#eef0f3', zeroline: false},
+  yaxis: {gridcolor: '#eef0f3', zeroline: false},
+}, extra || {});
+
+const D = R.daily, T = D.total;
+
+// ---------- KPIs
+document.getElementById('kpis').innerHTML = `
+  <div class="kpi cold"><div class="lbl">Kou · doden per jaar</div><div class="val">${nf0.format(T.cold_per_year)}</div>
+    <div class="ci">95%: ${nf0.format(T.cold_per_year_lo)} – ${nf0.format(T.cold_per_year_hi)} · ${nf1.format(T.cold_af)}% van alle sterfte<br>met griepcorrectie (1997–2025): ${nf0.format(R.flu.met.total.cold_per_year)}</div></div>
+  <div class="kpi heat"><div class="lbl">Hitte · doden per jaar</div><div class="val">${nf0.format(T.heat_per_year)}</div>
+    <div class="ci">95%: ${nf0.format(T.heat_per_year_lo)} – ${nf0.format(T.heat_per_year_hi)} · ${nf2.format(T.heat_af)}% van alle sterfte<br>met griepcorrectie (1997–2025): ${nf0.format(R.flu.met.total.heat_per_year)}</div></div>
+  <div class="kpi"><div class="lbl">Optimale temperatuur (MMT)</div><div class="val">${nf1.format(D.mmt)} °C</div>
+    <div class="ci">daggemiddelde · ${nf0.format(D.mmt_pct)}% van de dagen is kouder</div></div>
+  <div class="kpi"><div class="lbl">Verhouding kou : hitte</div><div class="val">${nf1.format(T.cold / T.heat)} : 1</div>
+    <div class="ci">${D.period}, ${nf0.format(T.deaths)} overledenen</div></div>`;
+
+// ---------- curve
+(function () {
+  const c = D.curve, p = D.pct;
+  document.getElementById('curve-note').innerHTML =
+    `Cumulatief relatief risico over lag 0–21 dagen, ten opzichte van de MMT (${nf1.format(D.mmt)} °C). ` +
+    `Bij P1 (${nf1.format(p.p1)} °C) en P99 (${nf1.format(p.p99)} °C):  RR ${nf2.format(c.rr[c.t.indexOf(Math.round(p.p1 * 10) / 10)] || NaN)} en ${nf2.format(c.rr[c.t.indexOf(Math.round(p.p99 * 10) / 10)] || NaN)}.`;
+  const i0 = c.t.findIndex(v => v >= D.mmt);
+  const sl = (a, s, e) => a.slice(s, e);
+  const parts = [[0, i0 + 1, COLD, COLD_L, 'Kou'], [i0, c.t.length, HEAT, HEAT_L, 'Hitte']];
+  const traces = [];
+  parts.forEach(([s, e, col, fill, name]) => {
+    traces.push({x: sl(c.t, s, e), y: sl(c.hi, s, e), mode: 'lines', line: {width: 0}, hoverinfo: 'skip', showlegend: false});
+    traces.push({x: sl(c.t, s, e), y: sl(c.lo, s, e), mode: 'lines', line: {width: 0}, fill: 'tonexty', fillcolor: fill, hoverinfo: 'skip', showlegend: false});
+    traces.push({x: sl(c.t, s, e), y: sl(c.rr, s, e), mode: 'lines', line: {color: col, width: 2.5}, name,
+      customdata: sl(c.lo, s, e).map((v, k) => [v, c.hi[s + k]]),
+      hovertemplate: '%{x:.1f} °C<br>RR %{y:.3f} (%{customdata[0]:.3f}–%{customdata[1]:.3f})<extra></extra>'});
+  });
+  const bins = D.bins;
+  traces.push({x: bins.map(b => b.t + 0.5), y: bins.map(b => b.days), type: 'bar', yaxis: 'y2', marker: {color: 'rgba(107,114,128,.18)'},
+    name: 'Aantal dagen', hovertemplate: '%{x:.0f} °C: %{y} dagen<extra></extra>', width: 0.9});
+  Plotly.newPlot('ch-curve', traces, baseLayout({
+    xaxis: {title: 'Daggemiddelde temperatuur De Bilt (°C)', gridcolor: '#eef0f3', zeroline: false},
+    yaxis: {title: 'Relatief risico', gridcolor: '#eef0f3', zeroline: false},
+    yaxis2: {overlaying: 'y', side: 'right', showgrid: false, showticklabels: false, range: [0, Math.max(...bins.map(b => b.days)) * 3.2]},
+    shapes: [{type: 'line', x0: D.mmt, x1: D.mmt, yref: 'paper', y0: 0, y1: 1, line: {color: GREY, dash: 'dot', width: 1}},
+             {type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: {color: GREY, width: 1}}],
+    annotations: [{x: D.mmt, yref: 'paper', y: 1, text: `MMT ${nf1.format(D.mmt)} °C`, showarrow: false, yanchor: 'bottom', font: {size: 11, color: GREY}}],
+  }), CFG);
+})();
+
+// ---------- years
+function drawYears() {
+  const mode = document.getElementById('sel-year-mode').value;
+  const ys = D.years, x = ys.map(y => y.key);
+  const f = (y, k) => mode === 'pct' ? y[k] / y.deaths * 100 : y[k];
+  const tr = [
+    {x, y: ys.map(y => f(y, 'cold')), type: 'bar', name: 'Kou', marker: {color: COLD},
+      error_y: {type: 'data', symmetric: false, array: ys.map(y => f(y, 'cold_hi') - f(y, 'cold')), arrayminus: ys.map(y => f(y, 'cold') - f(y, 'cold_lo')), color: '#1e3a8a', thickness: 1, width: 2},
+      hovertemplate: mode === 'pct' ? '%{x}: %{y:.2f}%<extra>Kou</extra>' : '%{x}: %{y:,.0f}<extra>Kou</extra>'},
+    {x, y: ys.map(y => f(y, 'heat')), type: 'bar', name: 'Hitte', marker: {color: HEAT},
+      error_y: {type: 'data', symmetric: false, array: ys.map(y => f(y, 'heat_hi') - f(y, 'heat')), arrayminus: ys.map(y => f(y, 'heat') - f(y, 'heat_lo')), color: '#7f1d1d', thickness: 1, width: 2},
+      hovertemplate: mode === 'pct' ? '%{x}: %{y:.2f}%<extra>Hitte</extra>' : '%{x}: %{y:,.0f}<extra>Hitte</extra>'},
+  ];
+  Plotly.react('ch-years', tr, baseLayout({
+    barmode: 'group', bargap: 0.25, separators: ',.',
+    yaxis: {title: mode === 'pct' ? '% van alle sterfte' : 'Toe te schrijven doden', gridcolor: '#eef0f3', zeroline: false},
+    xaxis: {dtick: 2, gridcolor: '#eef0f3'},
+    shapes: [{type: 'rect', x0: 2019.5, x1: 2022.5, yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(107,114,128,.08)', line: {width: 0}}],
+    annotations: [{x: 2021, yref: 'paper', y: 1, text: 'covid (niet geschat)', showarrow: false, yanchor: 'bottom', font: {size: 10, color: GREY}}],
+  }), CFG);
+}
+document.getElementById('sel-year-mode').addEventListener('change', drawYears);
+drawYears();
+(function () {
+  const w = R.weekly['Totaal'], y = w.years.find(v => v.key === 2026);
+  if (y) document.getElementById('y2026').innerHTML =
+    `2026 t/m ${w.last_week} (weekmodel, voorlopig): kou <span class="c">${nf0.format(y.cold)}</span>, hitte <span class="h">${nf0.format(y.heat)}</span>.`;
+})();
+
+// ---------- lag
+(function () {
+  const lc = D.lag_cold, lh = D.lag_heat;
+  document.getElementById('lag-note').innerHTML =
+    `Relatief risico per dag na blootstelling aan ${nf1.format(lc.t)} °C (P1, kou) en ${nf1.format(lh.t)} °C (P99, hitte). Hitte werkt direct (dag 0–3), kou piekt na 3–4 dagen en werkt weken door. Op dag 0 is kou licht 'beschermend' en na hitte zakt het risico na ~10 dagen iets onder 1: een klein oogsteffect.`;
+  const band = (o, col, fill, name) => [
+    {x: o.lag, y: o.hi, mode: 'lines', line: {width: 0}, hoverinfo: 'skip', showlegend: false},
+    {x: o.lag, y: o.lo, mode: 'lines', line: {width: 0}, fill: 'tonexty', fillcolor: fill, hoverinfo: 'skip', showlegend: false},
+    {x: o.lag, y: o.rr, mode: 'lines+markers', marker: {size: 4}, line: {color: col, width: 2}, name, hovertemplate: 'dag %{x}: RR %{y:.3f}<extra></extra>'}];
+  Plotly.newPlot('ch-lag', [...band(lc, COLD, COLD_L, `Kou ${nf1.format(lc.t)} °C`), ...band(lh, HEAT, HEAT_L, `Hitte ${nf1.format(lh.t)} °C`)],
+    baseLayout({xaxis: {title: 'Lag (dagen)', gridcolor: '#eef0f3'}, yaxis: {title: 'RR', gridcolor: '#eef0f3'},
+      shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: {color: GREY, width: 1}}]}), CFG);
+})();
+
+// ---------- month
+(function () {
+  const m = D.months, names = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  Plotly.newPlot('ch-month', [
+    {x: names, y: m.map(v => v.cold), type: 'bar', name: 'Kou', marker: {color: COLD}, hovertemplate: '%{x}: %{y:.0f}<extra>Kou</extra>'},
+    {x: names, y: m.map(v => v.heat), type: 'bar', name: 'Hitte', marker: {color: HEAT}, hovertemplate: '%{x}: %{y:.0f}<extra>Hitte</extra>'}],
+    baseLayout({barmode: 'stack', yaxis: {title: 'Doden per jaar', gridcolor: '#eef0f3'}}), CFG);
+})();
+
+// ---------- bins
+(function () {
+  const b = D.bins;
+  Plotly.newPlot('ch-bins', [
+    {x: b.map(v => v.t + 0.5), y: b.map(v => v.an), type: 'bar', marker: {color: b.map(v => v.t + 0.5 < D.mmt ? COLD : HEAT)},
+      name: 'Doden per jaar', hovertemplate: '%{x:.0f} °C: %{y:.0f} doden/jaar<extra></extra>', width: 0.9},
+    {x: b.map(v => v.t + 0.5), y: b.map(v => v.days / 31), yaxis: 'y2', mode: 'lines', line: {color: GREY, width: 1.5, dash: 'dot'},
+      name: 'Dagen per jaar', hovertemplate: '%{x:.0f} °C: %{y:.1f} dagen/jaar<extra></extra>'}],
+    baseLayout({xaxis: {title: 'Daggemiddelde temperatuur (°C)', gridcolor: '#eef0f3'},
+      yaxis: {title: 'Toe te schrijven doden per jaar', gridcolor: '#eef0f3'},
+      yaxis2: {title: 'Dagen per jaar', overlaying: 'y', side: 'right', showgrid: false}, margin: {l: 58, r: 60, t: 10, b: 46}}), CFG);
+  const e = D.extreme, p = D.pct;
+  document.getElementById('tbl-ext').innerHTML = `
+    <tr><th></th><th>Temperatuur</th><th>Doden per jaar</th><th>Aandeel</th></tr>
+    <tr><td class="c">Extreme kou</td><td>&lt; ${nf1.format(p.p2_5)} °C (P2,5)</td><td>${nf0.format(e.cold_extreme)}</td><td>${nf0.format(e.cold_extreme / (e.cold_extreme + e.cold_moderate) * 100)}% van kou</td></tr>
+    <tr><td class="c">Matige kou</td><td>${nf1.format(p.p2_5)} – ${nf1.format(D.mmt)} °C</td><td>${nf0.format(e.cold_moderate)}</td><td>${nf0.format(e.cold_moderate / (e.cold_extreme + e.cold_moderate) * 100)}% van kou</td></tr>
+    <tr><td class="h">Matige warmte</td><td>${nf1.format(D.mmt)} – ${nf1.format(p.p97_5)} °C</td><td>${nf0.format(e.heat_moderate)}</td><td>${nf0.format(e.heat_moderate / (e.heat_extreme + e.heat_moderate) * 100)}% van hitte</td></tr>
+    <tr><td class="h">Extreme hitte</td><td>&gt; ${nf1.format(p.p97_5)} °C (P97,5)</td><td>${nf0.format(e.heat_extreme)}</td><td>${nf0.format(e.heat_extreme / (e.heat_extreme + e.heat_moderate) * 100)}% van hitte</td></tr>`;
+})();
+
+// ---------- age
+(function () {
+  const ages = ['0-65', '65-80', '80+'], lbl = ['0–65', '65–80', '80+'], W = R.weekly;
+  const err = (k) => ({type: 'data', symmetric: false, array: ages.map(a => W[a].total[k + '_per_year_hi'] - W[a].total[k + '_per_year']),
+    arrayminus: ages.map(a => W[a].total[k + '_per_year'] - W[a].total[k + '_per_year_lo']), thickness: 1, width: 3, color: '#374151'});
+  Plotly.newPlot('ch-age', [
+    {x: lbl, y: ages.map(a => W[a].total.cold_per_year), type: 'bar', name: 'Kou', marker: {color: COLD}, error_y: err('cold'), hovertemplate: '%{x}: %{y:.0f}<extra>Kou</extra>'},
+    {x: lbl, y: ages.map(a => W[a].total.heat_per_year), type: 'bar', name: 'Hitte', marker: {color: HEAT}, error_y: err('heat'), hovertemplate: '%{x}: %{y:.0f}<extra>Hitte</extra>'}],
+    baseLayout({barmode: 'group', yaxis: {title: 'Doden per jaar', gridcolor: '#eef0f3'}}), CFG);
+  const cols = ['#93c5fd', '#3b82f6', '#1e3a8a'];
+  Plotly.newPlot('ch-age-curve', ages.map((a, i) => ({x: W[a].curve.t, y: W[a].curve.rr, mode: 'lines', name: lbl[i], line: {color: cols[i], width: 2},
+    hovertemplate: lbl[i] + ' · %{x:.1f} °C: RR %{y:.3f}<extra></extra>'})),
+    baseLayout({xaxis: {title: 'Weekgemiddelde temperatuur (°C)', gridcolor: '#eef0f3'}, yaxis: {title: 'RR (lag 0–3 weken)', gridcolor: '#eef0f3'},
+      shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: {color: GREY, width: 1}}]}), CFG);
+  const row = (name, t, mmt) => `<tr><td>${name}</td><td>${nf1.format(mmt)} °C</td>
+    <td class="c">${nf0.format(t.cold_per_year)}</td><td>${nf0.format(t.cold_per_year_lo)} – ${nf0.format(t.cold_per_year_hi)}</td><td>${nf1.format(t.cold_af)}%</td>
+    <td class="h">${nf0.format(t.heat_per_year)}</td><td>${nf0.format(t.heat_per_year_lo)} – ${nf0.format(t.heat_per_year_hi)}</td><td>${nf2.format(t.heat_af)}%</td></tr>`;
+  document.getElementById('tbl-age').innerHTML =
+    `<tr><th>Groep</th><th>MMT (week)</th><th>Kou/jaar</th><th>95%</th><th>% sterfte</th><th>Hitte/jaar</th><th>95%</th><th>% sterfte</th></tr>` +
+    ['Totaal', ...ages].map((a, i) => row(a === 'Totaal' ? 'Totaal (weekmodel)' : lbl[i - 1], W[a].total, W[a].mmt)).join('') +
+    row('Totaal (dagmodel)', T, D.mmt);
+})();
+
+// ---------- day explorer
+(function () {
+  const S = D.series, sel = document.getElementById('sel-year');
+  const years = [...new Set(S.date.map(d => d.slice(0, 4)))].reverse();
+  sel.innerHTML = years.map(y => `<option${y === '2003' ? ' selected' : ''}>${y}</option>`).join('');
+  function draw() {
+    const y = sel.value, idx = [];
+    S.date.forEach((d, i) => { if (d.startsWith(y)) idx.push(i); });
+    const x = idx.map(i => S.date[i]);
+    const an = idx.map(i => S.an[i]), t = idx.map(i => S.tmean[i]);
+    Plotly.react('ch-day', [
+      {x, y: idx.map(i => S.deaths[i]), mode: 'lines', name: 'Overledenen per dag', line: {color: '#9ca3af', width: 1}, hovertemplate: '%{x}: %{y}<extra>sterfte</extra>'},
+      {x, y: an, type: 'bar', name: 'Toe te schrijven (kou/hitte)', marker: {color: t.map(v => v < D.mmt ? COLD : HEAT)}, hovertemplate: '%{x}: %{y:.1f}<extra>toe te schrijven</extra>'},
+      {x, y: t, mode: 'lines', name: 'Temperatuur (°C)', yaxis: 'y2', line: {color: '#f59e0b', width: 1.5}, hovertemplate: '%{x}: %{y:.1f} °C<extra></extra>'}],
+      baseLayout({yaxis: {title: 'Doden per dag', gridcolor: '#eef0f3', rangemode: 'tozero'},
+        yaxis2: {title: '°C', overlaying: 'y', side: 'right', showgrid: false},
+        shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y2', y0: D.mmt, y1: D.mmt, line: {color: '#f59e0b', dash: 'dot', width: 1}}],
+        bargap: 0, margin: {l: 58, r: 50, t: 10, b: 46}}), CFG);
+  }
+  sel.addEventListener('change', draw);
+  draw();
+})();
+
+// ---------- sensitivity
+(function () {
+  const s = D.sensitivity;
+  document.getElementById('tbl-sens').innerHTML =
+    `<tr><th>Tijdspline</th><th>MMT</th><th>Kou/jaar</th><th>% sterfte</th><th>Hitte/jaar</th><th>% sterfte</th></tr>` +
+    Object.keys(s).map(k => `<tr><td>${k} df/jaar${k === '7' ? ' (hoofdmodel)' : ''}</td><td>${nf1.format(s[k].mmt)} °C</td>
+      <td class="c">${nf0.format(s[k].cold_per_year)}</td><td>${nf1.format(s[k].cold_af)}%</td>
+      <td class="h">${nf0.format(s[k].heat_per_year)}</td><td>${nf2.format(s[k].heat_af)}%</td></tr>`).join('');
+})();
+
+
+// ---------- flu
+(function () {
+  const F = R.flu, Z = F.zonder.total, M = F.met.total;
+  document.getElementById('flu-note').innerHTML =
+    `Zelfde dagmodel, nu ${F.period}, met en zonder griepactiviteit als extra variabele. ` +
+    `Kou: <span class="c">${nf0.format(Z.cold_per_year)}</span> → <span class="c">${nf0.format(M.cold_per_year)}</span> per jaar (95%: ${nf0.format(M.cold_per_year_lo)} – ${nf0.format(M.cold_per_year_hi)}). ` +
+    `Hitte: <span class="h">${nf0.format(Z.heat_per_year)}</span> → <span class="h">${nf0.format(M.heat_per_year)}</span>. ` +
+    `Met de gewone seizoenscorrectie (7 df/jaar) haalt de tijdspline griepgolven al grotendeels weg; extra griepcorrectie verlaagt de koudesterfte dan niet. ` +
+    `Alleen bij een zwakke seizoenscorrectie (2 df/jaar) zakt kou door griepcorrectie, van ${nf0.format(F.grid[0].zonder.vrij.cold)} naar ${nf0.format(F.grid[0].met.vrij.cold)}.`;
+  const c0 = F.zonder.curve, c1 = F.met.curve;
+  Plotly.newPlot('ch-flu-curve', [
+    {x: c1.t, y: c1.hi, mode: 'lines', line: {width: 0}, hoverinfo: 'skip', showlegend: false},
+    {x: c1.t, y: c1.lo, mode: 'lines', line: {width: 0}, fill: 'tonexty', fillcolor: 'rgba(30,58,138,.15)', hoverinfo: 'skip', showlegend: false},
+    {x: c0.t, y: c0.rr, mode: 'lines', name: 'Zonder griep', line: {color: '#9ca3af', width: 2, dash: 'dot'}, hovertemplate: '%{x:.1f} °C: RR %{y:.3f}<extra>zonder griep</extra>'},
+    {x: c1.t, y: c1.rr, mode: 'lines', name: 'Met griepcorrectie', line: {color: '#1e3a8a', width: 2.5}, hovertemplate: '%{x:.1f} °C: RR %{y:.3f}<extra>met griep</extra>'}],
+    baseLayout({xaxis: {title: 'Daggemiddelde temperatuur (°C)', gridcolor: '#eef0f3'}, yaxis: {title: 'Relatief risico', gridcolor: '#eef0f3'},
+      shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: {color: GREY, width: 1}}]}), CFG);
+  const S = F.seasons.filter(v => v.season !== '2025/26');
+  Plotly.newPlot('ch-flu-season', [{x: S.map(v => v.season), y: S.map(v => v.rr_peak), type: 'bar',
+    marker: {color: S.map(v => v.lo > 1 ? '#7c3aed' : '#c4b5fd')},
+    error_y: {type: 'data', symmetric: false, array: S.map(v => v.hi - v.rr_peak), arrayminus: S.map(v => v.rr_peak - v.lo), thickness: 1, width: 2, color: '#374151'},
+    customdata: S.map(v => v.an), hovertemplate: '%{x}: RR %{y:.2f} bij piek<br>~%{customdata:,.0f} doden (model)<extra></extra>', name: 'Griep'}],
+    baseLayout({separators: ',.', yaxis: {title: 'RR bij griep-piek', gridcolor: '#eef0f3', range: [0.7, 1.55]}, xaxis: {tickangle: -60, tickfont: {size: 10}},
+      shapes: [{type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: {color: GREY, width: 1}}], margin: {l: 58, r: 16, t: 10, b: 70}}), CFG);
+  document.getElementById('tbl-flu').innerHTML =
+    `<tr><th>Tijdspline</th><th>MMT zonder / met</th><th>Kou zonder</th><th>Kou met griep</th><th>Verschil</th><th>Hitte zonder</th><th>Hitte met griep</th></tr>` +
+    F.grid.map(g => `<tr><td>${g.df} df/jaar${g.df === 7 ? ' (hoofdmodel)' : ''}</td><td>${nf1.format(g.zonder.mmt)} / ${nf1.format(g.met.mmt)} °C</td>
+      <td class="c">${nf0.format(g.zonder.vrij.cold)}</td><td class="c">${nf0.format(g.met.vrij.cold)}</td>
+      <td>${g.met.vrij.cold >= g.zonder.vrij.cold ? '+' : ''}${nf0.format((g.met.vrij.cold / g.zonder.vrij.cold - 1) * 100)}%</td>
+      <td class="h">${nf0.format(g.zonder.vrij.heat)}</td><td class="h">${nf0.format(g.met.vrij.heat)}</td></tr>`).join('');
+})();
+
+// ---------- methods
+document.getElementById('m-temp').textContent = R.meta.temp_source;
+document.getElementById('m-last').textContent = R.weekly['Totaal'].last_week;
+document.getElementById('m-disp').textContent = nf2.format(D.dispersion);
+</script>
+</body>
+</html>
