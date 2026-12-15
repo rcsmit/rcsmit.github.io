@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js" defer></script>
-<!-- version = "20261215-133500" -->
+<!-- version = "20261215-141500" -->
 <style>
   :root{
     --bg:#10141f; --panel:#181e2d; --panel2:#20283b; --line:#2e3850;
@@ -69,6 +69,9 @@
   .tp{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:14px;color:var(--muted)}
   .tp button{width:36px;padding:6px 0;font-size:18px;line-height:1}
   .tp b{min-width:28px;text-align:center;color:var(--text)}
+  .tp.sh{margin-left:0}
+  .tp.sh b{min-width:64px}
+  .tp select{width:auto;padding:5px 6px}
   .tp #tpKey{color:var(--accent);font-weight:600;min-width:34px}
   @media (max-width:560px){.tp{margin-left:0;width:100%}}
   .sheet{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
@@ -238,6 +241,17 @@
     <button id="btnAbc">Download .abc</button>
     <button id="btnCho">Download ChordPro</button>
     <button id="btnSvg">Download SVG (layers)</button>
+    <span class="tp sh">Shift music
+      <button id="shLeft" aria-label="Move the music earlier">◀</button>
+      <b id="shVal">0</b>
+      <button id="shRight" aria-label="Move the music later">▶</button>
+      <select id="shStep" aria-label="Shift step">
+        <option value="16">1/16</option>
+        <option value="8" selected>1/8</option>
+        <option value="4">beat</option>
+        <option value="1">bar</option>
+      </select>
+    </span>
     <span class="tp">Transpose
       <button id="tpDown" aria-label="Transpose down a semitone">−</button>
       <b id="tpVal">0</b>
@@ -268,7 +282,7 @@
 </main>
 
 <script>
-const version = "20261215-133500";
+const version = "20261215-141500";
 /* ======================================================================
    CORE (no DOM) — MIDI parsing, analysis, ABC + ChordPro generation
    ====================================================================== */
@@ -1480,7 +1494,30 @@ const Core = (() => {
     return out.join("\n").replace(/\n{3,}/g, "\n\n");
   }
 
-  return { parseMidi, extractLyrics, melodyCandidates, analyze, toAbc, toChordPro, formString, lineBreaks, ALL_KEYS, GM };
+  /* move all music (notes, lyrics) by a number of ticks; bar lines stay */
+  function shiftMidi(midi, lyr, ticks) {
+    if (!ticks) return { midi, lyr };
+    const ts0 = midi.timeSigs.length ? midi.timeSigs[0] : { num: 4, den: 4 };
+    const barTicks = midi.division * 4 * ts0.num / ts0.den;
+    let minT = Infinity;
+    for (const n of midi.notes) minT = Math.min(minT, n.tick);
+    for (const t of lyr.tokens) minT = Math.min(minT, t.tick);
+    if (!isFinite(minT)) minT = 0;
+    let d = ticks;
+    if (minT + d < 0) d += Math.ceil(-(minT + d) / barTicks) * barTicks;   // keep everything after time 0
+    const sh = (t) => t + d;
+    const m2 = Object.assign({}, midi, {
+      notes: midi.notes.map(n => Object.assign({}, n, { tick: sh(n.tick), end: sh(n.end) })),
+      texts: midi.texts.map(t => Object.assign({}, t, { tick: sh(t.tick) })),
+      timeSigs: midi.timeSigs.map((t, i) => i === 0 ? t : Object.assign({}, t, { tick: Math.max(0, sh(t.tick)) })),
+      tempos: midi.tempos.map((t, i) => i === 0 ? t : Object.assign({}, t, { tick: Math.max(0, sh(t.tick)) })),
+      endTick: midi.endTick + Math.max(0, d),
+    });
+    const l2 = Object.assign({}, lyr, { tokens: lyr.tokens.map(t => Object.assign({}, t, { tick: sh(t.tick) })) });
+    return { midi: m2, lyr: l2, applied: d };
+  }
+
+  return { parseMidi, extractLyrics, melodyCandidates, analyze, shiftMidi, toAbc, toChordPro, formString, lineBreaks, ALL_KEYS, GM };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -1491,6 +1528,7 @@ if (typeof module !== "undefined") module.exports = Core;
    ====================================================================== */
 (() => {
   const $ = (id) => document.getElementById(id);
+  let midiOrig = null, lyrOrig = null, shiftUnits = 0;
   let midi = null, lyr = null, cands = [], fileBase = "leadsheet", abcText = "", choText = "", visualObj = null, A = null;
   let synthControl = null, sheetText = "";
 
@@ -1509,14 +1547,17 @@ if (typeof module !== "undefined") module.exports = Core;
     const r = new FileReader();
     r.onload = () => {
       try {
-        midi = Core.parseMidi(r.result);
-        lyr = Core.extractLyrics(midi);
+        midiOrig = Core.parseMidi(r.result);
+        lyrOrig = Core.extractLyrics(midiOrig);
+        shiftUnits = 0;
+        midi = midiOrig; lyr = lyrOrig;
         cands = Core.melodyCandidates(midi, lyr.tokens);
         if (!cands.length) throw new Error("No melodic notes found in this file.");
         fileBase = f.name.replace(/\.[^.]+$/, "") || "leadsheet";
         $("optMelody").innerHTML = cands.map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`).join("");
         $("soloList").innerHTML = "";
         sheetText = ""; $("sheetState").textContent = "";
+        $("shVal").textContent = "0";
         const guessTitle = lyr.title || (midi.trackNames[0] && midi.format === 1 ? midi.trackNames[0] : "") || fileBase.replace(/[_-]+/g, " ");
         $("optTitle").value = guessTitle;
         $("optArtist").value = lyr.artist || "";
@@ -1999,6 +2040,31 @@ if (typeof module !== "undefined") module.exports = Core;
     regenerate();
   };
   $("tpDown").addEventListener("click", () => tpSet(-1));
+  /* shift in 1/16 units */
+  function shiftLabel(u) {
+    if (!u) return "0";
+    const sign = u > 0 ? "+" : "−", a = Math.abs(u);
+    const beats = a / 4;
+    return sign + (a % 4 === 0 ? `${beats} beat${beats > 1 ? "s" : ""}` : a % 2 === 0 ? `${a / 2}/8` : `${a}/16`);
+  }
+  function applyShift() {
+    if (!midiOrig) return;
+    const keepMel = $("optMelody").value;
+    const r = Core.shiftMidi(midiOrig, lyrOrig, shiftUnits * midiOrig.division / 4);
+    midi = r.midi; lyr = r.lyr;
+    cands = Core.melodyCandidates(midi, lyr.tokens);
+    $("optMelody").innerHTML = cands.map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`).join("");
+    if (cands.some(c => c.key === keepMel)) $("optMelody").value = keepMel;
+    $("shVal").textContent = shiftLabel(shiftUnits);
+    regenerate();
+  }
+  const shStepUnits = () => {
+    const v = $("shStep").value;
+    if (v === "1") { const ts = midiOrig && midiOrig.timeSigs[0]; return ts ? Math.round(16 * ts.num / ts.den) : 16; }
+    return 16 / parseInt(v, 10);
+  };
+  $("shLeft").addEventListener("click", () => { shiftUnits -= shStepUnits(); applyShift(); });
+  $("shRight").addEventListener("click", () => { shiftUnits += shStepUnits(); applyShift(); });
   $("tpUp").addEventListener("click", () => tpSet(1));
 })();
 </script>
