@@ -1,4 +1,4 @@
-/* version = "20261212-112800"
+/* version = "20261215-232230"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -19,6 +19,7 @@
    # version : 20261208-011500 - _all: favourite mark (💛) for places with a ticked "favourite" column in the data tab
    # version : 20261211-160800 - New city block "kohphangan" (tabs M_KPG / L_KPG)
    # version : 20261212-112800 - New block "kp_d": Daniella Noor's Conscious Guide map (tabs M_KP_DANI / L_KP_DANI)
+   # version : 20261215-232230 - chiangmai: edgeHints on (arrows with a count at the map edges for places out of view)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -639,6 +640,7 @@ window.CITYMAP_CITIES = {
     center: [18.7883, 98.9853],                 // [lat, lon]
     zoom: 13,
     listPosition: "right",
+    edgeHints: true,                            // arrows with a count at the map edges for places outside the view; click to zoom out to them
     // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
     sheet: {
       id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
