@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js" defer></script>
-<!-- version = "20261215-141500" -->
+<!-- version = "20261215-142500" -->
 <style>
   :root{
     --bg:#10141f; --panel:#181e2d; --panel2:#20283b; --line:#2e3850;
@@ -89,6 +89,19 @@
   }
   .hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
   .hidden{display:none!important}
+  .busy{position:fixed;inset:0;z-index:50;background:rgba(10,13,22,.55);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px)}
+  .busy.soft{background:transparent;backdrop-filter:none;align-items:flex-start;justify-content:flex-end;pointer-events:none}
+  .busycard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;width:min(360px,100%);box-shadow:0 10px 30px rgba(0,0,0,.45);display:grid;grid-template-columns:auto 1fr;gap:12px 14px;align-items:center}
+  .busy.soft .busycard{width:260px;padding:10px 14px;margin-top:10px}
+  .busytxt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .busytxt b{font-size:15px}
+  .busytxt small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pbar{grid-column:1 / -1;height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+  .pbar div{height:100%;width:0;background:var(--accent);transition:width .2s ease}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}.pbar div{transition:none}}
+  @media print{.busy{display:none!important}}
   @media print{
     body{background:#fff}
     header,.drop,.panel,.bar,.tabs,#audio,.hint,.noprint{display:none!important}
@@ -104,6 +117,13 @@
 </style>
 </head>
 <body>
+<div id="busy" class="busy hidden" role="status" aria-live="polite">
+  <div class="busycard">
+    <div class="spin" aria-hidden="true"></div>
+    <div class="busytxt"><b id="busyStep">Working…</b><small id="busyFile"></small></div>
+    <div class="pbar"><div id="busyBar"></div></div>
+  </div>
+</div>
 <header>
   <h1>midi2fake <span>·</span> MIDI / Karaoke → Leadsheet</h1>
   <p>Drop a .mid or .kar file. You get the melody with chord symbols above and lyrics below. Repeated sections are printed once.</p>
@@ -282,7 +302,7 @@
 </main>
 
 <script>
-const version = "20261215-141500";
+const version = "20261215-142500";
 /* ======================================================================
    CORE (no DOM) — MIDI parsing, analysis, ABC + ChordPro generation
    ====================================================================== */
@@ -1545,7 +1565,13 @@ if (typeof module !== "undefined") module.exports = Core;
 
   function loadFile(f) {
     const r = new FileReader();
-    r.onload = () => {
+    loadingFile = true;
+    busy.show("Reading file…", 3, { file: f.name });
+    r.onprogress = (e) => { if (e.lengthComputable) busy.show("Reading file…", 3 + 12 * e.loaded / e.total); };
+    r.onerror = () => { loadingFile = false; busy.hide(); showError("Could not read this file."); };
+    r.onload = async () => {
+      busy.show("Reading notes and lyrics…", 18);
+      await nextFrame();
       try {
         midiOrig = Core.parseMidi(r.result);
         lyrOrig = Core.extractLyrics(midiOrig);
@@ -1565,8 +1591,9 @@ if (typeof module !== "undefined") module.exports = Core;
         $("optTranspose").value = 0;
         ["controls", "actions", "tabs"].forEach(id => $(id).classList.remove("hidden"));
         drop.querySelector("strong").textContent = f.name;
-        regenerate();
+        await regenerate();
       } catch (err) {
+        loadingFile = false; busy.hide();
         showError(err.message || String(err));
       }
     };
@@ -1588,29 +1615,63 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   function meta() { return { title: $("optTitle").value.trim(), artist: $("optArtist").value.trim(), barsPerLine: $("optBars").value === "auto" ? "auto" : (parseInt($("optBars").value, 10) || 4), barNumbers: $("optBarNums").checked }; }
 
-  function regenerate() {
+  /* ---------- progress indicator ---------- */
+  const busy = (() => {
+    let timer = null;
+    const el = $("busy");
+    return {
+      show(step, pct, opt = {}) {
+        $("busyStep").textContent = step;
+        if (opt.file !== undefined) $("busyFile").textContent = opt.file;
+        $("busyBar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+        if (!el.classList.contains("hidden")) return;
+        el.classList.toggle("soft", !!opt.soft);
+        clearTimeout(timer);
+        if (opt.delay) timer = setTimeout(() => el.classList.remove("hidden"), opt.delay);
+        else el.classList.remove("hidden");
+      },
+      hide() { clearTimeout(timer); el.classList.add("hidden"); $("busyBar").style.width = "0%"; },
+    };
+  })();
+  const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  let genId = 0, loadingFile = false;
+
+  async function regenerate() {
     if (!midi) return;
+    const id = ++genId;
+    const soft = !loadingFile;
+    const step = async (txt, pct) => {
+      busy.show(txt, pct, soft ? { soft: true, delay: 250 } : {});
+      await nextFrame();
+      return id === genId;            // false: a newer update has started, stop this one
+    };
     try {
+      if (!await step("Analysing melody, chords and repeats…", loadingFile ? 30 : 10)) return;
       A = Core.analyze(midi, lyr, opts());
       const m = meta();
       const mode = $("optPages").value;
       curStaffW = Math.round(STAFFW / (parseFloat($("optSize").value) || 1));
       const fixed = m.barsPerLine !== "auto";
       const variants = [];
+      if (!await step("Choosing line breaks…", 45)) return;
       if (fixed) {
         if (mode === "auto") variants.push({ barsPerLine: m.barsPerLine });
         else for (let b = m.barsPerLine; b <= 8; b++) variants.push({ barsPerLine: b });
       } else {
-        const base = autoBreaks(A, m);
+        const base = await autoBreaks(A, m, async (k, n) => step("Choosing line breaks…", 45 + 20 * k / n));
+        if (id !== genId) return;
         variants.push({ breakAt: base.breaks, f: base.f });
         if (mode !== "auto") for (const k of [1.25, 1.5, 1.8, 2.2, 2.7, 3.3]) variants.push({ breakAt: Core.lineBreaks(A, curStaffW * base.f * k), f: base.f * k });
       }
       let best = null;
-      for (const v of variants) {
+      for (let vi = 0; vi < variants.length; vi++) {
+        const v = variants[vi];
+        if (variants.length > 1 && !await step(`Fitting pages… ${vi + 1} / ${variants.length}`, 65 + 25 * vi / variants.length)) return;
         const txt = Core.toAbc(A, Object.assign({}, m, v));
         const res = layoutPages(txt, true);
         if (!best || res.eff > best.eff + 0.01) best = { txt, v, eff: res.eff };
       }
+      if (!await step("Drawing the sheet…", 92)) return;
       abcText = best.txt;
       fitInfo = { bpl: best.v.barsPerLine || 0, eff: best.eff, lines: splitAbc(abcText).systems.length, bars: A.barData.length };
       choText = Core.toChordPro(A, Object.assign({}, m, { barsPerLine: best.v.barsPerLine || 4 }));
@@ -1618,9 +1679,12 @@ if (typeof module !== "undefined") module.exports = Core;
       render(abcText);
       renderChordPro(choText);
       showInfo();
+      busy.show("Done", 100);
     } catch (err) {
       console.error(err);
       showError(err.message || String(err));
+    } finally {
+      if (id === genId) { loadingFile = false; busy.hide(); }
     }
   }
 
@@ -1759,17 +1823,19 @@ if (typeof module !== "undefined") module.exports = Core;
     if (!W) { const vb = (svg.getAttribute("viewBox") || "").split(/[ ,]+/).map(Number); W = vb[2]; }
     return W;
   }
-  function autoBreaks(A, m) {
+  async function autoBreaks(A, m, progress) {
     if (typeof ABCJS === "undefined") return { breaks: Core.lineBreaks(A, curStaffW), f: 1 };
+    let k = 0; const tick = async () => { if (progress) await progress(++k, 9); };
     const tryF = (f) => {
       const breaks = Core.lineBreaks(A, curStaffW * f);
       const W = measureWidth(Core.toAbc(A, Object.assign({}, m, { breakAt: breaks })));
       return { breaks, f, eff: Math.min(1, (curStaffW + 8) / W) };
     };
     let cur = tryF(1);
-    for (let it = 0; it < 5 && cur.eff < 0.97; it++) cur = tryF(cur.f * Math.max(0.6, cur.eff * 0.97));   // estimates too optimistic: shrink
+    for (let it = 0; it < 5 && cur.eff < 0.97; it++) { await tick(); cur = tryF(cur.f * Math.max(0.6, cur.eff * 0.97)); }   // estimates too optimistic: shrink
     if (cur.eff < 0.97) return cur;
     for (let it = 0; it < 3; it++) {                                                                 // estimates too careful: grow
+      await tick();
       const nx = tryF(cur.f * 1.15);
       if (nx.eff >= 0.97) cur = nx; else break;
     }
