@@ -29,6 +29,6 @@
 - Deliver complete, working code: no placeholders, no "rest stays the same".
 - Check for console errors before finishing.
 - New pages, tools and projects: add one small, unobtrusive link with the word `Legal` (footer, info box or about section).
-  - Own tools and pages (for visitors): `Legal` → `https://rcsmit.github.io/legal/#visitors`
+  - Own tools and pages (for visitors): `Legal` → `https://rcsmit.github.io/legal/` (opens the visitor page by default)
   - Client projects (work made for a client): `Legal` → `https://rcsmit.github.io/legal/#terms`
   - Do not add this link to existing pages unless asked (it can break their layout).

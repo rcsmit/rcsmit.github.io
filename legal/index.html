@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version = "20261216-021400"
+<!-- version = "20261216-021600"
      # version : 20261112-104500 - Terms + privacy, NL/EN
      # version : 20261203-225000 - Terms point 4 (usage rights / copyright) and point 9 changed; change notice at the bottom
      # version : 20261216-014000 - Third document: website visitors (privacy + terms of use), NL/EN; client privacy point 4 moved there
@@ -7,7 +7,8 @@
      # version : 20261216-015900 - Default language follows the browser language (Dutch browser: NL, otherwise EN); saved choice still wins
      # version : 20261216-020600 - Client documents cover all work (websites, tools, (graphic) design, data analysis, consultancy), not only websites
      # version : 20261216-021000 - Client terms: confidentiality (new point 10), payment 50% upfront / 50% within 14 days, rights final only after 100% payment, coaching in scope; change notice 16 Dec
-     # version : 20261216-021400 - Both privacy statements: point 10 "Toepasselijk recht" (AVG/GDPR + Dutch law, Autoriteit Persoonsgegevens) -->
+     # version : 20261216-021400 - Both privacy statements: point 10 "Toepasselijk recht" (AVG/GDPR + Dutch law, Autoriteit Persoonsgegevens)
+     # version : 20261216-021600 - /legal without hash always opens Visitors > Terms of use, with a clean URL; document choice no longer stored -->
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
@@ -971,7 +972,7 @@ a { color: var(--sidebar-accent); }
 </div>
 
 <script>
-const version = "20261216-021400";
+const version = "20261216-021600";
 
 const langBtns = document.querySelectorAll('.lang-btn');
 const audBtns = document.querySelectorAll('.aud-btn');
@@ -1014,14 +1015,15 @@ function docFromHash() {
   return DOCS.includes(d) ? d : null;
 }
 
-// Start state: URL hash wins, then saved choice, then defaults
+// Start state: URL hash, otherwise the default document
 // Default language: Dutch browser -> NL, otherwise EN. A saved choice wins.
 function browserLang() {
   const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
   return list.some(l => String(l).toLowerCase().startsWith('nl')) ? 'nl' : 'en';
 }
 let currentLang = readStore('site-language', ['nl', 'en'], browserLang());
-let currentDoc = docFromHash() || readStore('site-document', DOCS, 'terms');
+// No hash: always open Visitors > Terms of use (clients use #terms / #privacy)
+let currentDoc = docFromHash() || 'visitors-terms';
 
 const audOf = doc => doc.startsWith('visitors') ? 'visitors' : 'clients';
 const subOf = doc => doc.endsWith('privacy') ? 'privacy' : 'terms';
@@ -1029,8 +1031,8 @@ const makeDoc = (aud, sub) => aud === 'visitors' ? 'visitors-' + sub : sub;
 
 function setDoc(doc) {
   currentDoc = doc;
-  writeStore('site-document', currentDoc);
-  history.replaceState(null, '', '#' + currentDoc);
+  // Visitors > Terms of use is the default: keep the URL clean (no hash)
+  history.replaceState(null, '', location.pathname + location.search + (doc === 'visitors-terms' ? '' : '#' + doc));
   render();
 }
 
