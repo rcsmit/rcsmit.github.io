@@ -149,8 +149,9 @@
    #                             "Favourites only" ticked. ?fav=0 opens it with all places; ?layer= still picks layers.
    #                             No favourites in the data: the layer settings (defaultLayers / visible_default) apply
    # version : 20261216-015137 - Info popup: links to Terms and Privacy (rcsmit.github.io/legal)
+   # version : 20261216-015437 - Info popup: Terms/Privacy links go to the visitors documents (#visitors-terms, #visitors-privacy)
    ========================================================================= */
-const version = "20261216-015137";
+const version = "20261216-015437";
 
 (function () {
   'use strict';
@@ -230,8 +231,8 @@ const version = "20261216-015137";
         { label: 'Portfolio', text: 'rcsmit.github.io', url: 'https://rcsmit.github.io/' },
         { label: 'LinkedIn', text: 'linkedin.com/in/rcsmit', url: 'https://www.linkedin.com/in/rcsmit' },
         { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' },
-        { label: 'Terms', text: 'Terms', url: 'https://rcsmit.github.io/legal/#terms' },
-        { label: 'Privacy', text: 'Privacy', url: 'https://rcsmit.github.io/legal/#privacy' }
+        { label: 'Terms', text: 'Terms', url: 'https://rcsmit.github.io/legal/#visitors-terms' },
+        { label: 'Privacy', text: 'Privacy', url: 'https://rcsmit.github.io/legal/#visitors-privacy' }
       ],
       close: 'Close'
     },
