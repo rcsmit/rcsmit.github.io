@@ -1,0 +1,79 @@
+# koudte_sterfte/scripts
+
+version = "20261215-134000"
+
+This folder contains the scripts and templates that make all pages in `koudte_sterfte/`.
+
+## 1. Files
+
+| File | Type | Function |
+|---|---|---|
+| `temp_mortality.py` | Python | Downloads the data, fits the models, writes `data/results.json` and makes `index.html` (dashboard). |
+| `build_article.py` | Python | Makes `artikel.html` and `rekenhulp.html` from `results.json`. |
+| `make_copypaste.py` | Python | Makes `kopieren.html` (copy page for WordPress) and the two chart images (PNG). |
+| `template.html` | HTML template | Layout of the dashboard. `temp_mortality.py` puts the results into it. |
+| `article_template.html` | HTML template | Text and layout of the article. |
+| `rekenhulp_template.html` | HTML template | Layout and formulas of the gas subsidy calculator. |
+
+## 2. Order of the steps
+
+The scripts use the output of the previous script. Run them in this order.
+
+1. `temp_mortality.py` → `data/results.json`, `index.html`
+2. `build_article.py` → `artikel.html`, `rekenhulp.html`
+3. `make_copypaste.py` → `kopieren.html`, `kou-hitte-curve.png`, `kou-hitte-per-jaar.png`
+
+## 3. Commands
+
+Open a terminal in the folder `koudte_sterfte` (one level above this folder). Then run:
+
+```
+python scripts/temp_mortality.py --data data --out data/results.json --template scripts/template.html --html index.html
+python scripts/build_article.py data/results.json scripts/article_template.html artikel.html scripts/rekenhulp_template.html rekenhulp.html
+python scripts/make_copypaste.py artikel.html .
+```
+
+Run time: approximately 30 seconds for step 1 on a normal computer.
+
+## 4. Requirements
+
+- Python 3.11 or higher
+- `numpy`, `pandas`, `statsmodels`, `patsy` (step 1)
+- `beautifulsoup4`, `playwright` with Chromium (step 3)
+
+```
+pip install numpy pandas statsmodels patsy beautifulsoup4 playwright
+python -m playwright install chromium
+```
+
+## 5. temp_mortality.py in short
+
+1. The script reads the cached files in `data/`. If a file is missing, the script downloads it.
+2. The script fits a daily quasi-Poisson DLNM (lag 0–21 days) for 1995–2025.
+3. The script calculates the minimum mortality temperature (MMT) and the deaths attributable to cold and heat.
+4. The script repeats the model with 4 and 10 df per year (sensitivity).
+5. The script fits the model with and without influenza correction for 1997–2025.
+6. The script fits a weekly model (lag 0–3 weeks) per age group.
+7. The script writes all results to `results.json` and puts them into the dashboard.
+
+## 6. Change the text of the article
+
+1. Edit `article_template.html`.
+2. Run step 2 and step 3 again.
+
+CAUTION: `make_copypaste.py` searches for some sentences in the article. If you change the sentence "met een paar aannames die je hieronder zelf kunt aanpassen.", the script stops with an error. Change the sentence in `make_copypaste.py` too.
+
+CAUTION: Do not change the placeholders `/*__RESULTS__*/null`, `/*__DATA__*/null` and `/*__BASE__*/0` in the templates. The scripts replace them with the data.
+
+## 7. Change the gas subsidy assumptions
+
+The fixed values are in `rekenhulp_template.html` and in `article_template.html`:
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `HH_TOT` | 503,000 / 0.06 | Total number of households (8.4 million) |
+| `M3` | 125 | m³ gas per degree per year |
+| `PRICE` | 1.35 | Gas price per m³ (article) |
+| `ADMIN` | 0.10 | Administration costs (10%) |
+
+Change the value in both files. Then run step 2 and step 3 again.

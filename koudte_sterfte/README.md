@@ -1,10 +1,12 @@
 # koudte_sterfte
 
-version = "20261215-140500"
+version = "20261215-134000"
 
 Mortality from cold and heat in the Netherlands. The analysis uses CBS deaths, Open-Meteo temperature and WHO FluNet influenza data.
 
 Online: https://rcsmit.github.io/koudte_sterfte/
+
+Code: [`scripts/temp_mortality.py`](scripts/temp_mortality.py) (analysis and dashboard).
 
 ## 1. Contents
 
@@ -17,8 +19,8 @@ Online: https://rcsmit.github.io/koudte_sterfte/
 | `kou-hitte-curve.png` | Chart: relative mortality risk per daily mean temperature. |
 | `kou-hitte-per-jaar.png` | Chart: deaths from cold and heat per year. |
 | `favicon.ico` | Favicon. |
-| `data/` | Downloaded source data and `results.json`. |
-| `scripts/` | Python scripts and HTML templates. |
+| `data/` | Downloaded source data and `results.json`. See [`data/README.md`](data/README.md). |
+| `scripts/` | Python scripts and HTML templates. See [`scripts/README.md`](scripts/README.md). |
 
 ## 2. Data sources
 
