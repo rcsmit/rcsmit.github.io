@@ -1,4 +1,4 @@
-<!-- version = "20261212-110500" -->
+<!-- version = "20261215-131629" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -58,6 +58,22 @@ The script tag `../citymap/citymap.js` operates only if `citymap/` and the city 
 Share the sheet with the setting **Anyone with the link → Viewer**.
 
 > ⚠ **WARNING: The sheet is public.** The address of the sheet is in the code of the map (`config.js`). All persons can see this code in their browser. Thus, all persons can open the sheet. They can read, copy and use **all** data in the sheet. This includes all tabs and all columns, also the columns and tabs that the map does not use (for example a `…_posts` tab). They cannot change the data. **Do not put private data in this sheet.** Do not put personal telephone numbers, e-mail addresses, passwords or private notes in the sheet.
+
+### Private sheet with AWS Lambda (optional)
+
+You can keep the sheet **Restricted** (not public). Then an AWS Lambda function reads the sheet with a Google service account and sends the tabs to the map as CSV. Set `sheet.proxy` to the function URL and remove `sheet.id`:
+
+```js
+sheet: { proxy: "https://abc123xyz.lambda-url.eu-central-1.on.aws/", dataTab: "M_ROME", layersTab: "L_ROME" },
+```
+
+- The engine reads each tab from `<proxy>?tab=<tab name>`.
+- The Lambda function sends only the tabs in `ALLOWED_TABS`, removes the columns in `HIDE_COLUMNS` and answers only to the sites in `ALLOWED_ORIGINS`.
+- The step-by-step manual is [aws-lambda-guide.html](aws-lambda-guide.html) (online: `https://rcsmit.github.io/citymap/aws-lambda-guide.html`). The Lambda code is in [aws-lambda/index.mjs](aws-lambda/index.mjs).
+
+> ⚠ **WARNING:** This protects the sheet "more or less". The sheet, the other tabs and the hidden columns are private. But the data that the map shows is still public: all visitors can see it, and a person with a tool such as `curl` can get the CSV of an allowed tab.
+
+> **CAUTION:** Make the sheet Restricted only after **all** maps that use the sheet have `sheet.proxy`. A map that still uses `sheet.id` stops.
 
 ### Tabs and columns
 
@@ -127,14 +143,14 @@ Share the sheet with the setting **Anyone with the link → Viewer**.
 
 ## Configuration keys
 
-Set these keys in `config.js`. Only `center` and `sheet.id` are necessary.
+Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) are necessary.
 
 | Key | Default | Function |
 |---|---|---|
 | `name`, `accentWord`, `tagline`, `documentTitle` | `"City map"` | Title of the sidebar. `accentWord` is the word in the title that shows in italic gold. |
 | `city` | `name` | Name of the city for the 🔍 Google Maps search in the table (`<place> <city>`). Example: `"Chiang Mai"`. |
 | `center`, `zoom`, `maxZoom` | – / 12 / 19 | Map view at start. `center` is `[lat, lon]`. |
-| `sheet` | `{id, dataTab:"MASTER", layersTab:"LAYERS"}` | The Google Sheet. |
+| `sheet` | `{id, proxy:"", dataTab:"MASTER", layersTab:"LAYERS"}` | The Google Sheet. `proxy`: URL of a private-sheet proxy (AWS Lambda). If set, the engine does not use `id`. Refer to **Private sheet with AWS Lambda**. |
 | `fields`, `metaFields` | refer to the engine | Column names in the two tabs. |
 | `theme` | CSS defaults | `cream, warmWhite, accent, accentDark, gold, deep, muted, border, borderSoft, subtle, headerSub, disclaimerBg, disclaimerText, warnBg, warnBorder, warnText, popupWarn`. If you do not set `accentDark`, the engine calculates it from `accent`. |
 | `fonts` | Playfair Display / Lato | `{heading, body, url}`. Use Google Fonts family names or a full `url`. |
@@ -223,7 +239,7 @@ You can lock a map with a password.
 - Add `?logout=1` to the URL to forget the password on this device.
 - You can change the texts with `strings.passwordTitle`, `passwordText`, `passwordPlaceholder`, `passwordRemember`, `passwordButton` and `passwordWrong`.
 
-CAUTION: The password locks the page only. The Google Sheet and `config.js` stay public. A person who knows the sheet id can read the data. Use this to keep casual visitors out, not for secret data.
+CAUTION: The password locks the page only. The Google Sheet and `config.js` stay public. A person who knows the sheet id can read the data. To keep the sheet itself private, use `sheet.proxy` (refer to **Private sheet with AWS Lambda**). Use this to keep casual visitors out, not for secret data.
 
 CAUTION: The hash is in the page source. Use a long password that is not easy to guess. A short password is easy to find from the hash.
 

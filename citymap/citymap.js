@@ -140,8 +140,11 @@
    #                             says René makes custom maps, with links to his website, portfolio, LinkedIn and
    #                             Instagram. On by default; info: { enabled: false } in index.html / config.js hides it
    # version : 20261214-233342 - Info popup: portfolio link now points to rcsmit.github.io
+   # version : 20261215-131629 - Optional sheet.proxy: URL of a private-sheet proxy (AWS Lambda, see aws-lambda-guide.html).
+   #                             When set, every tab is fetched as CSV from <proxy>?tab=<tab> instead of the public
+   #                             gviz URL, and sheet.id is not necessary (keep it out of config.js)
    ========================================================================= */
-const version = "20261214-233342";
+const version = "20261215-131629";
 
 (function () {
   'use strict';
@@ -166,7 +169,7 @@ const version = "20261214-233342";
     center: null,               // [lat, lon] — required
     zoom: 12,
     maxZoom: 19,
-    sheet: { id: '', dataTab: 'MASTER', layersTab: 'LAYERS' },
+    sheet: { id: '', proxy: '', dataTab: 'MASTER', layersTab: 'LAYERS' },   // proxy: private-sheet proxy URL (then id is not used)
     fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date', instagram: 'instagram_url' },
     instagramEmbed: 'desktop',  // reel from the instagram column in the popup: 'desktop' (phones: only the link), 'always' or 'never'
     remarksLines: 0,            // > 0: remarks show at most this many lines in the place list (click to show all); 0 = everything
@@ -951,6 +954,11 @@ const version = "20261214-233342";
     });
   }
   function sheetCsvUrl(tab) {
+    // Private sheet behind a proxy (for example an AWS Lambda function URL): the proxy returns the tab as CSV.
+    if (cfg.sheet.proxy) {
+      const base = String(cfg.sheet.proxy);
+      return base + (base.includes('?') ? '&' : '?') + 'tab=' + encodeURIComponent(tab);
+    }
     return `https://docs.google.com/spreadsheets/d/${cfg.sheet.id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tab)}`;
   }
 
@@ -2816,8 +2824,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     if (!Array.isArray(cfg.center) || cfg.center.length !== 2 || cfg.center.some(v => typeof v !== 'number' || isNaN(v))) {
       return showFatal('"center" must be [latitude, longitude].');
     }
-    if (!cfg.sheet.id && !(cfg.fallbackData && cfg.fallbackData.length)) {
-      return showFatal('"sheet.id" (Google Sheet id) is missing.');
+    if (!cfg.sheet.id && !cfg.sheet.proxy && !(cfg.fallbackData && cfg.fallbackData.length)) {
+      return showFatal('"sheet.id" (Google Sheet id) or "sheet.proxy" is missing.');
     }
     applyTheme();
     await passwordGate();

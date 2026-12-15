@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<!-- version = "20261215-131629" -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Citymap — private Google Sheet with AWS Lambda</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Corben:wght@400;700&family=Josefin+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --p1: #e0782f;   /* orange accent */
+  --p2: #24476b;   /* navy */
+  --p3: #2f3237;   /* dark text / code background */
+  --p4: #55585e;   /* body text */
+  --p5: #9a9da3;   /* muted */
+  --p6: #dde0e4;   /* lines */
+  --p7: #fbe3d2;   /* light orange */
+  --p8: #fdf8f4;   /* page background */
+  --p9: #ffffff;
+  --tip-bg: #eef3f9;
+  --font-body: 'Josefin Sans', sans-serif;
+  --font-heading: 'Corben', cursive;
+  --max: 900px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font-body); font-size: 15px; line-height: 1.8; color: var(--p4); background: var(--p8); }
+
+.site-header { background: var(--p9); border-bottom: 2px solid var(--p1); padding: 1.25rem 2rem; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.site-header-inner { max-width: var(--max); margin: 0 auto; }
+.site-title { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 700; color: var(--p3); }
+.site-title span { color: var(--p1); }
+.site-subtitle { font-size: 13px; color: var(--p5); }
+
+.page { max-width: var(--max); margin: 0 auto; padding: 2.5rem 2rem 5rem; display: grid; grid-template-columns: 220px 1fr; gap: 3rem; align-items: start; }
+@media (max-width: 760px) { .page { grid-template-columns: 1fr; padding: 1.5rem 1.1rem 4rem; } }
+
+.toc { position: sticky; top: 90px; max-height: calc(100vh - 110px); overflow-y: auto; }
+.toc-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--p5); margin-bottom: .75rem; }
+.toc-list { list-style: none; }
+.toc-list a { font-size: 13px; color: var(--p5); text-decoration: none; display: block; padding: 3px 8px; border-left: 2px solid transparent; line-height: 1.4; transition: all .15s; }
+.toc-list a:hover { color: var(--p2); border-left-color: var(--p2); background: rgba(36,71,107,.05); }
+.toc-list a.active { color: var(--p1); border-left-color: var(--p1); font-weight: 600; }
+.toc-list .toc-sub { padding-left: 18px; font-size: 12px; }
+@media (max-width: 760px) { .toc { display: none; } }
+
+.content { min-width: 0; }
+.content p { margin-bottom: .75rem; }
+.intro-box { background: var(--p9); border: 1px solid var(--p6); border-radius: 4px; padding: 1.4rem 1.6rem; margin-bottom: 2rem; }
+.intro-box ul { padding-left: 1.25rem; margin: .4rem 0 .6rem; }
+.content ul.plain { padding-left: 1.25rem; margin: .4rem 0 1rem; }
+
+.arch { background: var(--p3); color: #e8e8e8; border-radius: 4px; padding: 1.2rem 1.6rem; margin: 1rem 0 1.5rem; font-family: monospace; font-size: 13px; line-height: 2; }
+.arch .hl { color: var(--p1); font-weight: 700; }
+.arch .note { color: var(--p5); font-size: 12px; }
+.arch .arrow { padding-left: 2rem; color: var(--p5); }
+
+.part { margin-bottom: 3rem; scroll-margin-top: 90px; }
+.part-header { display: flex; align-items: center; gap: .75rem; border-bottom: 2px solid var(--p1); padding-bottom: .6rem; margin-bottom: 1.4rem; }
+.part-num { background: var(--p1); color: var(--p9); font-family: var(--font-heading); font-size: .85rem; font-weight: 700; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.part-title { font-family: var(--font-heading); font-size: 1.35rem; font-weight: 700; color: var(--p3); }
+
+.subsection { margin-bottom: 1.75rem; scroll-margin-top: 90px; }
+.subsection-title { font-family: var(--font-heading); font-size: 1rem; font-weight: 700; color: var(--p2); margin-bottom: .7rem; display: flex; align-items: center; gap: .5rem; }
+.subsection-title::before { content: ''; display: block; width: 3px; height: 1em; background: var(--p1); border-radius: 2px; flex-shrink: 0; }
+
+ol.steps { list-style: none; counter-reset: step; }
+ol.steps > li { counter-increment: step; display: flex; gap: .75rem; margin-bottom: .55rem; align-items: flex-start; line-height: 1.65; }
+ol.steps > li::before { content: counter(step); background: var(--p7); color: var(--p2); font-weight: 700; font-size: 12px; min-width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-top: 2px; flex-shrink: 0; }
+ol.steps > li > div { min-width: 0; flex: 1; }
+
+code { background: var(--p7); color: var(--p2); font-family: 'Courier New', monospace; font-size: .86em; padding: 1px 5px; border-radius: 2px; word-break: break-word; }
+pre { background: var(--p3); color: #e8e8e8; border-radius: 4px; padding: 1.2rem 1.4rem; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 12.5px; line-height: 1.6; margin: .8rem 0 1.2rem; position: relative; }
+pre code { background: none; color: inherit; padding: 0; font-size: inherit; word-break: normal; }
+.pre-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--p1); display: block; margin-top: .6rem; }
+.copy-btn { position: absolute; top: 10px; right: 12px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); color: #ddd; font-family: var(--font-body); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 2px; cursor: pointer; }
+.copy-btn:hover { background: rgba(255,255,255,.2); color: #fff; }
+.copy-btn.copied { background: var(--p1); border-color: var(--p1); color: #fff; }
+
+.warn, .caution, .tip { border-radius: 0 4px 4px 0; padding: .75rem 1rem; margin: .75rem 0 1rem; font-size: 14px; color: var(--p3); }
+.warn    { background: #fdecea; border-left: 3px solid #b3261e; }
+.warn strong { color: #b3261e; }
+.caution { background: #fff4e8; border-left: 3px solid var(--p1); }
+.caution strong { color: #b4561a; }
+.tip     { background: var(--tip-bg); border-left: 3px solid var(--p2); }
+.tip strong { color: var(--p2); }
+
+table { width: 100%; border-collapse: collapse; margin: .8rem 0 1.2rem; font-size: 13.5px; }
+th { background: var(--p7); color: var(--p2); font-weight: 700; text-align: left; padding: 8px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--p6); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+.yes { color: var(--p2); font-weight: 700; }
+.no  { color: #b3261e; font-weight: 700; }
+.table-wrap { overflow-x: auto; }
+
+.trouble-item { margin-bottom: 1rem; padding: .85rem 1rem; background: var(--p9); border: 1px solid var(--p6); border-radius: 4px; }
+.trouble-q { font-weight: 700; color: var(--p3); margin-bottom: .25rem; }
+.trouble-a { font-size: 14px; }
+
+strong { color: var(--p3); font-weight: 700; }
+a { color: var(--p2); }
+a:hover { color: var(--p1); }
+kbd { font-family: inherit; font-size: .85em; border: 1px solid var(--p6); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: var(--p9); }
+
+.site-footer { background: var(--p7); border-top: 1px solid var(--p1); padding: 1.2rem 2rem; text-align: center; font-size: 13px; color: var(--p4); }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="site-header-inner">
+    <div class="site-title">City<span>map</span> · private sheet with AWS Lambda</div>
+    <div class="site-subtitle">Keep the Google Sheet private. An AWS Lambda function gives the map only the tabs and columns that it needs.</div>
+  </div>
+</header>
+
+<div class="page">
+
+  <nav class="toc">
+    <div class="toc-title">Contents</div>
+    <ul class="toc-list">
+      <li><a href="#intro">Introduction</a></li>
+      <li><a href="#protect">What is protected</a></li>
+      <li><a href="#part1">1 · Google service account</a></li>
+      <li><a class="toc-sub" href="#s11">1.1 Cloud project and API</a></li>
+      <li><a class="toc-sub" href="#s12">1.2 Service account</a></li>
+      <li><a class="toc-sub" href="#s13">1.3 JSON key</a></li>
+      <li><a class="toc-sub" href="#s14">1.4 Share the sheet</a></li>
+      <li><a href="#part2">2 · AWS account</a></li>
+      <li><a href="#part3">3 · Lambda function</a></li>
+      <li><a class="toc-sub" href="#s31">3.1 Create the function</a></li>
+      <li><a class="toc-sub" href="#s32">3.2 Paste the code</a></li>
+      <li><a class="toc-sub" href="#s33">3.3 Timeout</a></li>
+      <li><a class="toc-sub" href="#s34">3.4 Environment variables</a></li>
+      <li><a class="toc-sub" href="#s35">3.5 Test in the console</a></li>
+      <li><a href="#part4">4 · Function URL</a></li>
+      <li><a href="#part5">5 · Limit cost and misuse</a></li>
+      <li><a href="#part6">6 · Connect the citymap</a></li>
+      <li><a href="#part7">7 · Make the sheet private</a></li>
+      <li><a href="#part8">8 · Daily use</a></li>
+      <li><a href="#trouble">Troubleshooting</a></li>
+      <li><a href="#summary">Summary</a></li>
+    </ul>
+  </nav>
+
+  <main class="content">
+
+    <!-- INTRO -->
+    <section id="intro" class="part">
+      <div class="intro-box">
+        <p>Now the citymap reads the Google Sheet directly. Thus the sheet must be public (<strong>Anyone with the link → Viewer</strong>). All persons can open the sheet and read <strong>all</strong> tabs and columns.</p>
+        <p>This guide puts an <strong>AWS Lambda function</strong> between the sheet and the map. The Lambda function is a small program at Amazon Web Services. It reads the private sheet with a Google service account. It sends to the map only the tabs and columns that you allow.</p>
+        <p>You need: a computer, a browser, a credit card (for the AWS sign-up) and approximately 60 minutes.</p>
+        <p>At the end you have:</p>
+        <ul>
+          <li>A Google Sheet that is <strong>Restricted</strong> (not public).</li>
+          <li>A Lambda function with a URL such as <code>https://abc123.lambda-url.eu-central-1.on.aws/</code>.</li>
+          <li>City maps that read their data through this URL.</li>
+        </ul>
+      </div>
+
+      <div class="subsection-title">How the parts connect</div>
+      <div class="arch">
+        <div><span class="hl">Google Sheet</span> <span class="note">(Restricted — only you and the service account)</span></div>
+        <div class="arrow">↓ Google Sheets API, read-only</div>
+        <div><span class="hl">AWS Lambda function</span> <span class="note">← only allowed tabs, hidden columns removed, cache 5 min</span></div>
+        <div class="arrow">↓ CSV, only to allowed web sites</div>
+        <div><span class="hl">citymap.js on rcsmit.github.io</span> <span class="note">← sheet.proxy in config.js</span></div>
+        <div class="arrow">↓</div>
+        <div><span class="hl">Visitors</span> <span class="note">see the map</span></div>
+      </div>
+      <div class="tip"><strong>Note:</strong> The Lambda function does the same work as the Cloudflare Worker in the AcroMap setup guide. It sends CSV, the same format as the public Google URL. Thus citymap.js needs only one new setting: <code>sheet.proxy</code>.</div>
+    </section>
+
+    <!-- WHAT IS PROTECTED -->
+    <section id="protect" class="part">
+      <div class="part-header">
+        <div class="part-num">!</div>
+        <div class="part-title">What is protected — and what is not</div>
+      </div>
+      <p>This solution protects the sheet "more or less". Read this table before you start.</p>
+      <div class="table-wrap">
+      <table>
+        <tr><th>Item</th><th>Public sheet now</th><th>With Lambda</th></tr>
+        <tr><td>The sheet itself (open, copy, download as Excel)</td><td class="no">Everybody</td><td class="yes">Only you</td></tr>
+        <tr><td>Tabs that the map does not use (for example a <code>…_posts</code> tab)</td><td class="no">Everybody</td><td class="yes">Nobody (<code>ALLOWED_TABS</code>)</td></tr>
+        <tr><td>Columns that you hide (for example <code>notes</code>, <code>phone</code>)</td><td class="no">Everybody</td><td class="yes">Nobody (<code>HIDE_COLUMNS</code>)</td></tr>
+        <tr><td>Sheet ID, owner name, comments, edit history</td><td class="no">Visible</td><td class="yes">Hidden</td></tr>
+        <tr><td>Other web sites that use your data in their own page</td><td class="no">Possible</td><td class="yes">Blocked in the browser (<code>ALLOWED_ORIGINS</code>)</td></tr>
+        <tr><td>The rows and columns that the map shows</td><td class="no">Everybody</td><td class="no">Everybody</td></tr>
+      </table>
+      </div>
+      <div class="warn"><strong>⚠ WARNING:</strong> The map must show its data. Thus all visitors can see the data that the map receives (for example in the browser developer tools). A person with a tool such as <code>curl</code> can also send a false <code>Origin</code> header and get the CSV of an allowed tab. Do not send private data to the map. Put private data in a tab that is not in <code>ALLOWED_TABS</code>, or in a column that is in <code>HIDE_COLUMNS</code>.</div>
+    </section>
+
+    <!-- PART 1 -->
+    <section id="part1" class="part">
+      <div class="part-header">
+        <div class="part-num">1</div>
+        <div class="part-title">Google service account</div>
+      </div>
+      <p>A <strong>service account</strong> is a "robot user" of Google. You give it read-only access to the sheet. The Lambda function uses it to read the sheet. If you already made a service account for the AcroMap Worker, you can use the same account and the same key. Then go to <a href="#s14">step 1.4</a>.</p>
+
+      <div id="s11" class="subsection">
+        <div class="subsection-title">1.1 Make a Cloud project and enable the Sheets API</div>
+        <ol class="steps">
+          <li><div>Go to <a href="https://console.cloud.google.com" target="_blank" rel="noopener">console.cloud.google.com</a>. Sign in with the Google account that owns the sheet.</div></li>
+          <li><div>At the top, click the project list. Click <strong>New Project</strong>.</div></li>
+          <li><div>Type the name <code>citymap</code>. Click <strong>Create</strong>.</div></li>
+          <li><div>Make sure that the project <code>citymap</code> is selected at the top.</div></li>
+          <li><div>In the search bar, type <code>Google Sheets API</code>. Click the result.</div></li>
+          <li><div>Click <strong>Enable</strong>.</div></li>
+        </ol>
+      </div>
+
+      <div id="s12" class="subsection">
+        <div class="subsection-title">1.2 Make the service account</div>
+        <ol class="steps">
+          <li><div>Open the menu ☰. Click <strong>IAM &amp; Admin</strong> → <strong>Service Accounts</strong>.</div></li>
+          <li><div>Click <strong>+ Create service account</strong>.</div></li>
+          <li><div>Type the name <code>citymap-reader</code>. Click <strong>Create and continue</strong>.</div></li>
+          <li><div>Do not give a role. Click <strong>Continue</strong>. Click <strong>Done</strong>.</div></li>
+          <li><div>Copy the e-mail address of the account (for example <code>citymap-reader@citymap-12345.iam.gserviceaccount.com</code>). Keep it in a text file. This is <code>GOOGLE_SA_EMAIL</code>.</div></li>
+        </ol>
+      </div>
+
+      <div id="s13" class="subsection">
+        <div class="subsection-title">1.3 Make the JSON key</div>
+        <ol class="steps">
+          <li><div>Click the e-mail address of the service account.</div></li>
+          <li><div>Click the tab <strong>Keys</strong>. Click <strong>Add key</strong> → <strong>Create new key</strong>.</div></li>
+          <li><div>Select <strong>JSON</strong>. Click <strong>Create</strong>. Your browser downloads a <code>.json</code> file.</div></li>
+          <li><div>Open the file in a text editor (Notepad, TextEdit).</div></li>
+          <li><div>Find the line <code>"private_key": "-----BEGIN PRIVATE KEY-----\n…-----END PRIVATE KEY-----\n",</code>. Copy the text <strong>between the quotes</strong>. Keep the <code>\n</code> characters. This is <code>GOOGLE_SA_KEY</code>.</div></li>
+        </ol>
+        <div class="warn"><strong>⚠ WARNING:</strong> The private key is a password. Do not put it in GitHub, in <code>config.js</code>, in an e-mail or in a chat. Put it only in the Lambda environment variables (step 3.4). If somebody gets the key, delete the key in Google Cloud (tab <strong>Keys</strong>) and make a new key.</div>
+      </div>
+
+      <div id="s14" class="subsection">
+        <div class="subsection-title">1.4 Share the sheet with the service account</div>
+        <ol class="steps">
+          <li><div>Open the Google Sheet. Click <strong>Share</strong>.</div></li>
+          <li><div>Paste the e-mail address of the service account.</div></li>
+          <li><div>Set the role to <strong>Viewer</strong>.</div></li>
+          <li><div>Remove the tick from <strong>Notify people</strong>. Click <strong>Share</strong>.</div></li>
+          <li><div>Copy the sheet ID from the address bar: the text between <code>/d/</code> and <code>/edit</code>. This is <code>SHEET_ID</code>. You can also find it in <code>citymap/config.js</code> (<code>sheet.id</code>).</div></li>
+        </ol>
+        <div class="caution"><strong>CAUTION:</strong> Do not make the sheet Restricted yet. The maps still use the public link. You do this in <a href="#part7">part 7</a>, after the maps use the Lambda function.</div>
+      </div>
+    </section>
+
+    <!-- PART 2 -->
+    <section id="part2" class="part">
+      <div class="part-header">
+        <div class="part-num">2</div>
+        <div class="part-title">AWS account</div>
+      </div>
+      <ol class="steps">
+        <li><div>Go to <a href="https://aws.amazon.com" target="_blank" rel="noopener">aws.amazon.com</a>. Click <strong>Create an AWS account</strong>.</div></li>
+        <li><div>Type your e-mail address and an account name (for example <code>rene-maps</code>). Follow the steps. AWS asks for a credit card and a telephone check.</div></li>
+        <li><div>Select the <strong>Basic support (free)</strong> plan.</div></li>
+        <li><div>Sign in to the <a href="https://console.aws.amazon.com" target="_blank" rel="noopener">AWS console</a> as the root user.</div></li>
+        <li><div>Click your account name (top right) → <strong>Security credentials</strong>. Add <strong>multi-factor authentication (MFA)</strong> to the root user.</div></li>
+        <li><div>At the top right, select a <strong>region</strong> near your visitors, for example <strong>Europe (Frankfurt) eu-central-1</strong>. Use the same region for all steps.</div></li>
+      </ol>
+      <div class="subsection" style="margin-top:1rem">
+        <div class="subsection-title">Budget alert (recommended)</div>
+        <ol class="steps">
+          <li><div>In the search bar, type <code>Budgets</code>. Click <strong>Budgets</strong> (Billing and Cost Management).</div></li>
+          <li><div>Click <strong>Create budget</strong>. Select the template <strong>Zero spend budget</strong>.</div></li>
+          <li><div>Type your e-mail address. Click <strong>Create budget</strong>.</div></li>
+        </ol>
+        <div class="tip"><strong>Note:</strong> AWS sends an e-mail when your account costs more than $0.01. Lambda has a monthly free quota. With the 5-minute cache, a city map normally stays in that quota.</div>
+      </div>
+    </section>
+
+    <!-- PART 3 -->
+    <section id="part3" class="part">
+      <div class="part-header">
+        <div class="part-num">3</div>
+        <div class="part-title">Lambda function</div>
+      </div>
+
+      <div id="s31" class="subsection">
+        <div class="subsection-title">3.1 Create the function</div>
+        <ol class="steps">
+          <li><div>In the search bar, type <code>Lambda</code>. Click <strong>Lambda</strong>.</div></li>
+          <li><div>Click <strong>Create function</strong>. Select <strong>Author from scratch</strong>.</div></li>
+          <li><div>Function name: <code>citymap-sheet</code>.</div></li>
+          <li><div>Runtime: <strong>Node.js 22.x</strong> (or a newer Node.js version).</div></li>
+          <li><div>Architecture: <strong>arm64</strong> (less expensive) or x86_64. Both operate.</div></li>
+          <li><div>Do not change the other settings. Click <strong>Create function</strong>.</div></li>
+        </ol>
+      </div>
+
+      <div id="s32" class="subsection">
+        <div class="subsection-title">3.2 Paste the code</div>
+        <ol class="steps">
+          <li><div>Click the tab <strong>Code</strong>. In the file list, open <code>index.mjs</code>.</div></li>
+          <li><div>Select all text (<kbd>Ctrl+A</kbd> / <kbd>Cmd+A</kbd>) and delete it.</div></li>
+          <li><div>Copy the code below. Paste it into <code>index.mjs</code>. The same file is in the repository: <a href="aws-lambda/index.mjs" target="_blank">citymap/aws-lambda/index.mjs</a>.
+            <span class="pre-label">index.mjs — Lambda code</span>
+<pre id="lambda-code"><button class="copy-btn" type="button" data-copy="lambda-code">Copy</button><code>// version = "20261215-131629"
+// citymap sheet proxy for AWS Lambda (Node.js 22.x or newer, function URL).
+// Reads tabs of a PRIVATE Google Sheet with a service account and returns them as CSV,
+// so citymap.js can use it with sheet.proxy. Manual: citymap/aws-lambda-guide.html
+//
+// Environment variables (Lambda &gt; Configuration &gt; Environment variables):
+//   GOOGLE_SA_EMAIL   service account e-mail (…@….iam.gserviceaccount.com)
+//   GOOGLE_SA_KEY     "private_key" value from the JSON key file (with \n or with real line breaks)
+//   SHEET_ID          id of the Google Sheet
+//   ALLOWED_TABS      tabs that may be read, comma separated, for example: M_ROME,L_ROME,M_BERLIN,L_BERLIN
+//   ALLOWED_ORIGINS   sites that may use the proxy, comma separated, for example: https://rcsmit.github.io
+//   HIDE_COLUMNS      (optional) column headers that are never sent, comma separated, for example: notes,phone
+//   CACHE_SECONDS     (optional) cache time in seconds, default 300
+
+import { createSign } from 'node:crypto';
+
+const list = v =&gt; String(v || '').split(',').map(s =&gt; s.trim()).filter(Boolean);
+
+const CACHE_SECONDS   = Number(process.env.CACHE_SECONDS) &gt; 0 ? Number(process.env.CACHE_SECONDS) : 300;
+const ALLOWED_TABS    = list(process.env.ALLOWED_TABS);
+const ALLOWED_ORIGINS = list(process.env.ALLOWED_ORIGINS);
+const HIDE_COLUMNS    = list(process.env.HIDE_COLUMNS).map(s =&gt; s.toLowerCase());
+
+// Kept between calls while the Lambda instance stays warm.
+let tokenCache = { token: '', exp: 0 };
+const csvCache = new Map();   // tab -&gt; { csv, exp }
+
+export const handler = async (event) =&gt; {
+  const headers = lower(event.headers);
+  const method  = (event.requestContext &amp;&amp; event.requestContext.http &amp;&amp; event.requestContext.http.method) || 'GET';
+  const origin  = headers.origin || '';
+  const referer = headers.referer || '';
+  const allowed = isAllowedSite(origin, referer);
+
+  if (method === 'OPTIONS') return reply(204, '', origin, allowed);
+  if (method !== 'GET')     return reply(405, 'Method not allowed', origin, allowed);
+  if (!allowed)             return reply(403, 'Forbidden: this site may not use the proxy', origin, allowed);
+
+  const tab = ((event.queryStringParameters || {}).tab || '').trim();
+  if (!tab)                         return reply(400, 'Missing ?tab=', origin, allowed);
+  if (!ALLOWED_TABS.includes(tab))  return reply(403, `Tab "${tab}" is not in ALLOWED_TABS`, origin, allowed);
+
+  try {
+    const now = Date.now();
+    const hit = csvCache.get(tab);
+    if (hit &amp;&amp; hit.exp &gt; now) return reply(200, hit.csv, origin, allowed, true);
+    const rows = await readTab(tab);
+    const csv  = toCsv(dropColumns(rows));
+    csvCache.set(tab, { csv, exp: now + CACHE_SECONDS * 1000 });
+    return reply(200, csv, origin, allowed, true);
+  } catch (err) {
+    console.error(err);
+    return reply(500, 'Error: ' + err.message, origin, allowed);
+  }
+};
+
+// ── Access check ────────────────────────────────────────────────────────────
+// Browsers send Origin (fetch from another site) or at least Referer. Tools such as curl
+// can fake these headers, so this check stops other web sites, not a determined person.
+function isAllowedSite(origin, referer) {
+  if (ALLOWED_ORIGINS.includes('*')) return true;
+  if (origin) return ALLOWED_ORIGINS.includes(origin);
+  if (referer) return ALLOWED_ORIGINS.some(o =&gt; referer === o || referer.startsWith(o + '/'));
+  return false;
+}
+
+function reply(status, body, origin, allowed, cache = false) {
+  const h = {
+    'Content-Type': status === 200 ? 'text/csv; charset=utf-8' : 'text/plain; charset=utf-8',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Vary': 'Origin',
+    'Cache-Control': cache ? `public, max-age=${CACHE_SECONDS}` : 'no-store',
+  };
+  if (allowed &amp;&amp; origin) h['Access-Control-Allow-Origin'] = origin;
+  return { statusCode: status, headers: h, body };
+}
+
+function lower(obj) {
+  const out = {};
+  Object.keys(obj || {}).forEach(k =&gt; { out[k.toLowerCase()] = obj[k]; });
+  return out;
+}
+
+// ── Google Sheets ───────────────────────────────────────────────────────────
+async function readTab(tab) {
+  const sheetId = process.env.SHEET_ID;
+  if (!sheetId) throw new Error('Missing environment variable SHEET_ID');
+  const token = await accessToken();
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/` +
+              `${encodeURIComponent(`'${tab.replace(/'/g, "''")}'`)}?valueRenderOption=FORMATTED_VALUE`;
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+  if (!res.ok) throw new Error(`Sheets API ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = await res.json();
+  return data.values || [];
+}
+
+function dropColumns(rows) {
+  if (!rows.length || !HIDE_COLUMNS.length) return rows;
+  const keep = rows[0].map((h, i) =&gt; HIDE_COLUMNS.includes(String(h).trim().toLowerCase()) ? -1 : i).filter(i =&gt; i &gt;= 0);
+  return rows.map(r =&gt; keep.map(i =&gt; r[i]));
+}
+
+function toCsv(rows) {
+  const width = rows.reduce((m, r) =&gt; Math.max(m, r.length), 0);
+  return rows.map(r =&gt; {
+    const cells = [];
+    for (let i = 0; i &lt; width; i++) {
+      const v = r[i] == null ? '' : String(r[i]);
+      cells.push('"' + v.replace(/"/g, '""') + '"');
+    }
+    return cells.join(',');
+  }).join('\n');
+}
+
+async function accessToken() {
+  const now = Math.floor(Date.now() / 1000);
+  if (tokenCache.token &amp;&amp; tokenCache.exp - 60 &gt; now) return tokenCache.token;
+  const email = process.env.GOOGLE_SA_EMAIL;
+  const key   = String(process.env.GOOGLE_SA_KEY || '').replace(/\\n/g, '\n').trim();
+  if (!email || !key) throw new Error('Missing environment variable GOOGLE_SA_EMAIL or GOOGLE_SA_KEY');
+  const b64u = v =&gt; Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
+  const head  = b64u({ alg: 'RS256', typ: 'JWT' });
+  const claim = b64u({
+    iss: email,
+    scope: 'https://www.googleapis.com/auth/spreadsheets.readonly',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now, exp: now + 3600,
+  });
+  const signer = createSign('RSA-SHA256');
+  signer.update(head + '.' + claim);
+  const jwt = head + '.' + claim + '.' + signer.sign(key).toString('base64url');
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt }),
+  });
+  const json = await res.json();
+  if (!json.access_token) throw new Error('Token error: ' + JSON.stringify(json).slice(0, 200));
+  tokenCache = { token: json.access_token, exp: now + (json.expires_in || 3600) };
+  return tokenCache.token;
+}</code></pre>
+          </div></li>
+          <li><div>Click <strong>Deploy</strong>.</div></li>
+        </ol>
+        <div class="tip"><strong>Note:</strong> Make sure that the file name is <code>index.mjs</code> and that <strong>Runtime settings → Handler</strong> is <code>index.handler</code>. These are the defaults.</div>
+      </div>
+
+      <div id="s33" class="subsection">
+        <div class="subsection-title">3.3 Set the timeout</div>
+        <ol class="steps">
+          <li><div>Click the tab <strong>Configuration</strong> → <strong>General configuration</strong> → <strong>Edit</strong>.</div></li>
+          <li><div>Set <strong>Timeout</strong> to <code>10</code> seconds. Keep <strong>Memory</strong> at <code>128</code> MB.</div></li>
+          <li><div>Click <strong>Save</strong>.</div></li>
+        </ol>
+        <div class="tip"><strong>Note:</strong> The default timeout is 3 seconds. The first call must get a Google token and read the sheet. This can take more than 3 seconds.</div>
+      </div>
+
+      <div id="s34" class="subsection">
+        <div class="subsection-title">3.4 Add the environment variables</div>
+        <ol class="steps">
+          <li><div>Click <strong>Configuration</strong> → <strong>Environment variables</strong> → <strong>Edit</strong>.</div></li>
+          <li><div>Click <strong>Add environment variable</strong> for each row in the table below.</div></li>
+          <li><div>Click <strong>Save</strong>.</div></li>
+        </ol>
+        <div class="table-wrap">
+        <table>
+          <tr><th>Key</th><th>Value</th></tr>
+          <tr><td><code>GOOGLE_SA_EMAIL</code></td><td>The e-mail address of the service account (step 1.2).</td></tr>
+          <tr><td><code>GOOGLE_SA_KEY</code></td><td>The private key (step 1.3), from <code>-----BEGIN PRIVATE KEY-----</code> to <code>-----END PRIVATE KEY-----\n</code>. Paste it as one line, with the <code>\n</code> characters.</td></tr>
+          <tr><td><code>SHEET_ID</code></td><td>The sheet ID (step 1.4).</td></tr>
+          <tr><td><code>ALLOWED_TABS</code></td><td>The data tabs and layer tabs of your maps, with commas, for example <code>M_ROME,L_ROME,M_BERLIN,L_BERLIN</code>. Use the exact names (upper case and lower case are different).</td></tr>
+          <tr><td><code>ALLOWED_ORIGINS</code></td><td><code>https://rcsmit.github.io</code>. Add more sites with commas, for example <code>https://rcsmit.github.io,https://kloegaye.github.io</code>. No <code>/</code> at the end.</td></tr>
+          <tr><td><code>HIDE_COLUMNS</code></td><td>Optional. Column headers that the Lambda function never sends, for example <code>notes,phone,private</code>. Upper case and lower case are the same.</td></tr>
+          <tr><td><code>CACHE_SECONDS</code></td><td>Optional. Default <code>300</code> (5 minutes). A lower value shows changes faster but makes more calls to Google.</td></tr>
+        </table>
+        </div>
+        <div class="caution"><strong>CAUTION:</strong> Do not put a column in <code>HIDE_COLUMNS</code> that the map needs, for example <code>naam</code>, <code>LAT</code>, <code>LON</code> or <code>Layer</code>. Then the map shows no places.</div>
+        <div class="tip"><strong>Note:</strong> AWS encrypts environment variables at rest. All variables together can have a maximum of 4 KB. The key uses approximately 1.7 KB.</div>
+      </div>
+
+      <div id="s35" class="subsection">
+        <div class="subsection-title">3.5 Test in the console</div>
+        <ol class="steps">
+          <li><div>Click the tab <strong>Test</strong>. Select <strong>Create new event</strong>. Event name: <code>rome</code>.</div></li>
+          <li><div>Replace the event JSON with the text below. Change <code>M_ROME</code> to a tab in your <code>ALLOWED_TABS</code>.
+<pre id="test-event"><button class="copy-btn" type="button" data-copy="test-event">Copy</button><code>{
+  "requestContext": { "http": { "method": "GET" } },
+  "headers": { "origin": "https://rcsmit.github.io" },
+  "queryStringParameters": { "tab": "M_ROME" }
+}</code></pre>
+          </div></li>
+          <li><div>Click <strong>Save</strong>. Click <strong>Test</strong>.</div></li>
+          <li><div>Make sure that the result shows <code>"statusCode": 200</code> and a <code>body</code> with the CSV of the tab. If not, refer to <a href="#trouble">Troubleshooting</a>.</div></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- PART 4 -->
+    <section id="part4" class="part">
+      <div class="part-header">
+        <div class="part-num">4</div>
+        <div class="part-title">Function URL</div>
+      </div>
+      <p>A function URL is a public web address for the Lambda function. The map uses this address.</p>
+      <ol class="steps">
+        <li><div>Click <strong>Configuration</strong> → <strong>Function URL</strong> → <strong>Create function URL</strong>.</div></li>
+        <li><div>Auth type: <strong>NONE</strong>. AWS adds a resource-based policy that allows public calls.</div></li>
+        <li><div>Do <strong>not</strong> select <strong>Configure cross-origin resource sharing (CORS)</strong>. The code sends the CORS headers itself.</div></li>
+        <li><div>Click <strong>Save</strong>.</div></li>
+        <li><div>Copy the <strong>Function URL</strong>, for example <code>https://abc123xyz.lambda-url.eu-central-1.on.aws/</code>. Keep it in your text file.</div></li>
+      </ol>
+      <div class="caution"><strong>CAUTION:</strong> If you set CORS in the function URL settings and in the code, the browser gets two <code>Access-Control-Allow-Origin</code> headers and stops the request. Use only one of the two. This guide uses the code.</div>
+      <div class="tip"><strong>Note:</strong> If you open the URL directly in the browser, you get <code>403 Forbidden: this site may not use the proxy</code>. This is correct: a direct visit has no <code>Origin</code> header. The test is in part 6.</div>
+    </section>
+
+    <!-- PART 5 -->
+    <section id="part5" class="part">
+      <div class="part-header">
+        <div class="part-num">5</div>
+        <div class="part-title">Limit cost and misuse</div>
+      </div>
+      <p>The function URL is public. A person can call it many times. These settings limit the effect.</p>
+      <ol class="steps">
+        <li><div><strong>Reserved concurrency.</strong> Click <strong>Configuration</strong> → <strong>Concurrency</strong> → <strong>Edit</strong>. Select <strong>Reserve concurrency</strong> and type <code>5</code>. Click <strong>Save</strong>. Now a maximum of 5 copies of the function run at the same time. More calls get the error 429.
+          <div class="tip" style="margin-top:.5rem"><strong>Note:</strong> Some new AWS accounts have a total limit of 10. Then AWS does not let you reserve concurrency. Skip this step. The budget alert (part 2) still protects you.</div></div></li>
+        <li><div><strong>Cache.</strong> Keep <code>CACHE_SECONDS</code> at <code>300</code>. The function and the browser keep the CSV for 5 minutes. Most calls do not go to Google.</div></li>
+        <li><div><strong>Log retention.</strong> Click <strong>Monitor</strong> → <strong>View CloudWatch logs</strong>. Click <strong>Actions</strong> → <strong>Edit retention setting</strong>. Select <strong>1 week</strong>. Old logs are then deleted.</div></li>
+      </ol>
+    </section>
+
+    <!-- PART 6 -->
+    <section id="part6" class="part">
+      <div class="part-header">
+        <div class="part-num">6</div>
+        <div class="part-title">Connect the citymap</div>
+      </div>
+      <p>citymap.js has the setting <code>sheet.proxy</code>. If you set it, the engine reads each tab from <code>&lt;proxy&gt;?tab=&lt;tab name&gt;</code>. It does not use the public Google URL. <code>sheet.id</code> is then not necessary.</p>
+      <ol class="steps">
+        <li><div>Open <code>citymap/config.js</code>.</div></li>
+        <li><div>Find the block of the city, for example <code>rome</code>. Change the <code>sheet</code> part:
+            <span class="pre-label">Before</span>
+<pre><code>sheet: {
+  id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+  dataTab: "M_ROME",
+  layersTab: "L_ROME"
+},</code></pre>
+            <span class="pre-label">After</span>
+<pre id="cfg-after"><button class="copy-btn" type="button" data-copy="cfg-after">Copy</button><code>sheet: {
+  proxy: "https://abc123xyz.lambda-url.eu-central-1.on.aws/",   // your function URL
+  dataTab: "M_ROME",
+  layersTab: "L_ROME"
+},</code></pre>
+        </div></li>
+        <li><div>Remove the <code>id</code> line. The sheet ID is then not in the public code.</div></li>
+        <li><div>Make sure that <code>dataTab</code> and <code>layersTab</code> are in <code>ALLOWED_TABS</code>.</div></li>
+        <li><div>Commit and push <code>config.js</code> to <code>master</code>.</div></li>
+        <li><div>Wait 1–2 minutes. Open the map (for example <code>https://rcsmit.github.io/rome/</code>). Do a hard refresh (<kbd>Ctrl+Shift+R</kbd> / <kbd>Cmd+Shift+R</kbd>).</div></li>
+        <li><div>Open the developer tools (<kbd>F12</kbd>) → <strong>Network</strong>. Make sure that the map loads <code>…lambda-url…?tab=M_ROME</code> with status 200.</div></li>
+      </ol>
+      <div class="tip"><strong>Note:</strong> To set a proxy for all cities at the same time, put <code>sheet: { proxy: "…" }</code> in the <code>_all</code> block of <code>config.js</code>. Then remove <code>id</code> from the city blocks. Objects merge key by key, so each city keeps its own <code>dataTab</code> and <code>layersTab</code>.</div>
+      <div class="caution"><strong>CAUTION:</strong> If the map has <code>fallbackData</code>, it shows the demo data when the Lambda function gives an error. Look for <strong>"Using demo data — sheet unreachable"</strong> in the loading text and for <code>Sheet fetch failed</code> in the console.</div>
+    </section>
+
+    <!-- PART 7 -->
+    <section id="part7" class="part">
+      <div class="part-header">
+        <div class="part-num">7</div>
+        <div class="part-title">Make the sheet private</div>
+      </div>
+      <p>Do this step only after <strong>all</strong> maps that use this sheet have <code>sheet.proxy</code>. A map that still uses <code>sheet.id</code> stops when the sheet is Restricted.</p>
+      <ol class="steps">
+        <li><div>Search <code>config.js</code> for the sheet ID. Make sure that no city block still has this ID. Also examine maps outside the citymap engine that read the same sheet.</div></li>
+        <li><div>Open the Google Sheet. Click <strong>Share</strong>.</div></li>
+        <li><div>Under <strong>General access</strong>, change <strong>Anyone with the link</strong> to <strong>Restricted</strong>. Click <strong>Done</strong>.</div></li>
+        <li><div>Make sure that the service account is still in the list as <strong>Viewer</strong>.</div></li>
+        <li><div>Open each map again and do a hard refresh. Make sure that the places show.</div></li>
+        <li><div>Open the old public URL in a private browser window: <code>https://docs.google.com/spreadsheets/d/&lt;SHEET_ID&gt;/gviz/tq?tqx=out:csv</code>. Make sure that Google asks you to sign in.</div></li>
+      </ol>
+      <div class="caution"><strong>CAUTION:</strong> The sheet ID is still in the old versions of <code>config.js</code> in the Git history. This is not a problem when the sheet is Restricted: the ID alone gives no access.</div>
+    </section>
+
+    <!-- PART 8 -->
+    <section id="part8" class="part">
+      <div class="part-header">
+        <div class="part-num">8</div>
+        <div class="part-title">Daily use</div>
+      </div>
+      <div class="subsection">
+        <div class="subsection-title">Change places</div>
+        <p>Change the sheet as before. The map shows the changes after a maximum of 5 minutes (<code>CACHE_SECONDS</code>), plus the browser cache of the visitor.</p>
+      </div>
+      <div class="subsection">
+        <div class="subsection-title">Add a new city</div>
+        <ol class="steps">
+          <li><div>Add the new tabs to the sheet (for example <code>M_PARIS</code> and <code>L_PARIS</code>).</div></li>
+          <li><div>In Lambda, click <strong>Configuration</strong> → <strong>Environment variables</strong> → <strong>Edit</strong>. Add the two tabs to <code>ALLOWED_TABS</code>. Click <strong>Save</strong>.</div></li>
+          <li><div>In <code>config.js</code>, give the city block <code>sheet: { proxy: "…", dataTab: "M_PARIS", layersTab: "L_PARIS" }</code>, or use the proxy of the <code>_all</code> block.</div></li>
+        </ol>
+      </div>
+      <div class="subsection">
+        <div class="subsection-title">Hide a column</div>
+        <p>Add the column header to <code>HIDE_COLUMNS</code> and click <strong>Save</strong>. The change is active at the next call. An instance with a warm cache can send the old CSV for a maximum of <code>CACHE_SECONDS</code>.</p>
+      </div>
+      <div class="subsection">
+        <div class="subsection-title">Use a different sheet</div>
+        <p>One Lambda function reads one sheet (<code>SHEET_ID</code>). For a second sheet, make a second function (repeat part 3 to 5) with its own URL. Share the second sheet with the same service account.</p>
+      </div>
+    </section>
+
+    <!-- TROUBLESHOOTING -->
+    <section id="trouble" class="part">
+      <div class="part-header">
+        <div class="part-num" style="background:var(--p5)">?</div>
+        <div class="part-title">Troubleshooting</div>
+      </div>
+      <p>Look for the error text in the console test (step 3.5), in the <strong>Network</strong> tab of the browser, or in <strong>Monitor → View CloudWatch logs</strong>.</p>
+      <div class="trouble-item"><div class="trouble-q">403 "Forbidden: this site may not use the proxy"</div><div class="trouble-a">The request has no allowed <code>Origin</code>. Make sure that <code>ALLOWED_ORIGINS</code> has the exact site, for example <code>https://rcsmit.github.io</code>, with <code>https</code> and without <code>/</code> at the end. A direct visit in the browser always gives this error.</div></div>
+      <div class="trouble-item"><div class="trouble-q">403 'Tab "…" is not in ALLOWED_TABS'</div><div class="trouble-a">Add the tab to <code>ALLOWED_TABS</code>. Upper case and lower case must be the same as in the sheet.</div></div>
+      <div class="trouble-item"><div class="trouble-q">403 "Forbidden" with no other text, or "Message: Forbidden" in JSON</div><div class="trouble-a">AWS stops the call before the code runs. Make sure that the auth type of the function URL is <strong>NONE</strong>. Click <strong>Configuration → Permissions</strong>. Under <strong>Resource-based policy statements</strong>, the function must allow public calls (<code>lambda:InvokeFunctionUrl</code>, and also <code>lambda:InvokeFunction</code> in newer accounts). Delete the function URL and create it again in the console. The console adds the policy.</div></div>
+      <div class="trouble-item"><div class="trouble-q">500 "Token error: … invalid_grant"</div><div class="trouble-a"><code>GOOGLE_SA_KEY</code> or <code>GOOGLE_SA_EMAIL</code> is wrong. Paste the key again, from <code>-----BEGIN</code> to <code>END PRIVATE KEY-----\n</code>, with no quote characters. If the key was deleted in Google Cloud, make a new key.</div></div>
+      <div class="trouble-item"><div class="trouble-q">500 "error:1E08010C:DECODER routines::unsupported" or a similar key error</div><div class="trouble-a">The key text is damaged. Usually a quote, a space or a part of the key is missing. Copy the key again from the JSON file.</div></div>
+      <div class="trouble-item"><div class="trouble-q">500 "Sheets API 403: The caller does not have permission"</div><div class="trouble-a">The sheet is not shared with the service account. Do <a href="#s14">step 1.4</a> again.</div></div>
+      <div class="trouble-item"><div class="trouble-q">500 "Sheets API 403: Google Sheets API has not been used in project …"</div><div class="trouble-a">The Sheets API is not enabled. Do <a href="#s11">step 1.1</a> again for the project of the service account.</div></div>
+      <div class="trouble-item"><div class="trouble-q">500 "Sheets API 400: Unable to parse range"</div><div class="trouble-a">The tab does not exist in the sheet. Examine the spelling of the tab name.</div></div>
+      <div class="trouble-item"><div class="trouble-q">"Task timed out after 3.00 seconds"</div><div class="trouble-a">Set the timeout to 10 seconds (<a href="#s33">step 3.3</a>).</div></div>
+      <div class="trouble-item"><div class="trouble-q">The browser console shows "blocked by CORS policy"</div><div class="trouble-a">Two causes are possible. (1) The site is not in <code>ALLOWED_ORIGINS</code>. (2) CORS is set in the function URL settings and also in the code. Remove the CORS setting from the function URL (part 4).</div></div>
+      <div class="trouble-item"><div class="trouble-q">429 "Rate Exceeded" or "TooManyRequestsException"</div><div class="trouble-a">More calls than the reserved concurrency. If this occurs with normal visitors, increase the reserved concurrency (part 5).</div></div>
+      <div class="trouble-item"><div class="trouble-q">The map shows demo data or "sheet.proxy is missing"</div><div class="trouble-a">Examine the <code>sheet</code> block in <code>config.js</code>: the key must be <code>proxy</code>, the URL must start with <code>https://</code>, and the commas must be correct. One error in <code>config.js</code> stops all maps.</div></div>
+      <div class="trouble-item"><div class="trouble-q">A change in the sheet does not show</div><div class="trouble-a">Wait <code>CACHE_SECONDS</code> (default 5 minutes). Then do a hard refresh. For an immediate update, change any environment variable and click <strong>Save</strong>: this starts new instances with an empty cache.</div></div>
+      <div class="trouble-item"><div class="trouble-q">The coordinates are wrong (places in the sea)</div><div class="trouble-a">The function sends the values as the sheet shows them (for example <code>41,9028</code> with a comma). citymap.js reads both <code>,</code> and <code>.</code>. Make sure that the LAT and LON cells do not have a number format with fewer decimals.</div></div>
+    </section>
+
+    <!-- SUMMARY -->
+    <section id="summary" class="part">
+      <div class="part-header">
+        <div class="part-num" style="background:var(--p2)">✓</div>
+        <div class="part-title">Summary — keep these items</div>
+      </div>
+      <div class="table-wrap">
+      <table>
+        <tr><th>Item</th><th>Location</th></tr>
+        <tr><td>Service account e-mail</td><td>Google Cloud → IAM &amp; Admin → Service Accounts</td></tr>
+        <tr><td>JSON key file</td><td>Your computer (step 1.3). Keep it in a password manager. Never in GitHub.</td></tr>
+        <tr><td>Lambda function <code>citymap-sheet</code></td><td>AWS console → Lambda, in your region (for example eu-central-1)</td></tr>
+        <tr><td>Function URL</td><td>Lambda → Configuration → Function URL, and <code>sheet.proxy</code> in <code>citymap/config.js</code></td></tr>
+        <tr><td>Allowed tabs, sites and hidden columns</td><td>Lambda → Configuration → Environment variables</td></tr>
+        <tr><td>Budget alert</td><td>AWS → Billing and Cost Management → Budgets</td></tr>
+        <tr><td>Lambda code</td><td><code>citymap/aws-lambda/index.mjs</code> in this repository</td></tr>
+      </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer class="site-footer">Citymap · private sheet with AWS Lambda · <a href="readme.html">README</a></footer>
+
+<script>
+const version = "20261215-131629";
+
+// Copy buttons
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const pre = document.getElementById(btn.dataset.copy);
+    const text = pre.querySelector('code').innerText;
+    const done = () => {
+      btn.textContent = 'Copied!'; btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  });
+});
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { console.warn('Copy failed', e); }
+  ta.remove();
+}
+
+// Active TOC item while scrolling
+const tocLinks = document.querySelectorAll('.toc-list a');
+const targets = [...tocLinks].map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      tocLinks.forEach(l => l.classList.remove('active'));
+      const link = document.querySelector(`.toc-list a[href="#${entry.target.id}"]`);
+      if (link) link.classList.add('active');
+    });
+  }, { rootMargin: '-80px 0px -60% 0px' });
+  targets.forEach(t => observer.observe(t));
+}
+</script>
+</body>
+</html>
