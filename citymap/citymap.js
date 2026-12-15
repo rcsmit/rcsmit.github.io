@@ -148,8 +148,9 @@
    # version : 20261216-000500 - Opening state: when the data has at least one favourite, the map opens with ALL layers on and
    #                             "Favourites only" ticked. ?fav=0 opens it with all places; ?layer= still picks layers.
    #                             No favourites in the data: the layer settings (defaultLayers / visible_default) apply
+   # version : 20261216-015137 - Info popup: links to Terms and Privacy (rcsmit.github.io/legal)
    ========================================================================= */
-const version = "20261216-000500";
+const version = "20261216-015137";
 
 (function () {
   'use strict';
@@ -228,7 +229,9 @@ const version = "20261216-000500";
         { label: 'Website', text: 'rene-smit.com', url: 'https://rene-smit.com' },
         { label: 'Portfolio', text: 'rcsmit.github.io', url: 'https://rcsmit.github.io/' },
         { label: 'LinkedIn', text: 'linkedin.com/in/rcsmit', url: 'https://www.linkedin.com/in/rcsmit' },
-        { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' }
+        { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' },
+        { label: 'Terms', text: 'Terms', url: 'https://rcsmit.github.io/legal/#terms' },
+        { label: 'Privacy', text: 'Privacy', url: 'https://rcsmit.github.io/legal/#privacy' }
       ],
       close: 'Close'
     },
