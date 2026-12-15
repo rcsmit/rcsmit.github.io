@@ -90,6 +90,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [ridermania](https://rcsmit.github.io/ridermania) | Rider generator for DJs |
 | [melody_maker](https://rcsmit.github.io/melody_maker) | Turn notes into sheetmusic |
 | [renedaw](https://rcsmit.github.io/renedaw) | ReneDAW: browser DAW with clips, synths, drum machine and effects |
+| [midi2fake](https://rcsmit.github.io/midi2fake) | midi2fake: MIDI or karaoke file to leadsheet with melody, chords and lyrics; repeats removed |
 
 ---
 
