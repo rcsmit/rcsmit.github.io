@@ -150,8 +150,9 @@
    #                             No favourites in the data: the layer settings (defaultLayers / visible_default) apply
    # version : 20261216-015137 - Info popup: links to Terms and Privacy (rcsmit.github.io/legal)
    # version : 20261216-015437 - Info popup: Terms/Privacy links go to the visitors documents (#visitors-terms, #visitors-privacy)
+   # version : 20261216-015642 - Info popup: link text "Terms of use"
    ========================================================================= */
-const version = "20261216-015437";
+const version = "20261216-015642";
 
 (function () {
   'use strict';
@@ -231,7 +232,7 @@ const version = "20261216-015437";
         { label: 'Portfolio', text: 'rcsmit.github.io', url: 'https://rcsmit.github.io/' },
         { label: 'LinkedIn', text: 'linkedin.com/in/rcsmit', url: 'https://www.linkedin.com/in/rcsmit' },
         { label: 'Instagram', text: 'instagram.com/rcsmit', url: 'https://www.instagram.com/rcsmit' },
-        { label: 'Terms', text: 'Terms', url: 'https://rcsmit.github.io/legal/#visitors-terms' },
+        { label: 'Terms', text: 'Terms of use', url: 'https://rcsmit.github.io/legal/#visitors-terms' },
         { label: 'Privacy', text: 'Privacy', url: 'https://rcsmit.github.io/legal/#visitors-privacy' }
       ],
       close: 'Close'
