@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js" defer></script>
-<!-- version = "20261215-124500" -->
+<!-- version = "20261215-125000" -->
 <style>
   :root{
     --bg:#10141f; --panel:#181e2d; --panel2:#20283b; --line:#2e3850;
@@ -71,6 +71,15 @@
   .tp b{min-width:28px;text-align:center;color:var(--text)}
   .tp #tpKey{color:var(--accent);font-weight:600;min-width:34px}
   @media (max-width:560px){.tp{margin-left:0;width:100%}}
+  .solos{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .solohead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;flex-wrap:wrap}
+  .solohead small{color:var(--muted)}
+  .solorow{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;margin-top:8px;align-items:end}
+  .solorow .x{padding:7px 11px}
+  @media (max-width:560px){
+    .solorow{grid-template-columns:1fr 1fr auto;grid-template-areas:"trk trk x" "rng oct oct"}
+    .solorow .trk{grid-area:trk}.solorow .rng{grid-area:rng}.solorow .oct{grid-area:oct}.solorow .x{grid-area:x}
+  }
   .hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
   .hidden{display:none!important}
   @media print{
@@ -184,6 +193,13 @@
       <label class="c"><input type="checkbox" id="optSkipIntro"> Start at first melody note</label>
       <label class="c"><input type="checkbox" id="optBarNums" checked> Bar numbers</label>
     </div>
+    <div class="solos">
+      <div class="solohead">
+        <span>Instrumental solos <small>— show another track's line in these bars</small></span>
+        <button id="addSolo" type="button">+ Add solo</button>
+      </div>
+      <div id="soloList"></div>
+    </div>
     <div class="info" id="info"></div>
   </div>
 
@@ -223,7 +239,7 @@
 </main>
 
 <script>
-const version = "20261215-124500";
+const version = "20261215-125000";
 /* ======================================================================
    CORE (no DOM) — MIDI parsing, analysis, ABC + ChordPro generation
    ====================================================================== */
@@ -425,7 +441,7 @@ const Core = (() => {
       const instr = prog !== undefined ? GM[prog] : "";
       const label = `Track ${tr + 1} · Ch ${ch + 1}` + (name ? ` · ${name}` : "") + (instr ? ` (${instr})` : "") +
         ` — ${arr.length} notes` + (tokens.length ? `, lyric match ${Math.round(lyricMatch * 100)}%` : "");
-      out.push({ key, track: tr, ch, notes: arr, mean, poly, lyricMatch, score, label });
+      out.push({ key, track: tr, ch, notes: arr, mean, poly, lyricMatch, score, label, name });
     }
     out.sort((a, b) => b.score - a.score);
     return out;
@@ -576,6 +592,17 @@ const Core = (() => {
     return out;
   }
 
+  function parseBarRange(str, last) {
+    const set = new Set(); let error = "";
+    for (const part of String(str).split(/[,;\s]+/).filter(Boolean)) {
+      const m = part.match(/^(\d+)(?:\s*[-–]\s*(\d*))?$/);
+      if (!m) { error = `Could not read "${part}"`; continue; }
+      const a = parseInt(m[1], 10), b = m[2] === undefined ? a : (m[2] === "" ? last : parseInt(m[2], 10));
+      for (let k = Math.min(a, b); k <= Math.max(a, b); k++) set.add(k);
+    }
+    return { set, error };
+  }
+
   /* ---------- main analysis ---------- */
   function analyze(midi, lyr, opts) {
     const div = midi.division;
@@ -589,8 +616,66 @@ const Core = (() => {
     const cand = opts.candidates.find(c => c.key === opts.melodyKey) || opts.candidates[0];
     if (!cand) throw new Error("No melodic notes found (only drums?).");
 
+    let lastTick = 1;
+    for (const n of midi.notes) if (n.ch !== 9 && n.end > lastTick) lastTick = n.end;
+    const totalUnits = Math.ceil(lastTick / unitTicks) + 1;
+
+    /* bars */
+    const ts = midi.timeSigs.length ? midi.timeSigs : [{ tick: 0, num: 4, den: 4 }];
+    const bars = [];
+    let pos = 0;
+    while (pos < totalUnits) {
+      let cur = ts[0];
+      for (const t of ts) if (t.tick <= pos * unitTicks + 1e-6) cur = t;
+      let len = Math.round(cur.num * unitsPerWhole / cur.den);
+      if (len < 1) len = unitsPerWhole;
+      const compound = cur.den === 8 && cur.num % 3 === 0 && cur.num >= 6;
+      let beat = compound ? Math.round(3 * unitsPerWhole / 8) : Math.max(1, Math.round(unitsPerWhole / cur.den));
+      if (len % beat) beat = Math.max(1, Math.round(unitsPerWhole / cur.den));
+      const nBeats = Math.round(len / beat);
+      const mid = nBeats % 2 === 0 && nBeats >= 4 ? len / 2 : Infinity;
+      bars.push({ start: pos, len, beat, mid, num: cur.num, den: cur.den });
+      pos += len;
+    }
+
+    /* instrumental solos: bars taken from another track */
+    const solos = [], soloErrors = [];
+    for (const so of (opts.solos || [])) {
+      const sc = opts.candidates.find(c => c.key === so.key);
+      if (!sc || !so.range || !so.range.trim()) continue;
+      const pr = parseBarRange(so.range, bars.length);
+      if (pr.error) soloErrors.push(pr.error);
+      const nums = [...pr.set].filter(k => k >= 1 && k <= bars.length).sort((a, b) => a - b);
+      const runs = [];
+      for (const k of nums) { const r = runs[runs.length - 1]; if (r && k === r.b + 1) r.b = k; else runs.push({ a: k, b: k }); }
+      const prog = midi.programs[sc.key];
+      const name = (prog !== undefined ? GM[prog] : "") || sc.name || `Track ${sc.track + 1}`;
+      for (const r of runs) {
+        const startTick = bars[r.a - 1].start * unitTicks;
+        const endTick = (bars[r.b - 1].start + bars[r.b - 1].len) * unitTicks;
+        solos.push({ cand: sc, oct: so.oct, a: r.a, b: r.b, startTick, endTick, label: `Solo: ${name} — track ${sc.track + 1}, bars ${r.a}–${r.b}` });
+      }
+    }
+    const soloAt = (tick) => solos.find(so => tick >= so.startTick - 1 && tick < so.endTick - 1);
+    const mainMean = cand.notes.reduce((a, n) => a + n.pitch, 0) / Math.max(cand.notes.length, 1);
+    let rawAll = [];
+    for (const n of cand.notes) {
+      if (soloAt(n.tick)) continue;
+      let end = n.end;
+      for (const so of solos) if (so.startTick > n.tick && so.startTick < end) end = so.startTick;
+      rawAll.push({ tick: n.tick, end, pitch: n.pitch });
+    }
+    for (const so of solos) {
+      const inWin = so.cand.notes.filter(n => n.tick >= so.startTick - 1 && n.tick < so.endTick - 1);
+      if (!inWin.length) { soloErrors.push(`Track ${so.cand.track + 1} has no notes in bars ${so.a}–${so.b}`); continue; }
+      let sh = 0;
+      if (so.oct === "auto") { const m = inWin.reduce((a, n) => a + n.pitch, 0) / inWin.length; sh = Math.round((mainMean - m) / 12) * 12; }
+      else sh = parseInt(so.oct, 10) || 0;
+      for (const n of inWin) rawAll.push({ tick: n.tick, end: Math.min(n.end, so.endTick), pitch: n.pitch + sh, solo: true });
+    }
+
     /* melody: skyline, quantize */
-    const raw = cand.notes.slice().sort((a, b) => a.tick - b.tick || b.pitch - a.pitch);
+    const raw = rawAll.sort((a, b) => a.tick - b.tick || b.pitch - a.pitch);
     let mel = [];
     for (const n of raw) {
       const su = Math.round(n.tick / unitTicks);
@@ -616,31 +701,11 @@ const Core = (() => {
 
     /* accompaniment */
     const acc = midi.notes.filter(n => n.ch !== 9 && !(n.track === cand.track && n.ch === cand.ch));
-    const lastTick = Math.max(midi.endTick * 0, ...midi.notes.filter(n => n.ch !== 9).map(n => n.end), 1);
-    const totalUnits = Math.ceil(lastTick / unitTicks) + 1;
 
     /* key */
     let key = detectKey(midi.notes);
     const detectedKey = makeKey(key.tonic + T, key.minor);
     key = opts.keyName && opts.keyName !== "auto" ? keyFromName(opts.keyName) : detectedKey;
-
-    /* bars */
-    const ts = midi.timeSigs.length ? midi.timeSigs : [{ tick: 0, num: 4, den: 4 }];
-    const bars = [];
-    let pos = 0;
-    while (pos < totalUnits) {
-      let cur = ts[0];
-      for (const t of ts) if (t.tick <= pos * unitTicks + 1e-6) cur = t;
-      let len = Math.round(cur.num * unitsPerWhole / cur.den);
-      if (len < 1) len = unitsPerWhole;
-      const compound = cur.den === 8 && cur.num % 3 === 0 && cur.num >= 6;
-      let beat = compound ? Math.round(3 * unitsPerWhole / 8) : Math.max(1, Math.round(unitsPerWhole / cur.den));
-      if (len % beat) beat = Math.max(1, Math.round(unitsPerWhole / cur.den));
-      const nBeats = Math.round(len / beat);
-      const mid = nBeats % 2 === 0 && nBeats >= 4 ? len / 2 : Infinity;
-      bars.push({ start: pos, len, beat, mid, num: cur.num, den: cur.den });
-      pos += len;
-    }
 
     /* hold a phrase-end note to the bar line when only a short gap is left */
     if (gapMax > 0) for (let i = 0; i < mel.length; i++) {
@@ -845,6 +910,11 @@ const Core = (() => {
       if (filtered.length) { barData.length = 0; barData.push(...filtered); }
       else if (!rangeError) rangeError = `No bars in that range (this song has bars ${allNums.first}–${allNums.last})`;
     }
+    for (const bd of barData) {
+      const so = solos.find(x => bd.num >= x.a && bd.num <= x.b);
+      bd.solo = so ? so.a + ":" + so.b : "";
+      if (so && bd.num === so.a) bd.soloLabel = so.label;
+    }
     for (let i = 1; i < barData.length; i++) barData[i].jump = barData[i].num !== barData[i - 1].num + 1;
 
     /* repeat detection */
@@ -859,7 +929,7 @@ const Core = (() => {
         for (let j = 0; j < i; j++) {
           if (src[j] !== j) continue;
           let L = 0;
-          while (i + L < N && j + L < i && src[j + L] === j + L && barData[j + L].sig === barData[i + L].sig && (L === 0 || (!barData[i + L].jump && !barData[j + L].jump))) L++;
+          while (i + L < N && j + L < i && src[j + L] === j + L && barData[j + L].sig === barData[i + L].sig && barData[j + L].solo === barData[i + L].solo && (L === 0 || (!barData[i + L].jump && !barData[j + L].jump))) L++;
           if (L >= minL && (!best || L > best.L)) best = { j, L };
         }
         if (best && barData.slice(i, i + best.L).some(b => b.pieces.some(p => p.note) || b.pieces[0].active)) {
@@ -897,7 +967,7 @@ const Core = (() => {
     }
     /* sections over original bars */
     const splits = new Set([0, N]);
-    for (let i = 1; i < N; i++) if (barData[i].jump) splits.add(i);
+    for (let i = 1; i < N; i++) if (barData[i].jump || barData[i].solo !== barData[i - 1].solo) splits.add(i);
     for (const r of refs) { splits.add(r.j); splits.add(r.j + r.L); splits.add(r.i); splits.add(r.i + r.L); }
     const origBars = [];
     for (let i = 0; i < N; i++) if (src[i] === i) origBars.push(i);
@@ -950,7 +1020,7 @@ const Core = (() => {
       bars: useBars, barData, sections, form, refs, key, detectedKey, clef, octShift, T,
       unitsPerWhole, unitsPerQuarter, unitTicks, cand, matched, tokens,
       tempo: midi.tempos.length ? midi.tempos[0].bpm : 120,
-      collapsedBars: refs.reduce((s, r) => s + r.L, 0), rangeError, allNums,
+      collapsedBars: refs.reduce((s, r) => s + r.L, 0), rangeError, allNums, solos, soloErrors,
     };
   }
   function sectionLabel(i) { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
@@ -1012,6 +1082,7 @@ const Core = (() => {
       }
       const nb = s.end - s.start;
       for (let lb = 0; lb < nb; lb += barsPerLine) {
+        if (lb === 0 && A.barData[s.start].soloLabel) L.push("%%text " + A.barData[s.start].soloLabel.replace(/%/g, ""));
         if (meta.barNumbers) L.push("%%setbarnb " + A.barData[s.start + lb].num);
         let music = "";
         const verseItems = Array.from({ length: nv }, () => []);
@@ -1105,6 +1176,7 @@ const Core = (() => {
       const flush = () => { if (line.trim()) out.push(line.replace(/\s+$/, "")); line = ""; lineHasWords = false; lineBars = 0; };
       const perLine = Math.max(1, meta.barsPerLine | 0 || 4);
       for (const bd of bars) {
+        if (bd.soloLabel) { flush(); if (pending.length) { out.push(pending.map(c => `[${c}]`).join(" ")); pending = []; } out.push(`{comment: ${bd.soloLabel}}`); }
         if (lineHasWords) lineBars++;
         firstInBar = true;
         for (const p of bd.pieces) {
@@ -1177,6 +1249,7 @@ if (typeof module !== "undefined") module.exports = Core;
         if (!cands.length) throw new Error("No melodic notes found in this file.");
         fileBase = f.name.replace(/\.[^.]+$/, "") || "leadsheet";
         $("optMelody").innerHTML = cands.map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`).join("");
+        $("soloList").innerHTML = "";
         const guessTitle = lyr.title || (midi.trackNames[0] && midi.format === 1 ? midi.trackNames[0] : "") || fileBase.replace(/[_-]+/g, " ");
         $("optTitle").value = guessTitle;
         $("optArtist").value = lyr.artist || "";
@@ -1201,6 +1274,8 @@ if (typeof module !== "undefined") module.exports = Core;
       octave: $("optOctave").value, slash: $("optSlash").checked, skipIntro: $("optSkipIntro").checked,
       collapse: $("optCollapse").checked, minRep: parseInt($("optMinRep").value, 10),
       range: $("optRange").value,
+      solos: [...document.querySelectorAll("#soloList .solorow")].map(r => ({
+        key: r.querySelector(".trk select").value, range: r.querySelector(".rng input").value, oct: r.querySelector(".oct select").value })),
     };
   }
   function meta() { return { title: $("optTitle").value.trim(), artist: $("optArtist").value.trim(), barsPerLine: parseInt($("optBars").value, 10) || 4, barNumbers: $("optBarNums").checked }; }
@@ -1527,6 +1602,8 @@ if (typeof module !== "undefined") module.exports = Core;
       <span>Key: <b>${keyTxt}</b></span><span>Time: <b>${ts}</b></span><span>Tempo: <b>${Math.round(A.tempo)} bpm</b></span>
       <span>Bars: <b>${A.barData.length}</b> (song has ${A.allNums.first}–${A.allNums.last})</span>`;
     if (A.rangeError) html += `<span class="warn">${escapeHtml(A.rangeError)}</span>`;
+    if (A.solos.length) html += `<span>Solos: <b>${A.solos.map(x => `track ${x.cand.track + 1} bars ${x.a}–${x.b}`).join(", ")}</b></span>`;
+    for (const e of A.soloErrors) html += `<span class="warn">${escapeHtml(e)}</span>`;
     if (A.tokens.length) {
       const pct = Math.round(A.matched / A.tokens.length * 100);
       html += `<span class="${pct < 80 ? "warn" : ""}">Lyrics: <b>${A.matched}/${A.tokens.length}</b> syllables placed (${pct}%)</span>`;
@@ -1570,6 +1647,28 @@ if (typeof module !== "undefined") module.exports = Core;
     }, i * 600));
   });
   $("btnPdf").addEventListener("click", downloadPdf);
+  function addSoloRow() {
+    if (!cands.length) return;
+    const row = document.createElement("div"); row.className = "solorow";
+    const mel = $("optMelody").value;
+    const def = cands.find(c => c.key !== mel) || cands[0];
+    row.innerHTML = `
+      <label class="f trk">Track
+        <select>${cands.map(c => `<option value="${c.key}"${c.key === def.key ? " selected" : ""}>${escapeHtml(c.label.replace(/ — .*$/, ""))}</option>`).join("")}</select>
+      </label>
+      <label class="f rng">Bars
+        <input type="text" placeholder="e.g. 49-56" inputmode="numeric">
+      </label>
+      <label class="f oct">Octave
+        <select><option value="auto" selected>auto</option><option value="-12">−1</option><option value="0">as in file</option><option value="12">+1</option></select>
+      </label>
+      <button class="x" type="button" aria-label="Remove solo">×</button>`;
+    row.querySelector(".x").addEventListener("click", () => { row.remove(); regenerate(); });
+    row.querySelectorAll("select,input").forEach(el => el.addEventListener("change", regenerate));
+    $("soloList").appendChild(row);
+    row.querySelector(".rng input").focus();
+  }
+  $("addSolo").addEventListener("click", addSoloRow);
   const tpSet = (d) => {
     let v = (parseInt($("optTranspose").value, 10) || 0) + d;
     if (v > 11) v = 11; if (v < -11) v = -11;
