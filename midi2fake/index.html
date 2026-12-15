@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js" defer></script>
-<!-- version = "20261215-125000" -->
+<!-- version = "20261215-133500" -->
 <style>
   :root{
     --bg:#10141f; --panel:#181e2d; --panel2:#20283b; --line:#2e3850;
@@ -71,6 +71,10 @@
   .tp b{min-width:28px;text-align:center;color:var(--text)}
   .tp #tpKey{color:var(--accent);font-weight:600;min-width:34px}
   @media (max-width:560px){.tp{margin-left:0;width:100%}}
+  .sheet{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .sheet summary{cursor:pointer;font-size:14px}
+  .sheet summary:hover{color:var(--accent)}
+  .sheet textarea{min-height:220px;margin-top:8px;white-space:pre;overflow-x:auto}
   .solos{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
   .solohead{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;flex-wrap:wrap}
   .solohead small{color:var(--muted)}
@@ -165,8 +169,23 @@
           <option value="24">+2 octaves</option>
         </select>
       </label>
+      <label class="f">Notation size
+        <select id="optSize">
+          <option value="0.8">80%</option>
+          <option value="1">100%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5" selected>150%</option>
+          <option value="1.75">175%</option>
+          <option value="2">200%</option>
+          <option value="2.5">250%</option>
+        </select>
+      </label>
       <label class="f">Bars per line
-        <input type="number" id="optBars" min="1" max="8" step="1" value="4">
+        <select id="optBars">
+          <option value="auto" selected>auto (fits the size)</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+        </select>
       </label>
       <label class="f">Min. length of a repeated section
         <select id="optMinRep">
@@ -193,6 +212,16 @@
       <label class="c"><input type="checkbox" id="optSkipIntro"> Start at first melody note</label>
       <label class="c"><input type="checkbox" id="optBarNums" checked> Bar numbers</label>
     </div>
+    <details class="sheet" id="sheetBox">
+      <summary>Use your own chords — paste a chord sheet (chords above the lyrics)</summary>
+      <p class="hint">Paste chords on a line above the lyric line, as on Ultimate Guitar. The chords are matched to the karaoke lyrics word by word. Chords after the end of a line, or on a line without lyrics, are spread out until the next chord. Section names such as [Chorus] are skipped. The chords snap to the nearest beat and follow the transpose setting.</p>
+      <textarea id="optSheet" spellcheck="false" placeholder="D                           Asus4        A&#10;   J'ai compris tous les mots, j'ai bien compris, merci"></textarea>
+      <div class="bar">
+        <button class="primary" id="btnSheetApply" type="button">Match chords</button>
+        <button id="btnSheetClear" type="button">Back to detected chords</button>
+        <span id="sheetState" class="hint" style="margin:0"></span>
+      </div>
+    </details>
     <div class="solos">
       <div class="solohead">
         <span>Instrumental solos <small>— show another track's line in these bars</small></span>
@@ -239,7 +268,7 @@
 </main>
 
 <script>
-const version = "20261215-125000";
+const version = "20261215-133500";
 /* ======================================================================
    CORE (no DOM) — MIDI parsing, analysis, ABC + ChordPro generation
    ====================================================================== */
@@ -603,6 +632,153 @@ const Core = (() => {
     return { set, error };
   }
 
+
+  /* ---------- pasted chord sheet (chords above lyrics) ---------- */
+  const QUAL_RE = /^(?:m|min|maj|M|dim|aug|sus|add|no|alt|\d|[()#b+\-°øΔ])*$/;
+  function parseChordSym(tok) {
+    const t = tok.replace(/♯/g, "#").replace(/♭/g, "b");
+    const m = t.match(/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/);
+    if (!m || !QUAL_RE.test(m[3])) return null;
+    const pc = (L, a) => (NAT[LET.indexOf(L)] + (a === "#" ? 1 : a === "b" ? -1 : 0) + 12) % 12;
+    return { root: pc(m[1], m[2]), qual: m[3], bass: m[4] ? pc(m[4], m[5]) : null };
+  }
+  const IGNORABLE = /^(\|+|-+|x\d+|\(x\d+\)|\d+x|N\.?C\.?|\/|%|\.+|:?\|:?|\(|\))$/i;
+  function chordTokens(line) {
+    const out = []; const re = /\S+/g; let m, any = false;
+    while ((m = re.exec(line))) {
+      const c = parseChordSym(m[0]);
+      if (c) { out.push({ col: m.index, chord: c, text: m[0] }); any = true; }
+      else if (!IGNORABLE.test(m[0])) return null;
+    }
+    return any ? out : null;
+  }
+  function normWord(w) {
+    return w.replace(/œ/gi, "oe").replace(/æ/gi, "ae").replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  function lev1(a, b) {                 // true if edit distance <= 1
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, e = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++e > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return e + (a.length - i) + (b.length - j) <= 1;
+  }
+  function wordScore(a, b) {
+    if (a === b) return 2;
+    if (a.length >= 4 && b.length >= 4 && lev1(a, b)) return 1.2;
+    if (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a))) return 1;
+    return -1;
+  }
+  function sheetChords(text, tokens, div) {
+    const lines = String(text).replace(/\t/g, "    ").split(/\r?\n/);
+    const items = [];
+    const isHeader = (l) => /^\s*[\[{].*[\]}]\s*$/.test(l) || /^\s*(verse|chorus|bridge|intro|outro|pre-?chorus|refrain|couplet|solo|interlude|coda)\b.*:?\s*$/i.test(l);
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (!l.trim()) continue;
+      const ch = chordTokens(l);
+      if (ch) {
+        const nx = lines[i + 1];
+        if (nx !== undefined && nx.trim() && !chordTokens(nx) && !isHeader(nx)) { items.push({ chords: ch, lyric: nx }); i++; }
+        else items.push({ chords: ch, lyric: "" });
+      } else if (!isHeader(l)) items.push({ chords: [], lyric: l });
+    }
+    /* pasted words */
+    const P = [];
+    items.forEach((it, ii) => {
+      it.words = [];
+      const re = /\S+/g; let m;
+      while ((m = re.exec(it.lyric))) {
+        const n = normWord(m[0]);
+        if (!n) continue;
+        const w = { norm: n, col: m.index, len: m[0].length, item: ii, idx: P.length, raw: m[0] };
+        it.words.push(w); P.push(w);
+      }
+    });
+    /* midi words from syllable tokens */
+    const M = [];
+    tokens.forEach((t, ti) => {
+      const n = normWord(t.text);
+      if (t.wordStart || !M.length) M.push({ norm: "", sylls: [] });
+      const w = M[M.length - 1];
+      w.sylls.push({ ti, start: w.norm.length, len: Math.max(1, n.length) });
+      w.norm += n;
+    });
+    const Mw = M.filter(w => w.norm);
+    /* global alignment with free end gaps */
+    const n = P.length, mm = Mw.length, G = -0.45;
+    const match = new Array(n).fill(-1);
+    if (n && mm) {
+      const W = mm + 1;
+      const D = new Float32Array((n + 1) * W), B = new Uint8Array((n + 1) * W);
+      for (let i = 1; i <= n; i++) { D[i * W] = 0; B[i * W] = 1; }
+      for (let j = 1; j <= mm; j++) { D[j] = 0; B[j] = 2; }
+      for (let i = 1; i <= n; i++) for (let j = 1; j <= mm; j++) {
+        const d = D[(i - 1) * W + j - 1] + wordScore(P[i - 1].norm, Mw[j - 1].norm);
+        const u = D[(i - 1) * W + j] + G, l = D[i * W + j - 1] + G;
+        if (d >= u && d >= l) { D[i * W + j] = d; B[i * W + j] = 0; }
+        else if (u >= l) { D[i * W + j] = u; B[i * W + j] = 1; }
+        else { D[i * W + j] = l; B[i * W + j] = 2; }
+      }
+      let bi = n, bj = mm, best = -Infinity;
+      for (let j = 0; j <= mm; j++) if (D[n * W + j] > best) { best = D[n * W + j]; bi = n; bj = j; }
+      for (let i = 0; i <= n; i++) if (D[i * W + mm] > best) { best = D[i * W + mm]; bi = i; bj = mm; }
+      let i = bi, j = bj;
+      while (i > 0 && j > 0) {
+        const b = B[i * W + j];
+        if (b === 0) { if (wordScore(P[i - 1].norm, Mw[j - 1].norm) > 0) match[i - 1] = j - 1; i--; j--; }
+        else if (b === 1) i--; else j--;
+      }
+    }
+    /* anchor each chord */
+    const seq = [];
+    let matchedWords = match.filter(x => x >= 0).length;
+    items.forEach(it => {
+      const lastMatched = [...it.words].reverse().find(w => match[w.idx] >= 0);
+      const lastTick = lastMatched ? tokens[Mw[match[lastMatched.idx]].sylls[Mw[match[lastMatched.idx]].sylls.length - 1].ti].tick : null;
+      for (const c of it.chords) {
+        let w = it.words.find(x => x.col + x.len > c.col);
+        let tick = null, tail = false;
+        if (!w) tail = it.words.length > 0;
+        else if (match[w.idx] >= 0) {
+          const mw = Mw[match[w.idx]];
+          const off = Math.max(0, c.col - w.col);
+          const ratio = off / Math.max(1, w.len);
+          let sy = mw.sylls[0];
+          for (const x of mw.sylls) if (x.start / Math.max(1, mw.norm.length) <= ratio + 1e-6) sy = x;
+          tick = tokens[sy.ti].tick;
+        }
+        seq.push({ chord: c.chord, text: c.text, tick, tail, lastTick });
+      }
+    });
+    /* keep anchors monotonic */
+    let lastK = -Infinity;
+    for (const c of seq) if (c.tick !== null) { if (c.tick < lastK) c.tick = null; else lastK = c.tick; }
+    const anchored = seq.filter(c => c.tick !== null).length;
+    /* spread the others */
+    const bar = div * 4;
+    for (let i = 0; i < seq.length;) {
+      if (seq[i].tick !== null) { i++; continue; }
+      let j = i; while (j < seq.length && seq[j].tick === null) j++;
+      const nRun = j - i;
+      const tA = i > 0 ? seq[i - 1].tick : null, tB = j < seq.length ? seq[j].tick : null;
+      if (tA === null && tB === null) { for (let k = 0; k < nRun; k++) seq[i + k].tick = k * bar; }
+      else if (tA === null) { for (let k = 0; k < nRun; k++) seq[i + k].tick = Math.max(0, tB - (nRun - k) * bar); }
+      else if (tB === null) {
+        const s0 = seq[i].tail && seq[i].lastTick !== null ? Math.max(tA + div, seq[i].lastTick + div / 2) : tA + bar;
+        for (let k = 0; k < nRun; k++) seq[i + k].tick = s0 + k * bar;
+      } else {
+        let s0 = seq[i].tail && seq[i].lastTick !== null ? Math.max(tA + div / 2, seq[i].lastTick + div / 2) : tA + (tB - tA) / (nRun + 1);
+        if (s0 >= tB) s0 = tA + (tB - tA) / (nRun + 1);
+        for (let k = 0; k < nRun; k++) seq[i + k].tick = s0 + (tB - s0) * k / nRun;
+      }
+      i = j;
+    }
+    return { seq, stats: { chords: seq.length, anchored, words: P.length, matchedWords } };
+  }
+
   /* ---------- main analysis ---------- */
   function analyze(midi, lyr, opts) {
     const div = midi.division;
@@ -734,11 +910,12 @@ const Core = (() => {
     /* chord segments */
     const vocab = { triads: 0, sevenths: 1, extended: 2 }[opts.vocab] ?? 1;
     const segs = [];
+    const chordRes = opts.sheet && opts.sheet.trim() && lyr.tokens.length ? "beat" : opts.chordRes;
     for (const b of bars) {
       let pts = [0];
-      if (opts.chordRes === "half" && isFinite(b.mid)) pts = [0, b.mid];
-      else if (opts.chordRes === "half" && Math.round(b.len / b.beat) === 2) pts = [0, b.beat];
-      else if (opts.chordRes === "beat") { pts = []; for (let r = 0; r < b.len; r += b.beat) pts.push(r); }
+      if (chordRes === "half" && isFinite(b.mid)) pts = [0, b.mid];
+      else if (chordRes === "half" && Math.round(b.len / b.beat) === 2) pts = [0, b.beat];
+      else if (chordRes === "beat") { pts = []; for (let r = 0; r < b.len; r += b.beat) pts.push(r); }
       for (let i = 0; i < pts.length; i++) segs.push({ start: b.start + pts[i], end: b.start + (pts[i + 1] ?? b.len) });
     }
     let prev = null;
@@ -793,6 +970,39 @@ const Core = (() => {
     const segChord = [];
     let act = null;
     for (let i = 0; i < segs.length; i++) { if (chordAt[i]) act = chordAt[i].sym; segChord.push(act); }
+
+    /* pasted chord sheet overrides detection from its first chord on */
+    let sheetInfo = null;
+    if (opts.sheet && opts.sheet.trim()) {
+      if (!lyr.tokens.length) sheetInfo = { error: "This file has no lyrics, so pasted chords cannot be matched." };
+      else {
+        const sc = sheetChords(opts.sheet, lyr.tokens, div);
+        sheetInfo = sc.stats;
+        if (!sc.seq.length) sheetInfo.error = "No chord lines found in the pasted text.";
+        const segStarts = segs.map(x => x.start);
+        const ov = new Array(segs.length).fill(null);
+        let firstSeg = Infinity, lastSi = -1;
+        for (const c of sc.seq) {
+          const u = c.tick / unitTicks;
+          let lo = 0, hi = segs.length - 1;
+          while (lo < hi) { const m = (lo + hi + 1) >> 1; if (segStarts[m] <= u) lo = m; else hi = m - 1; }
+          let si = lo;
+          if (si + 1 < segs.length && Math.abs(segStarts[si + 1] - u) < Math.abs(u - segStarts[si])) si++;
+          if (si <= lastSi) si = lastSi + 1;          // two chords on one grid point: move the later one on
+          if (si >= segs.length) continue;
+          lastSi = si;
+          const ch = c.chord;
+          ov[si] = pcName(ch.root + T, key) + ch.qual + (ch.bass !== null ? "/" + pcName(ch.bass + T, key) : "");
+          firstSeg = Math.min(firstSeg, si);
+        }
+        let a2 = null;
+        for (let i = 0; i < segs.length; i++) {
+          if (i < firstSeg) continue;
+          if (ov[i]) a2 = ov[i];
+          segChord[i] = a2;
+        }
+      }
+    }
 
     /* lyrics → melody notes */
     let matched = 0;
@@ -1020,7 +1230,7 @@ const Core = (() => {
       bars: useBars, barData, sections, form, refs, key, detectedKey, clef, octShift, T,
       unitsPerWhole, unitsPerQuarter, unitTicks, cand, matched, tokens,
       tempo: midi.tempos.length ? midi.tempos[0].bpm : 120,
-      collapsedBars: refs.reduce((s, r) => s + r.L, 0), rangeError, allNums, solos, soloErrors,
+      collapsedBars: refs.reduce((s, r) => s + r.L, 0), rangeError, allNums, solos, soloErrors, sheetInfo,
     };
   }
   function sectionLabel(i) { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
@@ -1081,12 +1291,19 @@ const Core = (() => {
         L.push(`P:${s.label}${occ > 1 ? "  (×" + occ + ")" : ""}`);
       }
       const nb = s.end - s.start;
-      for (let lb = 0; lb < nb; lb += barsPerLine) {
+      const groups = [];
+      for (let bi = 0; bi < nb; bi++) {
+        const g = groups[groups.length - 1];
+        const brk = meta.breakAt ? meta.breakAt.has(s.start + bi) : (g && g.length >= barsPerLine);
+        if (!g || brk) groups.push([bi]); else g.push(bi);
+      }
+      for (const grp of groups) {
+        const lb = grp[0], le = grp[grp.length - 1] + 1;
         if (lb === 0 && A.barData[s.start].soloLabel) L.push("%%text " + A.barData[s.start].soloLabel.replace(/%/g, ""));
         if (meta.barNumbers) L.push("%%setbarnb " + A.barData[s.start + lb].num);
         let music = "";
         const verseItems = Array.from({ length: nv }, () => []);
-        for (let bi = lb; bi < Math.min(nb, lb + barsPerLine); bi++) {
+        for (let bi = lb; bi < le; bi++) {
           const bd = A.barData[s.start + bi];
           const b = bd.bar;
           const ts = `${b.num}/${b.den}`;
@@ -1136,7 +1353,7 @@ const Core = (() => {
           }
         }
         // fix "-" followed by a token: "hel-" then next item works in abcjs as divider
-        if (lb + barsPerLine >= nb) music = music.replace(/\| $/, A.sections.indexOf(s) === A.sections.length - 1 ? "|]" : "||");
+        if (le >= nb) music = music.replace(/\| $/, A.sections.indexOf(s) === A.sections.length - 1 ? "|]" : "||");
         L.push(music.trim());
         for (let v = 0; v < nv; v++) {
           const items = verseItems[v];
@@ -1146,6 +1363,55 @@ const Core = (() => {
     }
     return L.join("\n") + "\n";
   }
+  /* estimated width of every bar (abcjs units), lyrics of all verses included */
+  function barWidths(A) {
+    const w = new Array(A.barData.length).fill(60);
+    for (const s of A.sections) for (let bi = 0; bi < s.end - s.start; bi++) {
+      const bd = A.barData[s.start + bi];
+      const occ = (s.verses.length ? s.verses : [s.start]).map(o => A.barData[o + bi]).filter(Boolean);
+      let tot = 14;
+      bd.pieces.forEach((p, pi) => {
+        const nw = p.note ? 15 + 7 * Math.log2(p.len + 1) + (p.tieOut ? 3 : 0) : 10 + 5 * Math.log2(p.len + 1);
+        let lw = 0;
+        for (const ob of occ) {
+          const q = ob.pieces[pi];
+          if (q && q.head && q.note && q.note.lyr) lw = Math.max(lw, q.note.lyr.text.length * 6.6 + 10 + (q.hyph ? 6 : 0));
+        }
+        if (p.active && (pi === 0 || bd.pieces[pi - 1].active !== p.active)) lw = Math.max(lw, p.active.length * 8.8 + 10);
+        tot += Math.max(nw, lw);
+      });
+      if (bd.pieces.every(p => !p.note)) tot = Math.max(45, Math.min(tot, 90));
+      w[s.start + bi] = tot;
+    }
+    return w;
+  }
+  /* line breaks per section, lines about equally full (no line over the capacity if possible) */
+  function lineBreaks(A, capacity, maxBars) {
+    const w = barWidths(A), breaks = new Set();
+    const lead = 48 + 9 * Math.abs(A.key.fifths);
+    const cap = Math.max(60, capacity - lead);
+    maxBars = maxBars || 8;
+    for (const s of A.sections) {
+      const n = s.end - s.start;
+      const cost = new Array(n + 1).fill(Infinity), from = new Array(n + 1).fill(0);
+      cost[0] = 0;
+      for (let i = 1; i <= n; i++) {
+        let width = 0;
+        for (let j = i - 1; j >= 0 && i - j <= maxBars; j--) {
+          width += w[s.start + j];
+          const over = width > cap;
+          if (over && j < i - 1) break;
+          const slack = Math.max(0, cap - width) / cap;
+          const c = cost[j] + slack * slack * 100 + (over ? 400 : 0) + 1;
+          if (c < cost[i]) { cost[i] = c; from[i] = j; }
+        }
+      }
+      let i = n;
+      while (i > 0) { breaks.add(s.start + from[i]); i = from[i]; }
+    }
+    return breaks;
+  }
+
   function lastActive(bd) { return bd.pieces.length ? bd.pieces[bd.pieces.length - 1].active : null; }
   function joinLyricItems(items) {
     let s = "";
@@ -1180,9 +1446,9 @@ const Core = (() => {
         if (lineHasWords) lineBars++;
         firstInBar = true;
         for (const p of bd.pieces) {
+          if (p.active && p.active !== lastChord) { pending.push(p.active); lastChord = p.active; }
           if (!p.note) { restRun += p.len; continue; }
           const longRest = restRun >= bd.bar.len / 2; restRun = 0;
-          if (p.active && p.active !== lastChord) { pending.push(p.active); lastChord = p.active; }
           if (!(p.head && p.note.lyr)) continue;
           const ly = p.note.lyr;
           const gapBreak = !hasNL && (longRest || (lineBars >= perLine && firstInBar));
@@ -1214,7 +1480,7 @@ const Core = (() => {
     return out.join("\n").replace(/\n{3,}/g, "\n\n");
   }
 
-  return { parseMidi, extractLyrics, melodyCandidates, analyze, toAbc, toChordPro, formString, ALL_KEYS, GM };
+  return { parseMidi, extractLyrics, melodyCandidates, analyze, toAbc, toChordPro, formString, lineBreaks, ALL_KEYS, GM };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -1226,7 +1492,7 @@ if (typeof module !== "undefined") module.exports = Core;
 (() => {
   const $ = (id) => document.getElementById(id);
   let midi = null, lyr = null, cands = [], fileBase = "leadsheet", abcText = "", choText = "", visualObj = null, A = null;
-  let synthControl = null;
+  let synthControl = null, sheetText = "";
 
   const keySel = $("optKey");
   keySel.innerHTML = `<option value="auto">auto (detected)</option>` + Core.ALL_KEYS.map(k => `<option value="${k}">${k.endsWith("m") ? k.slice(0, -1) + " minor" : k + " major"}</option>`).join("");
@@ -1250,6 +1516,7 @@ if (typeof module !== "undefined") module.exports = Core;
         fileBase = f.name.replace(/\.[^.]+$/, "") || "leadsheet";
         $("optMelody").innerHTML = cands.map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`).join("");
         $("soloList").innerHTML = "";
+        sheetText = ""; $("sheetState").textContent = "";
         const guessTitle = lyr.title || (midi.trackNames[0] && midi.format === 1 ? midi.trackNames[0] : "") || fileBase.replace(/[_-]+/g, " ");
         $("optTitle").value = guessTitle;
         $("optArtist").value = lyr.artist || "";
@@ -1273,12 +1540,12 @@ if (typeof module !== "undefined") module.exports = Core;
       transpose: parseInt($("optTranspose").value, 10) || 0, keyName: $("optKey").value,
       octave: $("optOctave").value, slash: $("optSlash").checked, skipIntro: $("optSkipIntro").checked,
       collapse: $("optCollapse").checked, minRep: parseInt($("optMinRep").value, 10),
-      range: $("optRange").value,
+      range: $("optRange").value, sheet: sheetText,
       solos: [...document.querySelectorAll("#soloList .solorow")].map(r => ({
         key: r.querySelector(".trk select").value, range: r.querySelector(".rng input").value, oct: r.querySelector(".oct select").value })),
     };
   }
-  function meta() { return { title: $("optTitle").value.trim(), artist: $("optArtist").value.trim(), barsPerLine: parseInt($("optBars").value, 10) || 4, barNumbers: $("optBarNums").checked }; }
+  function meta() { return { title: $("optTitle").value.trim(), artist: $("optArtist").value.trim(), barsPerLine: $("optBars").value === "auto" ? "auto" : (parseInt($("optBars").value, 10) || 4), barNumbers: $("optBarNums").checked }; }
 
   function regenerate() {
     if (!midi) return;
@@ -1286,17 +1553,26 @@ if (typeof module !== "undefined") module.exports = Core;
       A = Core.analyze(midi, lyr, opts());
       const m = meta();
       const mode = $("optPages").value;
+      curStaffW = Math.round(STAFFW / (parseFloat($("optSize").value) || 1));
+      const fixed = m.barsPerLine !== "auto";
+      const variants = [];
+      if (fixed) {
+        if (mode === "auto") variants.push({ barsPerLine: m.barsPerLine });
+        else for (let b = m.barsPerLine; b <= 8; b++) variants.push({ barsPerLine: b });
+      } else {
+        const base = autoBreaks(A, m);
+        variants.push({ breakAt: base.breaks, f: base.f });
+        if (mode !== "auto") for (const k of [1.25, 1.5, 1.8, 2.2, 2.7, 3.3]) variants.push({ breakAt: Core.lineBreaks(A, curStaffW * base.f * k), f: base.f * k });
+      }
       let best = null;
-      const maxBpl = Math.max(m.barsPerLine, mode === "auto" ? m.barsPerLine : 8);
-      for (let bpl = m.barsPerLine; bpl <= maxBpl; bpl++) {
-        const txt = Core.toAbc(A, Object.assign({}, m, { barsPerLine: bpl }));
+      for (const v of variants) {
+        const txt = Core.toAbc(A, Object.assign({}, m, v));
         const res = layoutPages(txt, true);
-        if (!best || res.scale > best.scale + 0.02) best = { txt, bpl, scale: res.scale };
-        if (res.scale >= 0.82) break;
+        if (!best || res.eff > best.eff + 0.01) best = { txt, v, eff: res.eff };
       }
       abcText = best.txt;
-      fitInfo = { bpl: best.bpl, scale: best.scale };
-      choText = Core.toChordPro(A, m);
+      fitInfo = { bpl: best.v.barsPerLine || 0, eff: best.eff, lines: splitAbc(abcText).systems.length, bars: A.barData.length };
+      choText = Core.toChordPro(A, Object.assign({}, m, { barsPerLine: best.v.barsPerLine || 4 }));
       $("abcText").value = abcText;
       render(abcText);
       renderChordPro(choText);
@@ -1310,6 +1586,7 @@ if (typeof module !== "undefined") module.exports = Core;
   /* ---------- page layout ---------- */
   const PAPERS = { a4: { w: 210, h: 297, m: 12 }, letter: { w: 215.9, h: 279.4, m: 12 } };
   const STAFFW = 720;
+  let curStaffW = STAFFW;
   const ABC_FORMAT = { gchordfont: "Helvetica 15 bold", vocalfont: "Helvetica 13", titlefont: "Helvetica 22 bold", subtitlefont: "Helvetica 13", partsfont: "Helvetica 15 bold", composerfont: "Helvetica 13 italic", textfont: "Helvetica 13", tempofont: "Helvetica 12", annotationfont: "Helvetica 10", partsbox: true, stretchlast: true };
   let pageInfo = { scale: 1, pages: [] }, fitInfo = null;
   const paper = () => PAPERS[$("optPaper").value] || PAPERS.a4;
@@ -1379,7 +1656,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function renderPagesFor(sp, starts) {
     const P = paper(), cw = P.w - 2 * P.m, ch = P.h - 2 * P.m;
     const host = $("pages");
-    let pages = [], staffW = STAFFW;
+    let pages = [], staffW = curStaffW;
     for (let pass = 0; pass < 3; pass++) {
     host.innerHTML = ""; pages = [];
     starts.forEach((st, pi) => {
@@ -1408,12 +1685,14 @@ if (typeof module !== "undefined") module.exports = Core;
     let scale = 1;
     for (const p of pages) scale = Math.min(scale, (ch / cw) * (p.W / p.H));
     for (const p of pages) p.svg.style.width = (scale * 100).toFixed(3) + "%";
-    return { scale, pages };
+    const Wm = pages.length ? Math.max(...pages.map(p => p.W)) : curStaffW;
+    const eff = scale * Math.min(1, (curStaffW + 8) / Wm);    // real notation size relative to the chosen size
+    return { scale, eff, pages };
   }
   function layoutPages(abc, measureOnly) {
-    if (typeof ABCJS === "undefined") return { scale: 1, pages: [] };
+    if (typeof ABCJS === "undefined") return { scale: 1, eff: 1, pages: [] };
     const sp = splitAbc(abc);
-    if (!sp.systems.length) { $("pages").innerHTML = ""; return { scale: 1, pages: [] }; }
+    if (!sp.systems.length) { $("pages").innerHTML = ""; return { scale: 1, eff: 1, pages: [] }; }
     const mode = $("optPages").value;
     let res;
     if (mode === "1" || mode === "2") {
@@ -1429,9 +1708,36 @@ if (typeof module !== "undefined") module.exports = Core;
     return res;
   }
 
+  /* line breaks that fill each line without overcrowding: estimate, then correct by a test render */
+  function measureWidth(txt) {
+    const host = $("fullHidden"); host.innerHTML = "";
+    ABCJS.renderAbc(host, txt, { add_classes: true, staffwidth: curStaffW, expandToWidest: true, paddingleft: 4, paddingright: 4, format: ABC_FORMAT });
+    const svg = host.querySelector("svg");
+    if (!svg) return curStaffW;
+    let W = parseFloat(svg.getAttribute("width"));
+    if (!W) { const vb = (svg.getAttribute("viewBox") || "").split(/[ ,]+/).map(Number); W = vb[2]; }
+    return W;
+  }
+  function autoBreaks(A, m) {
+    if (typeof ABCJS === "undefined") return { breaks: Core.lineBreaks(A, curStaffW), f: 1 };
+    const tryF = (f) => {
+      const breaks = Core.lineBreaks(A, curStaffW * f);
+      const W = measureWidth(Core.toAbc(A, Object.assign({}, m, { breakAt: breaks })));
+      return { breaks, f, eff: Math.min(1, (curStaffW + 8) / W) };
+    };
+    let cur = tryF(1);
+    for (let it = 0; it < 5 && cur.eff < 0.97; it++) cur = tryF(cur.f * Math.max(0.6, cur.eff * 0.97));   // estimates too optimistic: shrink
+    if (cur.eff < 0.97) return cur;
+    for (let it = 0; it < 3; it++) {                                                                 // estimates too careful: grow
+      const nx = tryF(cur.f * 1.15);
+      if (nx.eff >= 0.97) cur = nx; else break;
+    }
+    return cur;
+  }
+
   function render(abc) {
     if (typeof ABCJS === "undefined") { $("pages").innerHTML = `<p style="padding:16px;color:#fff">The notation library (abcjs) did not load. Check your internet connection and reload.</p>`; return; }
-    const res = ABCJS.renderAbc("fullHidden", abc, { add_classes: true, staffwidth: STAFFW, expandToWidest: true, format: ABC_FORMAT });
+    const res = ABCJS.renderAbc("fullHidden", abc, { add_classes: true, staffwidth: curStaffW, expandToWidest: true, paddingleft: 4, paddingright: 4, format: ABC_FORMAT });
     visualObj = res && res[0];
     layoutPages(abc);
     setPrintPageSize();
@@ -1602,6 +1908,15 @@ if (typeof module !== "undefined") module.exports = Core;
       <span>Key: <b>${keyTxt}</b></span><span>Time: <b>${ts}</b></span><span>Tempo: <b>${Math.round(A.tempo)} bpm</b></span>
       <span>Bars: <b>${A.barData.length}</b> (song has ${A.allNums.first}–${A.allNums.last})</span>`;
     if (A.rangeError) html += `<span class="warn">${escapeHtml(A.rangeError)}</span>`;
+    if (A.sheetInfo) {
+      const si = A.sheetInfo;
+      if (si.error) html += `<span class="warn">${escapeHtml(si.error)}</span>`;
+      else {
+        const wp = si.words ? Math.round(si.matchedWords / si.words * 100) : 0;
+        html += `<span>Pasted chords: <b>${si.chords}</b> (${si.anchored} on a matched word, ${si.chords - si.anchored} spread) · lyrics matched <b>${wp}%</b></span>`;
+        if (wp < 60) html += `<span class="warn">Few pasted words match the karaoke lyrics. Check that the text is the same song and version.</span>`;
+      }
+    }
     if (A.solos.length) html += `<span>Solos: <b>${A.solos.map(x => `track ${x.cand.track + 1} bars ${x.a}–${x.b}`).join(", ")}</b></span>`;
     for (const e of A.soloErrors) html += `<span class="warn">${escapeHtml(e)}</span>`;
     if (A.tokens.length) {
@@ -1610,8 +1925,9 @@ if (typeof module !== "undefined") module.exports = Core;
     } else html += `<span>Lyrics: <b>none in file</b></span>`;
     if (A.refs.length) html += `<span>Repeats removed: <b>${A.collapsedBars} bars</b> · Form <b>${escapeHtml(Core.formString(A))}</b></span>`;
     else if ($("optCollapse").checked) html += `<span>Repeats: <b>none found</b></span>`;
-    if (pgN) html += `<span>Layout: <b>${pgN} page${pgN > 1 ? "s" : ""}</b> at <b>${Math.round(pageInfo.scale * 100)}%</b>${fitInfo && $("optPages").value !== "auto" ? ` · ${(abcText === $("abcText").value && fitInfo) ? fitInfo.bpl : "?"} bars per line` : ""}</span>`;
-    if (pgN && pageInfo.scale < 0.7) html += `<span class="warn">Small print. Choose more pages, or fewer repeats.</span>`;
+    const realSize = Math.round((pageInfo.eff ?? 1) * (parseFloat($("optSize").value) || 1) * 100);
+    if (pgN) html += `<span>Layout: <b>${pgN} page${pgN > 1 ? "s" : ""}</b> · notation size <b>${realSize}%</b>${fitInfo ? (fitInfo.bpl ? ` · ${fitInfo.bpl} bar${fitInfo.bpl > 1 ? "s" : ""} per line` : ` · ${fitInfo.lines} lines for ${fitInfo.bars} bars`) : ""}</span>`;
+    if (pgN && (pageInfo.eff ?? 1) < 0.75) html += `<span class="warn">The notation is smaller than the size you chose. Choose more pages, fewer bars per line, or a smaller rhythm grid.</span>`;
     if (A.tokens.length && A.matched / A.tokens.length < 0.6) html += `<span class="warn">Few syllables match this track. Try another melody track.</span>`;
     $("info").innerHTML = html;
   }
@@ -1621,7 +1937,7 @@ if (typeof module !== "undefined") module.exports = Core;
   }
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
-  ["optMelody", "optChordRes", "optVocab", "optGrid", "optGap", "optTranspose", "optKey", "optOctave", "optBars", "optMinRep", "optCollapse", "optSlash", "optSkipIntro", "optPages", "optPaper", "optBarNums", "optRange"]
+  ["optMelody", "optChordRes", "optVocab", "optGrid", "optGap", "optTranspose", "optKey", "optOctave", "optBars", "optMinRep", "optCollapse", "optSlash", "optSkipIntro", "optPages", "optPaper", "optBarNums", "optRange", "optSize"]
     .forEach(id => $(id).addEventListener("change", regenerate));
   ["optTitle", "optArtist"].forEach(id => $(id).addEventListener("change", regenerate));
 
@@ -1669,6 +1985,12 @@ if (typeof module !== "undefined") module.exports = Core;
     row.querySelector(".rng input").focus();
   }
   $("addSolo").addEventListener("click", addSoloRow);
+  $("btnSheetApply").addEventListener("click", () => {
+    sheetText = $("optSheet").value;
+    $("sheetState").textContent = sheetText.trim() ? "Pasted chords in use." : "";
+    regenerate();
+  });
+  $("btnSheetClear").addEventListener("click", () => { sheetText = ""; $("sheetState").textContent = ""; regenerate(); });
   const tpSet = (d) => {
     let v = (parseInt($("optTranspose").value, 10) || 0) + d;
     if (v > 11) v = 11; if (v < -11) v = -11;
