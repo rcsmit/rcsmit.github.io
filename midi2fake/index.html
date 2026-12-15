@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.9.0/dist/svg2pdf.umd.min.js" defer></script>
-<!-- version = "20261215-142500" -->
+<!-- version = "20261215-234500" -->
 <style>
   :root{
     --bg:#10141f; --panel:#181e2d; --panel2:#20283b; --line:#2e3850;
@@ -83,6 +83,8 @@
   .solohead small{color:var(--muted)}
   .solorow{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;margin-top:8px;align-items:end}
   .solorow .x{padding:7px 11px}
+  .keyrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:8px;margin-top:8px;align-items:end}
+  .keyrow .x{padding:7px 11px}
   @media (max-width:560px){
     .solorow{grid-template-columns:1fr 1fr auto;grid-template-areas:"trk trk x" "rng oct oct"}
     .solorow .trk{grid-area:trk}.solorow .rng{grid-area:rng}.solorow .oct{grid-area:oct}.solorow .x{grid-area:x}
@@ -247,6 +249,17 @@
     </details>
     <div class="solos">
       <div class="solohead">
+        <span>Key changes <small>— from a bar number on (key as in the file)</small></span>
+        <span>
+          <button id="detectKeys" type="button">Detect key changes</button>
+          <button id="addKey" type="button">+ Add key change</button>
+        </span>
+      </div>
+      <div id="keyList"></div>
+      <p class="hint" id="keyNote"></p>
+    </div>
+    <div class="solos">
+      <div class="solohead">
         <span>Instrumental solos <small>— show another track's line in these bars</small></span>
         <button id="addSolo" type="button">+ Add solo</button>
       </div>
@@ -302,7 +315,7 @@
 </main>
 
 <script>
-const version = "20261215-142500";
+const version = "20261215-234500";
 /* ======================================================================
    CORE (no DOM) — MIDI parsing, analysis, ABC + ChordPro generation
    ====================================================================== */
@@ -527,6 +540,7 @@ const Core = (() => {
     return { tonic, minor, fifths, name, alters, letterIdx: LET.indexOf(name[0]) };
   }
   const ALL_KEYS = [];
+  const Core_ALL_KEYS = ALL_KEYS;
   for (let f = -6; f <= 6; f++) ALL_KEYS.push(MAJ_NAMES[f]);
   for (let f = -6; f <= 6; f++) ALL_KEYS.push(MIN_NAMES[f]);
   function keyFromName(name) {
@@ -813,6 +827,79 @@ const Core = (() => {
     return { seq, stats: { chords: seq.length, anchored, words: P.length, matchedWords } };
   }
 
+  /* ---------- key change detection ---------- */
+  function detectKeyChanges(midi, minBars) {
+    minBars = minBars || 8;
+    const div = midi.division;
+    const ts = midi.timeSigs.length ? midi.timeSigs : [{ tick: 0, num: 4, den: 4 }];
+    let last = 1; for (const n of midi.notes) if (n.ch !== 9 && n.end > last) last = n.end;
+    const bars = []; let t = 0;
+    while (t < last) {
+      let cur = ts[0]; for (const x of ts) if (x.tick <= t + 1e-6) cur = x;
+      const len = div * 4 * cur.num / cur.den;
+      bars.push({ start: t, end: t + len }); t += len;
+    }
+    const nb = bars.length;
+    if (nb < minBars * 2) return [];
+    const H = bars.map(() => new Array(12).fill(0));
+    for (const n of midi.notes) {
+      if (n.ch === 9) continue;
+      let b = Math.max(0, Math.min(nb - 1, Math.floor(n.tick / (bars[0].end - bars[0].start))));
+      while (b > 0 && bars[b].start > n.tick) b--;
+      while (b < nb - 1 && bars[b].end <= n.tick) b++;
+      for (let k = b; k < nb && bars[k].start < n.end; k++) {
+        const ov = Math.min(n.end, bars[k].end) - Math.max(n.tick, bars[k].start);
+        if (ov > 0) H[k][n.pitch % 12] += ov * (n.pitch < 52 ? 1.5 : 1);
+      }
+    }
+    const keys = [];
+    for (let tn = 0; tn < 12; tn++) { keys.push({ tonic: tn, minor: false }); keys.push({ tonic: tn, minor: true }); }
+    const fit = (h, k) => { const rot = h.slice(k.tonic).concat(h.slice(0, k.tonic)); return corr(rot, k.minor ? KMIN : KMAJ); };
+    const win = (b) => { const h = new Array(12).fill(0); for (let k = Math.max(0, b - 3); k <= Math.min(nb - 1, b + 4); k++) for (let i = 0; i < 12; i++) h[i] += H[k][i]; return h; };
+    const E = []; for (let b = 0; b < nb; b++) { const w = win(b); E.push(keys.map(k => fit(w, k))); }
+    /* Viterbi: changing key costs a penalty */
+    const P = 1.2, K = keys.length;
+    let score = E[0].slice(); const back = [];
+    for (let b = 1; b < nb; b++) {
+      let bestPrev = 0; for (let k = 1; k < K; k++) if (score[k] > score[bestPrev]) bestPrev = k;
+      const ns = new Array(K), bk = new Array(K);
+      for (let k = 0; k < K; k++) {
+        const stay = score[k], move = score[bestPrev] - P;
+        if (stay >= move) { ns[k] = stay + E[b][k]; bk[k] = k; } else { ns[k] = move + E[b][k]; bk[k] = bestPrev; }
+      }
+      score = ns; back.push(bk);
+    }
+    let k = 0; for (let j = 1; j < K; j++) if (score[j] > score[k]) k = j;
+    const path = new Array(nb); path[nb - 1] = k;
+    for (let b = nb - 1; b > 0; b--) { k = back[b - 1][k]; path[b - 1] = k; }
+    /* runs; drop short runs */
+    let runs = [];
+    for (let b = 0; b < nb; b++) { const r = runs[runs.length - 1]; if (r && r.k === path[b]) r.n++; else runs.push({ k: path[b], s: b, n: 1 }); }
+    let changed = true;
+    while (changed && runs.length > 1) {
+      changed = false;
+      for (let i = 0; i < runs.length; i++) if (runs[i].n < minBars) {
+        const j = i > 0 ? i - 1 : i + 1; runs[j].n += runs[i].n; if (j > i) runs[j].s = runs[i].s;
+        runs.splice(i, 1); changed = true; break;
+      }
+      for (let i = runs.length - 1; i > 0; i--) if (runs[i].k === runs[i - 1].k) { runs[i - 1].n += runs[i].n; runs.splice(i, 1); changed = true; }
+    }
+    /* refine each boundary with bar-by-bar fit */
+    const out = [];
+    for (let i = 1; i < runs.length; i++) {
+      const kA = keys[runs[i - 1].k], kB = keys[runs[i].k];
+      let bestT = runs[i].s, bestV = -Infinity;
+      for (let tb = Math.max(runs[i - 1].s + 2, runs[i].s - 4); tb <= Math.min(runs[i].s + 4, runs[i].s + runs[i].n - 2); tb++) {
+        let v = 0;
+        for (let b = Math.max(0, tb - 6); b < tb; b++) v += fit(H[b], kA);
+        for (let b = tb; b < Math.min(nb, tb + 6); b++) v += fit(H[b], kB);
+        if (v > bestV) { bestV = v; bestT = tb; }
+      }
+      out.push({ bar: bestT + 1, name: makeKey(kB.tonic, kB.minor).name });
+    }
+    return out;
+  }
+
   /* ---------- main analysis ---------- */
   function analyze(midi, lyr, opts) {
     const div = midi.division;
@@ -912,10 +999,23 @@ const Core = (() => {
     /* accompaniment */
     const acc = midi.notes.filter(n => n.ch !== 9 && !(n.track === cand.track && n.ch === cand.ch));
 
-    /* key */
-    let key = detectKey(midi.notes);
+    /* key, and key changes from a bar number on (keys as in the file; transpose moves them) */
+    const kcs = (opts.keyChanges || [])
+      .map(k => ({ bar: parseInt(k.bar, 10), name: k.name }))
+      .filter(k => k.bar > 1 && k.bar <= bars.length && Core_ALL_KEYS.includes(k.name))
+      .sort((a, b) => a.bar - b.bar);
+    const firstChangeTick = kcs.length ? bars[kcs[0].bar - 1].start * unitTicks : Infinity;
+    const notesBefore = midi.notes.filter(n => n.tick < firstChangeTick);
+    let key = detectKey(notesBefore.length > 20 ? notesBefore : midi.notes);
     const detectedKey = makeKey(key.tonic + T, key.minor);
     key = opts.keyName && opts.keyName !== "auto" ? keyFromName(opts.keyName) : detectedKey;
+    const barKey = bars.map(() => key);
+    for (const kc of kcs) {
+      const k0 = keyFromName(kc.name), kk = makeKey(k0.tonic + T, k0.minor);
+      for (let b = kc.bar - 1; b < bars.length; b++) barKey[b] = kk;
+    }
+    const barIdxAt = (u) => { let lo = 0, hi = bars.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (bars[m].start <= u) lo = m; else hi = m - 1; } return lo; };
+    const keyAt = (u) => barKey[barIdxAt(u)] || key;
 
     /* hold a phrase-end note to the bar line when only a short gap is left */
     if (gapMax > 0) for (let i = 0; i < mel.length; i++) {
@@ -969,12 +1069,13 @@ const Core = (() => {
       for (let k = 0; k < 12; k++) h[k] /= tot;
       const bt = bh.reduce((s, x) => s + x, 0) || 1;
       for (let k = 0; k < 12; k++) bh[k] /= bt;
-      let best = bestChord(h, bh, key, vocab);
+      const kS = keyAt(sg.start);
+      let best = bestChord(h, bh, kS, vocab);
       if (prev) {
-        const ps = scoreChord(h, bh, prev.root, prev.t, key);
+        const ps = scoreChord(h, bh, prev.root, prev.t, kS);
         if (ps >= best.score - 0.06) best = { root: prev.root, t: prev.t, score: ps };
       }
-      const sym = pcName(best.root, key) + best.t.s;
+      const sym = pcName(best.root, kS) + best.t.s;
       chordAt.push({ sym, root: best.root, t: best.t, bass: bh.map(x => x * bt) });
       prev = best;
     }
@@ -993,7 +1094,7 @@ const Core = (() => {
           let bp = 0; for (let k = 1; k < 12; k++) if (bsum[k] > bsum[bp]) bp = k;
           const ivl = ((bp - c.root) % 12 + 12) % 12;
           if (bp !== c.root && c.t.iv.includes(ivl) && bsum[bp] / tot > 0.7 && bsum[c.root] / tot < 0.15) {
-            const sl = c.sym + "/" + pcName(bp, key);
+            const sl = c.sym + "/" + pcName(bp, keyAt(segs[i].start));
             for (let k = i; k < j; k++) if (chordAt[k]) chordAt[k].sym = sl;
           }
         }
@@ -1026,7 +1127,8 @@ const Core = (() => {
           if (si >= segs.length) continue;
           lastSi = si;
           const ch = c.chord;
-          ov[si] = pcName(ch.root + T, key) + ch.qual + (ch.bass !== null ? "/" + pcName(ch.bass + T, key) : "");
+          const kO = keyAt(segs[si].start);
+          ov[si] = pcName(ch.root + T, kO) + ch.qual + (ch.bass !== null ? "/" + pcName(ch.bass + T, kO) : "");
           firstSeg = Math.min(firstSeg, si);
         }
         let a2 = null;
@@ -1127,7 +1229,8 @@ const Core = (() => {
       }
       const sig = JSON.stringify(pieces.map(p => [p.pos - bs, p.len, p.note ? p.note.pitch : -1, p.tieIn ? 1 : 0, p.tieOut ? 1 : 0, p.active])) + "|" + b.len;
       const hasLyr = pieces.some(p => p.head && p.note.lyr);
-      barData.push({ bar: b, pieces, sig, hasLyr, num: bars.indexOf(b) + 1 });
+      const bIdx = bars.indexOf(b);
+      barData.push({ bar: b, pieces, sig, hasLyr, num: bIdx + 1, key: barKey[bIdx] || key });
     }
 
     /* lyric items (word continuation needs look-ahead across bars) */
@@ -1173,7 +1276,7 @@ const Core = (() => {
         for (let j = 0; j < i; j++) {
           if (src[j] !== j) continue;
           let L = 0;
-          while (i + L < N && j + L < i && src[j + L] === j + L && barData[j + L].sig === barData[i + L].sig && barData[j + L].solo === barData[i + L].solo && (L === 0 || (!barData[i + L].jump && !barData[j + L].jump))) L++;
+          while (i + L < N && j + L < i && src[j + L] === j + L && barData[j + L].sig === barData[i + L].sig && barData[j + L].solo === barData[i + L].solo && barData[j + L].key.name === barData[i + L].key.name && (L === 0 || (!barData[i + L].jump && !barData[j + L].jump))) L++;
           if (L >= minL && (!best || L > best.L)) best = { j, L };
         }
         if (best && barData.slice(i, i + best.L).some(b => b.pieces.some(p => p.note) || b.pieces[0].active)) {
@@ -1211,7 +1314,7 @@ const Core = (() => {
     }
     /* sections over original bars */
     const splits = new Set([0, N]);
-    for (let i = 1; i < N; i++) if (barData[i].jump || barData[i].solo !== barData[i - 1].solo) splits.add(i);
+    for (let i = 1; i < N; i++) if (barData[i].jump || barData[i].solo !== barData[i - 1].solo || barData[i].key.name !== barData[i - 1].key.name) splits.add(i);
     for (const r of refs) { splits.add(r.j); splits.add(r.j + r.L); splits.add(r.i); splits.add(r.i + r.L); }
     const origBars = [];
     for (let i = 0; i < N; i++) if (src[i] === i) origBars.push(i);
@@ -1313,6 +1416,8 @@ const Core = (() => {
     L.push(`K:${A.key.name}${A.clef === "bass" ? " clef=bass" : ""}`);
     const shift = A.T + A.octShift;
     let curTs = `${b0.num}/${b0.den}`;
+    let curKey = A.key.name;
+    const clefTxt = A.clef === "bass" ? " clef=bass" : "";
     const barsPerLine = Math.max(1, meta.barsPerLine | 0);
 
     const order = A.sections.map((s, i) => i);
@@ -1333,8 +1438,10 @@ const Core = (() => {
       }
       for (const grp of groups) {
         const lb = grp[0], le = grp[grp.length - 1] + 1;
+        const lineKey = A.barData[s.start + lb].key.name;
         if (lb === 0 && A.barData[s.start].soloLabel) L.push("%%text " + A.barData[s.start].soloLabel.replace(/%/g, ""));
         if (meta.barNumbers) L.push("%%setbarnb " + A.barData[s.start + lb].num);
+        if (lineKey !== curKey) { L.push("K:" + lineKey + clefTxt); curKey = lineKey; }   // after setbarnb, or abcjs numbers the bar one too low
         let music = "";
         const verseItems = Array.from({ length: nv }, () => []);
         for (let bi = lb; bi < le; bi++) {
@@ -1342,6 +1449,7 @@ const Core = (() => {
           const b = bd.bar;
           const ts = `${b.num}/${b.den}`;
           if (ts !== curTs) { music += `[M:${ts}] `; curTs = ts; }
+          if (bd.key.name !== curKey) { music += `[K:${bd.key.name}${clefTxt}] `; curKey = bd.key.name; }
           const accMap = {};
           const allRest = bd.pieces.every(p => !p.note);
           const numMark = "";
@@ -1361,7 +1469,7 @@ const Core = (() => {
               if (chordChanges.has(idx)) music += `"${p.active}"`;
               if (!p.note) music += "z" + (p.len === 1 ? "" : p.len);
               else {
-                music += abcNote(p.note.pitch + shift, A.key, accMap) + (p.len === 1 ? "" : p.len) + (p.tieOut ? "-" : "");
+                music += abcNote(p.note.pitch + shift, bd.key, accMap) + (p.len === 1 ? "" : p.len) + (p.tieOut ? "-" : "");
               }
             });
             music += "| ";
@@ -1469,13 +1577,14 @@ const Core = (() => {
     out.push("");
     const hasNL = A.tokens.some(t => t.newLine);
     const done = new Set();
-    let lastChord = null;
+    let lastChord = null, cpKey = A.key.name;
     const doOcc = (bars, label) => {
       if (label) out.push(`{comment: ${label}}`);
       let line = "", pending = [], lineHasWords = false, lineBars = 0, restRun = 0, firstInBar = true;
       const flush = () => { if (line.trim()) out.push(line.replace(/\s+$/, "")); line = ""; lineHasWords = false; lineBars = 0; };
       const perLine = Math.max(1, meta.barsPerLine | 0 || 4);
       for (const bd of bars) {
+        if (bd.key && bd.key.name !== cpKey) { flush(); out.push(`{comment: Key: ${bd.key.name}}`); cpKey = bd.key.name; }
         if (bd.soloLabel) { flush(); if (pending.length) { out.push(pending.map(c => `[${c}]`).join(" ")); pending = []; } out.push(`{comment: ${bd.soloLabel}}`); }
         if (lineHasWords) lineBars++;
         firstInBar = true;
@@ -1537,7 +1646,7 @@ const Core = (() => {
     return { midi: m2, lyr: l2, applied: d };
   }
 
-  return { parseMidi, extractLyrics, melodyCandidates, analyze, shiftMidi, toAbc, toChordPro, formString, lineBreaks, ALL_KEYS, GM };
+  return { parseMidi, extractLyrics, melodyCandidates, analyze, shiftMidi, detectKeyChanges, toAbc, toChordPro, formString, lineBreaks, ALL_KEYS, GM };
 })();
 if (typeof module !== "undefined") module.exports = Core;
 </script>
@@ -1582,6 +1691,7 @@ if (typeof module !== "undefined") module.exports = Core;
         fileBase = f.name.replace(/\.[^.]+$/, "") || "leadsheet";
         $("optMelody").innerHTML = cands.map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`).join("");
         $("soloList").innerHTML = "";
+        $("keyList").innerHTML = ""; $("keyNote").textContent = "";
         sheetText = ""; $("sheetState").textContent = "";
         $("shVal").textContent = "0";
         const guessTitle = lyr.title || (midi.trackNames[0] && midi.format === 1 ? midi.trackNames[0] : "") || fileBase.replace(/[_-]+/g, " ");
@@ -1609,6 +1719,7 @@ if (typeof module !== "undefined") module.exports = Core;
       octave: $("optOctave").value, slash: $("optSlash").checked, skipIntro: $("optSkipIntro").checked,
       collapse: $("optCollapse").checked, minRep: parseInt($("optMinRep").value, 10),
       range: $("optRange").value, sheet: sheetText,
+      keyChanges: [...document.querySelectorAll("#keyList .keyrow")].map(r => ({ bar: r.querySelector("input").value, name: r.querySelector("select").value })),
       solos: [...document.querySelectorAll("#soloList .solorow")].map(r => ({
         key: r.querySelector(".trk select").value, range: r.querySelector(".rng input").value, oct: r.querySelector(".oct select").value })),
     };
@@ -1698,15 +1809,16 @@ if (typeof module !== "undefined") module.exports = Core;
 
   function splitAbc(abc) {
     const lines = abc.replace(/\r/g, "").split("\n");
-    const header = []; let i = 0, ts = "4/4";
+    const header = []; let i = 0, ts = "4/4", kv = "C";
     for (; i < lines.length; i++) {
       const l = lines[i]; header.push(l);
       const mm = l.match(/^M:\s*(\S+)/); if (mm) ts = mm[1];
+      const km = l.match(/^K:\s*(.+)$/); if (km) kv = km[1].trim();
       if (/^K:/.test(l)) { i++; break; }
     }
     let hw = 0.5;
     header.forEach(l => { if (/^T:/.test(l)) hw += 0.9; if (/^C:/.test(l)) hw += 0.4; if (/^Q:/.test(l)) hw += 0.3; });
-    const systems = []; let pre = [];
+    const systems = []; let pre = [], preKey = kv;
     for (; i < lines.length; i++) {
       const l = lines[i];
       if (!l.trim()) continue;
@@ -1715,14 +1827,17 @@ if (typeof module !== "undefined") module.exports = Core;
         continue;
       }
       if (/^%%|^%|^[A-Za-z]:/.test(l)) {
+        if (!pre.length) preKey = kv;
         pre.push(l);
+        const km = l.match(/^K:\s*(.+)$/); if (km) kv = km[1].trim();
         const mm = l.match(/^M:\s*(\S+)/); if (mm) ts = mm[1];
         continue;
       }
-      const sys = { lines: [...pre, l], w: 1, ts, section: pre.some(x => /^P:/.test(x)) };
+      const sys = { lines: [...pre, l], w: 1, ts, key: pre.length ? preKey : kv, section: pre.some(x => /^P:/.test(x)) };
       sys.w += pre.filter(x => /^P:/.test(x)).length * 0.3 + pre.filter(x => /^%%text/.test(x)).length * 0.3;
       pre = [];
       const inl = [...l.matchAll(/\[M:\s*([^\]]+)\]/g)]; if (inl.length) ts = inl[inl.length - 1][1].trim();
+      const ink = [...l.matchAll(/\[K:\s*([^\]]+)\]/g)]; if (ink.length) kv = ink[ink.length - 1][1].trim();
       systems.push(sys);
     }
     if (pre.length && systems.length) systems[systems.length - 1].lines.push(...pre);
@@ -1731,7 +1846,7 @@ if (typeof module !== "undefined") module.exports = Core;
   function assemble(sp, from, to, pageIdx) {
     let head;
     if (pageIdx === 0) head = sp.header.slice();
-    else head = sp.header.filter(l => /^(X|L|K):/.test(l) || /^%%/.test(l)).map(l => l);
+    else head = sp.header.filter(l => /^(X|L|K):/.test(l) || /^%%/.test(l)).map(l => /^K:/.test(l) && sp.systems[from] ? "K:" + sp.systems[from].key : l);
     if (pageIdx > 0) {
       const ts = sp.systems[from] ? sp.systems[from].ts : "4/4";
       const ki = head.findIndex(l => /^K:/.test(l));
@@ -2024,6 +2139,9 @@ if (typeof module !== "undefined") module.exports = Core;
         if (wp < 60) html += `<span class="warn">Few pasted words match the karaoke lyrics. Check that the text is the same song and version.</span>`;
       }
     }
+    const kNames = []; let pk = null;
+    for (const bd of A.barData) { if (bd.key.name !== pk) { kNames.push(`${bd.key.name} (bar ${bd.num})`); pk = bd.key.name; } }
+    if (kNames.length > 1) html += `<span>Keys: <b>${kNames.join(" → ")}</b></span>`;
     if (A.solos.length) html += `<span>Solos: <b>${A.solos.map(x => `track ${x.cand.track + 1} bars ${x.a}–${x.b}`).join(", ")}</b></span>`;
     for (const e of A.soloErrors) html += `<span class="warn">${escapeHtml(e)}</span>`;
     if (A.tokens.length) {
@@ -2092,6 +2210,44 @@ if (typeof module !== "undefined") module.exports = Core;
     row.querySelector(".rng input").focus();
   }
   $("addSolo").addEventListener("click", addSoloRow);
+  const KEY_OPTIONS = Core.ALL_KEYS.map(k => `<option value="${k}">${k.endsWith("m") ? k.slice(0, -1) + " minor" : k + " major"}</option>`).join("");
+  function addKeyRow(bar, name, quiet) {
+    const row = document.createElement("div"); row.className = "keyrow";
+    row.innerHTML = `
+      <label class="f">From bar
+        <input type="number" min="2" step="1" inputmode="numeric" placeholder="e.g. 33">
+      </label>
+      <label class="f">Key
+        <select>${KEY_OPTIONS}</select>
+      </label>
+      <button class="x" type="button" aria-label="Remove key change">×</button>`;
+    if (bar) row.querySelector("input").value = bar;
+    row.querySelector("select").value = name || (A ? keyNameUntransposed(A.key) : "C");
+    row.querySelector(".x").addEventListener("click", () => { row.remove(); regenerate(); });
+    row.querySelectorAll("select,input").forEach(el => el.addEventListener("change", regenerate));
+    $("keyList").appendChild(row);
+    if (!quiet) row.querySelector("input").focus();
+  }
+  /* the rows hold keys as in the file: undo the current transpose for the default */
+  function keyNameUntransposed(k) {
+    const T = parseInt($("optTranspose").value, 10) || 0;
+    const tonic = ((k.tonic - T) % 12 + 12) % 12;
+    const names = Core.ALL_KEYS.filter(n => /m$/.test(n) === k.minor);
+    const LETPC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    return names.find(n => { const r = n.replace(/m$/, ""); return ((LETPC[r[0]] + (r.includes("#") ? 1 : 0) - (r.includes("b") ? 1 : 0)) + 12) % 12 === tonic; }) || names[0];
+  }
+  $("addKey").addEventListener("click", () => addKeyRow());
+  $("detectKeys").addEventListener("click", async () => {
+    if (!midi) return;
+    busy.show("Looking for key changes…", 40, { soft: true });
+    await nextFrame();
+    const found = Core.detectKeyChanges(midi, 8);
+    busy.hide();
+    $("keyList").innerHTML = "";
+    for (const kc of found) addKeyRow(kc.bar, kc.name, true);
+    $("keyNote").textContent = found.length ? `Found ${found.length} key change${found.length > 1 ? "s" : ""}. Check the bar numbers.` : "No key change found.";
+    regenerate();
+  });
   $("btnSheetApply").addEventListener("click", () => {
     sheetText = $("optSheet").value;
     $("sheetState").textContent = sheetText.trim() ? "Pasted chords in use." : "";
