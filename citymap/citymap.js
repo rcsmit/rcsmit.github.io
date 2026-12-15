@@ -143,8 +143,10 @@
    # version : 20261215-131629 - Optional sheet.proxy: URL of a private-sheet proxy (AWS Lambda, see aws-lambda-guide.html).
    #                             When set, every tab is fetched as CSV from <proxy>?tab=<tab> instead of the public
    #                             gviz URL, and sheet.id is not necessary (keep it out of config.js)
+   # version : 20261215-211353 - "Favourites only" checkbox under "Show names on map" (only when config.favourite is set and
+   #                             the data has at least one favourite); ?fav=1 in the URL, also in the QR code
    ========================================================================= */
-const version = "20261215-131629";
+const version = "20261215-211353";
 
 (function () {
   'use strict';
@@ -313,6 +315,7 @@ const version = "20261215-131629";
       expandSidebar: 'Expand sidebar',
       disclaimerLabel: 'Disclaimer:',
       showNames: 'Show names on map',
+      favouritesOnly: 'Favourites only',
       statusLabel: 'Status',
       statusAll: 'ALL',
       regionLabel: 'Region',
@@ -696,6 +699,7 @@ const version = "20261215-131629";
           ${cfg.showMapStyle ? `<div class="section-label">${escH(S.mapStyle)}</div>
           <select id="basemap-select"></select>` : ''}
           <label id="names-row"${cfg.showMapStyle ? '' : ' class="no-style"'}><input type="checkbox" id="names-toggle" /> <span>${escH(S.showNames)}</span></label>
+          ${cfg.favourite ? `<label id="fav-row" class="check-row" style="display:none"><input type="checkbox" id="fav-toggle" /> <span>${escH(S.favouritesOnly)} ${escH(favMark())}</span></label>` : ''}
 
           <div class="section-label with-badge">${escH(S.layers)} <span id="count-badge"></span></div>
           <div id="sel-controls">
@@ -824,6 +828,7 @@ const version = "20261215-131629";
   const markersById = {};          // row._key -> { marker, cluster, lat, lon }
   let basemapLayer = null;         // L.maplibreGL layer
   let showNames = false;           // permanent name labels on the markers
+  let favOnly = false;             // "Favourites only" checkbox (?fav=1)
   let labelMarkers = [];           // markers with a permanent label, in priority order (layer order, then sheet order)
   let basemapSeq = 0;              // guards against out-of-order async style loads
   const sidebarCtl = {};           // filled by initSidebar()
@@ -1980,6 +1985,7 @@ const version = "20261215-131629";
     if (activeLayers.size) u.searchParams.set('layer', activeLayerParam());
     if (currentStatus()) u.searchParams.set('status', currentStatus());
     if (currentRegion()) u.searchParams.set('region', currentRegion());
+    if (favOnly) u.searchParams.set('fav', '1');
     Object.keys(RANGE_PARAMS).forEach(id => { const v = rangeValue(id); if (!isNaN(v)) u.searchParams.set(RANGE_PARAMS[id], String(v)); });
     return u.href;
   }
@@ -2278,7 +2284,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const q = document.getElementById('search-input').value.toLowerCase();
     const keys = [F.category, F.sublayer, F.name, F.address, F.website, F.remarks, F.status, F.region].filter(Boolean);
     const st = currentStatus();
-    const rows = st ? allData.filter(r => cellText(r[F.status]) === st) : allData;
+    let rows = st ? allData.filter(r => cellText(r[F.status]) === st) : allData;
+    if (favOnly) rows = rows.filter(isFavourite);
     baseData = q ? rows.filter(r => keys.some(k => cellText(r[k]).toLowerCase().includes(q))) : [...rows];
     rangeData = applyRanges(baseData);
     updateRegionOptions();
@@ -2480,6 +2487,19 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     });
   }
 
+  // "Favourites only": shown when the data has at least one favourite. ?fav=1 (true/on/yes) ticks it on load.
+  function initFavToggle() {
+    const row = document.getElementById('fav-row');
+    const box = document.getElementById('fav-toggle');
+    if (!row || !box) return;
+    if (!allData.some(isFavourite)) { row.remove(); favOnly = false; return; }
+    row.style.display = '';
+    const v = String(new URLSearchParams(window.location.search).get('fav') || '').trim().toLowerCase();
+    favOnly = ['1', 'true', 'on', 'yes'].includes(v);
+    box.checked = favOnly;
+    box.addEventListener('change', () => { favOnly = box.checked; render(true); });
+  }
+
   function clearDeeplinkWarning() {
     const warn = document.getElementById('deeplink-warning');
     warn.style.display = 'none';
@@ -2504,6 +2524,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     params.delete('layers');
     currentStatus() ? params.set('status', currentStatus()) : params.delete('status');
     currentRegion() ? params.set('region', currentRegion()) : params.delete('region');
+    favOnly ? params.set('fav', '1') : params.delete('fav');
     Object.keys(RANGE_PARAMS).forEach(id => {
       const v = rangeValue(id);
       isNaN(v) ? params.delete(RANGE_PARAMS[id]) : params.set(RANGE_PARAMS[id], String(v));
@@ -2709,6 +2730,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
       resolveFieldName('id');
       resolveFieldName('instagram');
       resolveFavouriteField();
+      initFavToggle();
       resolveFieldAny('rating');
       resolveFieldAny('reviews');
       resolveFieldAny('ratingDate');
