@@ -145,8 +145,11 @@
    #                             gviz URL, and sheet.id is not necessary (keep it out of config.js)
    # version : 20261215-211353 - "Favourites only" checkbox under "Show names on map" (only when config.favourite is set and
    #                             the data has at least one favourite); ?fav=1 in the URL, also in the QR code
+   # version : 20261216-000500 - Opening state: when the data has at least one favourite, the map opens with ALL layers on and
+   #                             "Favourites only" ticked. ?fav=0 opens it with all places; ?layer= still picks layers.
+   #                             No favourites in the data: the layer settings (defaultLayers / visible_default) apply
    ========================================================================= */
-const version = "20261215-211353";
+const version = "20261216-000500";
 
 (function () {
   'use strict';
@@ -829,6 +832,7 @@ const version = "20261215-211353";
   let basemapLayer = null;         // L.maplibreGL layer
   let showNames = false;           // permanent name labels on the markers
   let favOnly = false;             // "Favourites only" checkbox (?fav=1)
+  let favAvailable = false;        // the data has at least one favourite: favourites only is the opening state
   let labelMarkers = [];           // markers with a permanent label, in priority order (layer order, then sheet order)
   let basemapSeq = 0;              // guards against out-of-order async style loads
   const sidebarCtl = {};           // filled by initSidebar()
@@ -1985,7 +1989,7 @@ const version = "20261215-211353";
     if (activeLayers.size) u.searchParams.set('layer', activeLayerParam());
     if (currentStatus()) u.searchParams.set('status', currentStatus());
     if (currentRegion()) u.searchParams.set('region', currentRegion());
-    if (favOnly) u.searchParams.set('fav', '1');
+    if (favAvailable) u.searchParams.set('fav', favOnly ? '1' : '0');
     Object.keys(RANGE_PARAMS).forEach(id => { const v = rangeValue(id); if (!isNaN(v)) u.searchParams.set(RANGE_PARAMS[id], String(v)); });
     return u.href;
   }
@@ -2492,10 +2496,12 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const row = document.getElementById('fav-row');
     const box = document.getElementById('fav-toggle');
     if (!row || !box) return;
-    if (!allData.some(isFavourite)) { row.remove(); favOnly = false; return; }
+    if (!allData.some(isFavourite)) { row.remove(); favOnly = false; favAvailable = false; return; }
     row.style.display = '';
     const v = String(new URLSearchParams(window.location.search).get('fav') || '').trim().toLowerCase();
-    favOnly = ['1', 'true', 'on', 'yes'].includes(v);
+    favAvailable = true;
+    // No ?fav in the URL: favourites only is the opening state. ?fav=0 (false/off/no) shows all places.
+    favOnly = v === '' ? true : ['1', 'true', 'on', 'yes'].includes(v);
     box.checked = favOnly;
     box.addEventListener('change', () => { favOnly = box.checked; render(true); });
   }
@@ -2524,7 +2530,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     params.delete('layers');
     currentStatus() ? params.set('status', currentStatus()) : params.delete('status');
     currentRegion() ? params.set('region', currentRegion()) : params.delete('region');
-    favOnly ? params.set('fav', '1') : params.delete('fav');
+    favAvailable ? params.set('fav', favOnly ? '1' : '0') : params.delete('fav');
     Object.keys(RANGE_PARAMS).forEach(id => {
       const v = rangeValue(id);
       isNaN(v) ? params.delete(RANGE_PARAMS[id]) : params.set(RANGE_PARAMS[id], String(v));
@@ -2747,7 +2753,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
           warn.style.display = 'block';
         }
       }
-      if (!activeLayers.size) defaultActiveLayers(allLayers).forEach(l => activeLayers.add(l));
+      // Favourites only is the opening state: all layers on. No favourites (or ?fav=0): the layer settings.
+      if (!activeLayers.size) (favOnly ? allLeafKeys() : defaultActiveLayers(allLayers)).forEach(l => activeLayers.add(l));
       if (cfg.expandSublayers) layerTree.forEach(n => { if (n.hasSubs) expanded.add(n.name); });
       expandPartial();
 

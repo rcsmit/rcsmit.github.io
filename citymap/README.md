@@ -258,7 +258,7 @@ To prevent a white screen before `citymap.js` loads, you can put `<style>html{ba
 | `?layer=Gelato,Pizza2` | Sets these layers on when the page opens. `?layer=Temples/Top` sets one sublayer on. |
 | `?status=Open` | Selects a status. |
 | `?region=North` | Selects a region. |
-| `?fav=1` | Ticks **Favourites only**: the map shows only places with a ticked `favourite` column. The checkbox shows only when `favourite` is set in `config.js` and the data has at least one favourite. |
+| `?fav=1` / `?fav=0` | Ticks or clears **Favourites only**. The checkbox shows only when `favourite` is set in `config.js` and the data has at least one favourite. Without `?fav`, the map opens with **Favourites only** ticked and all layers on. `?fav=0` shows all places. If the data has no favourite, the layer settings (`defaultLayers` or `visible_default`) set the layers at load. |
 | `?minrating=4.5&maxrating=5&minreviews=100&maxreviews=5000` | Sets the values in the Filters panel and opens the panel. |
 | `?filters=1` / `?filters=0` | Shows or removes the Filters panel. This has priority over `config.js`. |
 
