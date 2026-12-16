@@ -95,7 +95,7 @@ footer a{color:var(--muted)}
 
 <script src="https://cdn.jsdelivr.net/npm/abcjs@6.4.4/dist/abcjs-basic-min.js"></script>
 <script id="core">
-const version = "20261216-115000";
+const version = "20261216-130000";
 
 /* ---------- conversion (no DOM) ---------- */
 const LETTERS = "CDEFGAB";
@@ -290,7 +290,7 @@ let notes=[], base=48, recording=false, t0=null, countEnd=0;
 let audio=null, held=new Map(), playTimers=[], playVoices=[], metroTimer=null;
 
 function ctx(){
-  if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)();
+  if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)({latencyHint:0});
   if(audio.state==="suspended") audio.resume();
   return audio;
 }
@@ -350,7 +350,8 @@ function release(id){
 }
 function addNote(h){
   notes.push({midi:h.midi,start:h.start,end:Math.max(h.start+.03,now()-t0)});
-  refresh();
+  // no redraw here: it would delay the next note. The sheet is made at Stop.
+  setStatus(`Recording: ${notes.length} notes. Press Space to stop.`,true);
 }
 function releaseAll(){[...held.keys()].forEach(release);}
 
@@ -361,7 +362,7 @@ function startRec(){
   const bpm=settings().bpm, [num,den]=$("meter").value.split("/").map(Number);
   if($("metro").checked){
     const beat=60/bpm*4/den, a=ctx(), start=a.currentTime+.1;
-    t0=now()+.1+num*beat; countEnd=t0;
+    t0=now()+.1+num*beat+(a.outputLatency||0); countEnd=t0;
     let i=0;
     const schedule=()=>{
       while(start+i*beat<a.currentTime+.2){click(start+i*beat,i%num===0);i++;}
@@ -496,7 +497,7 @@ window.addEventListener("blur",releaseAll);
 // keep the keyboard free for playing after a click
 document.addEventListener("click",e=>{if(e.target.matches("button,input[type=checkbox]"))e.target.blur();});
 
-function undo(){if(!notes.length)return;stopPlay();notes.pop();refresh();}
+function undo(){if(!notes.length)return;stopPlay();notes.pop();if(!recording)refresh();else setStatus(`Recording: ${notes.length} notes.`,true);}
 $("rec").onclick=()=>recording?stopRec():startRec();
 $("play").onclick=play;
 $("undo").onclick=undo;
@@ -512,6 +513,7 @@ $("abc").addEventListener("input",()=>{renderSheet();$("dlAbc").disabled=$("copy
 
 $("key").add(new Option("Detect automatically","auto"));
 KEYS.forEach(k=>$("key").add(new Option(k[0].replace(/m$/," minor").replace(/^([A-G][#b]?)$/,"$1 major"),k[0])));
+["keydown","pointerdown"].forEach(ev=>window.addEventListener(ev,()=>ctx(),{once:true,capture:true}));
 load();
 buildPiano();
 refresh();
