@@ -10,6 +10,7 @@ This folder contains the scripts and templates that make all pages in `koudte_st
 |---|---|---|
 | `temp_mortality.py` | Python | Downloads the data, fits the models, writes `data/results.json` and makes `index.html` (dashboard). |
 | `build_article.py` | Python | Makes `artikel.html` and `rekenhulp.html` from `results.json`. |
+| `climate_counterfactual.py` | Python | Calculates extra heat deaths and avoided cold deaths from global warming, 2000–2025 (same question as countthecold.com). Writes `data/climate.json`. |
 | `make_copypaste.py` | Python | Makes `kopieren.html` (copy page for WordPress) and the two chart images (PNG). |
 | `template.html` | HTML template | Layout of the dashboard. `temp_mortality.py` puts the results into it. |
 | `article_template.html` | HTML template | Text and layout of the article. |
@@ -31,6 +32,12 @@ Open a terminal in the folder `koudte_sterfte` (one level above this folder). Th
 python scripts/temp_mortality.py --data data --out data/results.json --template scripts/template.html --html index.html
 python scripts/build_article.py data/results.json scripts/article_template.html artikel.html scripts/rekenhulp_template.html rekenhulp.html
 python scripts/make_copypaste.py artikel.html .
+```
+
+Optional (effect of global warming):
+
+```
+python scripts/climate_counterfactual.py --data data --out data/climate.json
 ```
 
 Run time: approximately 30 seconds for step 1 on a normal computer.
@@ -77,3 +84,14 @@ The fixed values are in `rekenhulp_template.html` and in `article_template.html`
 | `ADMIN` | 0.10 | Administration costs (10%) |
 
 Change the value in both files. Then run step 2 and step 3 again.
+
+## 8. climate_counterfactual.py in short
+
+1. The script reads the global mean temperature (NASA GISTEMP v4) and smooths it over 4 years.
+2. The script calculates the warming per year relative to 1880–1900.
+3. For each calendar month, the script regresses the De Bilt monthly temperature (1950–2025) on the global temperature. The slope is the local warming per degree of global warming.
+4. The script subtracts the local warming from each daily temperature. This gives the counterfactual temperature without warming.
+5. The script calculates heat and cold deaths with the real and with the counterfactual temperature. It uses the same curve and the same MMT.
+6. Extra heat deaths = heat (real) − heat (counterfactual). Avoided cold deaths = cold (counterfactual) − cold (real).
+
+CAUTION: The 95% intervals show only the uncertainty of the curve. They do not include the uncertainty of the local warming or of the counterfactual.

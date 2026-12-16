@@ -15,6 +15,9 @@ This folder contains the downloaded source data and the model results. `scripts/
 | `cbs_21700.json` | CBS StatLine 70895ned | Deaths per week, age 80 and older. |
 | `openmeteo_debilt.json` | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) | Daily mean, maximum and minimum temperature, De Bilt (52.109271 N, 5.180968 E), 1994-11-01 to 2026-12-10. |
 | `flu/flunet_nld.csv` | [WHO FluNet](https://www.who.int/tools/flunet) | Influenza samples per week, Netherlands, from October 1996. The model uses column `INF_ALL` (positive samples). |
+| `giss_gmst.csv` | [NASA GISTEMP v4](https://data.giss.nasa.gov/gistemp/) | Global mean temperature anomaly per year (column `J-D`). |
+| `openmeteo_debilt_1950.json` | Open-Meteo Historical Weather API | Daily mean temperature De Bilt, 1950-01-01 to 1994-10-31. Used only for the local warming per month. |
+| `climate.json` | `scripts/climate_counterfactual.py` | Extra heat deaths and avoided cold deaths from global warming per year, 2000–2025. |
 | `results.json` | `scripts/temp_mortality.py` | All model results. The dashboard and the article use this file. |
 
 ## 2. CBS weeks
