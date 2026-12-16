@@ -19,7 +19,7 @@ Methode (World Weather Attribution-protocol, zoals Barnes et al. 2026 en Lomborg
 Gebruik (vanuit de map koudte_sterfte)
     python scripts/climate_counterfactual.py --data data --out data/climate.json
 """
-version = "20261217-001500"
+version = "20261217-001000"
 
 import argparse
 import json
@@ -33,6 +33,8 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import temp_mortality as tm  # noqa: E402
 
+CTC_URL = "https://countthecold.com/data/countries.json"
+NL_ADULTS_2010 = 16574989 - 3928334  # CBS 37296ned, 2010: totale bevolking - jonger dan 20 jaar
 GISS_URL = "https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.csv"
 OM_OLD = ("https://archive-api.open-meteo.com/v1/archive?latitude=52.109271&longitude=5.1809676"
           "&start_date=1950-01-01&end_date=1994-10-31&daily=temperature_2m_mean&timezone=Europe%2FAmsterdam")
@@ -73,6 +75,27 @@ def local_scaling(tlong, gmst):
         b, *_ = np.linalg.lstsq(X, g["tmean"].values, rcond=None)
         out[int(mo)] = float(b[1])
     return out
+
+
+def countthecold_nl(d):
+    """Count the Cold (Lomborg 2026): 47 Nederlandse steden, volwassenen 20+.
+
+    Omgerekend naar heel Nederland met het aantal volwassenen (CBS 2010) als factor.
+    """
+    p = fetch(CTC_URL, os.path.join(d, "countthecold_countries.json"))
+    nl = [c for c in json.load(open(p))["countries"] if c["code"] == "NL"][0]
+    f = NL_ADULTS_2010 / nl["adults"]
+    mean = lambda v: float(np.mean(v))
+    return {
+        "cities": nl["cities"], "adults": nl["adults"], "scale": f,
+        "years": list(range(2000, 2026)),
+        "extra_heat": nl["extra_heat"]["median"], "avoided_cold": nl["avoided_cold"]["median"],
+        "net_saved": nl["net_saved"]["median"],
+        "mean_scaled": {"heat": mean(nl["heat_deaths_mean"]) * f, "cold": mean(nl["cold_deaths_mean"]) * f,
+                        "extra_heat": mean(nl["extra_heat"]["median"]) * f,
+                        "avoided_cold": mean(nl["avoided_cold"]["median"]) * f,
+                        "net_saved": mean(nl["net_saved"]["median"]) * f},
+    }
 
 
 def main():
@@ -141,7 +164,9 @@ def main():
     df = pd.DataFrame(rows)
     out = {"version": version, "mmt": mmt, "k_month": k, "years": rows,
            "mean": {c: float(df[c].mean()) for c in ["extra_heat", "avoided_cold", "net_saved", "heat_actual", "cold_actual"]},
-           "total": {c: int(df[c].sum()) for c in ["extra_heat", "avoided_cold", "net_saved"]}}
+           "total": {c: int(df[c].sum()) for c in ["extra_heat", "avoided_cold", "net_saved"]},
+           "net_positive_years": int((df["net_lo"] > 0).sum()),
+           "countthecold": countthecold_nl(a.data)}
     json.dump(out, open(a.out, "w"), separators=(",", ":"))
     print(df[["year", "warming", "heat_actual", "cold_actual", "extra_heat", "avoided_cold", "net_saved", "net_lo", "net_hi"]].to_string(index=False))
     print("gemiddeld", {k2: round(v) for k2, v in out["mean"].items()}, "totaal", out["total"])

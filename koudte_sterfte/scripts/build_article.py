@@ -3,7 +3,7 @@
 Gebruik
     python build_article.py results.json article_template.html artikel.html [rekenhulp_template.html rekenhulp.html]
 """
-version = "20261215-135500"
+version = "20261217-001000"
 import json, sys
 
 res = json.load(open(sys.argv[1]))
@@ -13,6 +13,9 @@ data = {
     "curve": d["curve"], "bins": d["bins"], "years": d["years"],
     "flu": {"zonder": fl["zonder"]["total"], "met": fl["met"]["total"], "grid": fl["grid"]},
 }
+import os
+clim = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "climate.json")
+data["climate"] = json.load(open(clim)) if os.path.exists(clim) else None
 html = open(sys.argv[2], encoding="utf-8").read().replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")))
 open(sys.argv[3], "w", encoding="utf-8").write(html)
 print("geschreven:", sys.argv[3])

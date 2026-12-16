@@ -1,6 +1,6 @@
 # koudte_sterfte/scripts
 
-version = "20261215-134000"
+version = "20261217-001000"
 
 This folder contains the scripts and templates that make all pages in `koudte_sterfte/`.
 
@@ -20,27 +20,26 @@ This folder contains the scripts and templates that make all pages in `koudte_st
 
 The scripts use the output of the previous script. Run them in this order.
 
-1. `temp_mortality.py` → `data/results.json`, `index.html`
-2. `build_article.py` → `artikel.html`, `rekenhulp.html`
-3. `make_copypaste.py` → `kopieren.html`, `kou-hitte-curve.png`, `kou-hitte-per-jaar.png`
+1. `climate_counterfactual.py` → `data/climate.json`
+2. `temp_mortality.py` → `data/results.json`, `index.html` (reads `data/climate.json`)
+3. `build_article.py` → `artikel.html`, `rekenhulp.html` (reads `data/climate.json`)
+4. `make_copypaste.py` → `kopieren.html`, `kou-hitte-curve.png`, `kou-hitte-per-jaar.png`, `kou-hitte-opwarming.png`
+
+NOTE: If `data/climate.json` does not exist, the dashboard hides the section "Wat doet de opwarming?". The article then has an empty chart.
 
 ## 3. Commands
 
 Open a terminal in the folder `koudte_sterfte` (one level above this folder). Then run:
 
 ```
+python scripts/climate_counterfactual.py --data data --out data/climate.json
 python scripts/temp_mortality.py --data data --out data/results.json --template scripts/template.html --html index.html
 python scripts/build_article.py data/results.json scripts/article_template.html artikel.html scripts/rekenhulp_template.html rekenhulp.html
 python scripts/make_copypaste.py artikel.html .
 ```
 
-Optional (effect of global warming):
 
-```
-python scripts/climate_counterfactual.py --data data --out data/climate.json
-```
-
-Run time: approximately 30 seconds for step 1 on a normal computer.
+Run time: approximately 30 seconds each for step 1 and step 2 on a normal computer.
 
 ## 4. Requirements
 
@@ -66,11 +65,11 @@ python -m playwright install chromium
 ## 6. Change the text of the article
 
 1. Edit `article_template.html`.
-2. Run step 2 and step 3 again.
+2. Run step 3 and step 4 again.
 
 CAUTION: `make_copypaste.py` searches for some sentences in the article. If you change the sentence "met een paar aannames die je hieronder zelf kunt aanpassen.", the script stops with an error. Change the sentence in `make_copypaste.py` too.
 
-CAUTION: Do not change the placeholders `/*__RESULTS__*/null`, `/*__DATA__*/null` and `/*__BASE__*/0` in the templates. The scripts replace them with the data.
+CAUTION: Do not change the placeholders `/*__RESULTS__*/null`, `/*__CLIMATE__*/null`, `/*__DATA__*/null` and `/*__BASE__*/0` in the templates. The scripts replace them with the data.
 
 ## 7. Change the gas subsidy assumptions
 
@@ -83,7 +82,7 @@ The fixed values are in `rekenhulp_template.html` and in `article_template.html`
 | `PRICE` | 1.35 | Gas price per m³ (article) |
 | `ADMIN` | 0.10 | Administration costs (10%) |
 
-Change the value in both files. Then run step 2 and step 3 again.
+Change the value in both files. Then run step 3 and step 4 again.
 
 ## 8. climate_counterfactual.py in short
 
@@ -93,5 +92,6 @@ Change the value in both files. Then run step 2 and step 3 again.
 4. The script subtracts the local warming from each daily temperature. This gives the counterfactual temperature without warming.
 5. The script calculates heat and cold deaths with the real and with the counterfactual temperature. It uses the same curve and the same MMT.
 6. Extra heat deaths = heat (real) − heat (counterfactual). Avoided cold deaths = cold (counterfactual) − cold (real).
+7. The script reads the Count the Cold country data for the Netherlands (47 cities, adults). It scales the numbers to the full country with the number of adults (CBS 2010).
 
 CAUTION: The 95% intervals show only the uncertainty of the curve. They do not include the uncertainty of the local warming or of the counterfactual.

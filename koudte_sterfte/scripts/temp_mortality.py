@@ -23,7 +23,7 @@ Methode
 Gebruik
     python temp_mortality.py --data ./data --out results.json --template template.html --html index.html
 """
-version = "20261215-124500"
+version = "20261217-001000"
 
 import argparse
 import json
@@ -554,6 +554,8 @@ def main():
         with open(a.template, encoding="utf-8") as f:
             html = f.read()
         html = html.replace("/*__RESULTS__*/null", json.dumps(results, separators=(",", ":")))
+        clim = os.path.join(a.data, "climate.json")
+        html = html.replace("/*__CLIMATE__*/null", open(clim).read() if os.path.exists(clim) else "null")
         with open(a.html, "w", encoding="utf-8") as f:
             f.write(html)
         print("geschreven:", a.html)

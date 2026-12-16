@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-<!-- version = "20261215-134000" -->
+<!-- version = "20261217-001000" -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sterfte door kou en hitte in Nederland</title>
@@ -119,6 +119,31 @@
     <p class="note">Griep: WHO FluNet, positieve influenzamonsters in Nederland per week (bron: RIVM/Nivel), per seizoen geschaald naar de piek. Model: F × seizoen, 14-daags gemiddelde. Rechts: risico bij de piek van elk seizoen, ten opzichte van geen griep, na correctie voor temperatuur en tijdtrend. Covid-seizoenen 2020/21 en 2021/22 ontbreken.</p>
   </section>
 
+  <section class="card" id="opwarming">
+    <h2>Wat doet de opwarming?</h2>
+    <p class="note" id="clim-note"></p>
+    <div id="ch-clim" class="chart"></div>
+    <div class="grid2">
+      <div>
+        <h3>Vergelijking met Count the Cold (gemiddeld per jaar, 2000–2025)</h3>
+        <div class="tablewrap"><table id="tbl-ctc"></table></div>
+        <p class="note">Count the Cold (Lomborg 2026) rekent met Europese stadscurves (Masselot 2023) voor volwassenen in <span id="ctc-cities"></span> Nederlandse steden. Omgerekend naar heel Nederland met het aantal volwassenen (factor <span id="ctc-scale"></span>).</p>
+      </div>
+      <div>
+        <h3>Lokale opwarming per graad wereldwijde opwarming</h3>
+        <div id="ch-k" class="chart small"></div>
+      </div>
+    </div>
+    <h3>Kanttekeningen</h3>
+    <ul class="lim">
+      <li><b>Verleden, geen toekomst.</b> Dit gaat over 2000–2025 met 0,7–1,35 °C wereldwijde opwarming. Masselot e.a. (Nature Medicine, 2025) verwachten voor 854 Europese steden dat zonder aanpassing de extra hittesterfte in alle scenario's groter wordt dan de vermeden koudesterfte, met een lichte netto daling alleen in Noord-Europa.</li>
+      <li><b>Is koudesterfte echt kou?</b> Volgens o.a. Ebi &amp; Mills (2013) en Kinney e.a. (2015) is een deel van de wintersterfte seizoen (griep, binnen zitten) en daalt die minder door opwarming dan modellen als dit aannemen. Anderen (Epidemiology, 2016) vinden dat het grootste deel van de wintersterfte wel door kou komt. In dit model verlaagde griepcorrectie de koudesterfte niet.</li>
+      <li><b>Vaste curve.</b> De curve en de optimale temperatuur zijn voor 1995–2025 geschat en vast gehouden. Aanpassing, vergrijzing en een verschuivende optimale temperatuur zitten er niet in.</li>
+      <li><b>Marges.</b> Het 95%-interval dekt alleen de onzekerheid in de curve, niet die in de lokale opwarming per maand.</li>
+    </ul>
+    <p class="note">Methode: wereldtemperatuur NASA GISTEMP v4 (4-jarig gemiddelde, t.o.v. 1880–1900). Per kalendermaand een regressie van de maandtemperatuur De Bilt (1950–2025) op de wereldtemperatuur. Temperatuur zonder opwarming = dagtemperatuur − lokale opwarming. Zelfde curve en MMT, forward-methode. Code: <a href="https://github.com/rcsmit/rcsmit.github.io/blob/master/koudte_sterfte/scripts/climate_counterfactual.py" target="_blank">climate_counterfactual.py</a>.</p>
+  </section>
+
   <section class="card">
     <h2>Per leeftijdsgroep</h2>
     <p class="note">Weekmodel (CBS 70895ned, ISO-weken, lag 0–3 weken). Weektemperatuur dempt korte hittepieken, dus hitte valt hier lager uit dan in het dagmodel.</p>
@@ -167,12 +192,13 @@
     </ul>
   </section>
 
-  <footer>Bronnen: CBS StatLine 70703ned en 70895ned · WHO FluNet · Open-Meteo Historical Weather API · Gasparrini A. et al., Lancet 2015 · Gasparrini &amp; Leone, BMC Med Res Methodol 2014.</footer>
+  <footer>Bronnen: CBS StatLine 70703ned en 70895ned · WHO FluNet · NASA GISTEMP · Count the Cold · Open-Meteo Historical Weather API · Gasparrini A. et al., Lancet 2015 · Gasparrini &amp; Leone, BMC Med Res Methodol 2014 · Lomborg, Risk Analysis 2026 · Masselot e.a., Nature Medicine 2025. · <a href="https://rcsmit.github.io/legal/" target="_blank" style="color:inherit">Legal</a></footer>
 </div>
 
 <script>
-const version = "20261215-134000";
+const version = "20261217-001000";
 const R = /*__RESULTS__*/null;
+const CL = /*__CLIMATE__*/null;
 
 const COLD = '#2563eb', COLD_L = 'rgba(37,99,235,.18)', HEAT = '#dc2626', HEAT_L = 'rgba(220,38,38,.18)', GREY = '#6b7280';
 const nf0 = new Intl.NumberFormat('nl-NL', {maximumFractionDigits: 0});
@@ -391,6 +417,42 @@ drawYears();
       <td class="c">${nf0.format(g.zonder.vrij.cold)}</td><td class="c">${nf0.format(g.met.vrij.cold)}</td>
       <td>${g.met.vrij.cold >= g.zonder.vrij.cold ? '+' : ''}${nf0.format((g.met.vrij.cold / g.zonder.vrij.cold - 1) * 100)}%</td>
       <td class="h">${nf0.format(g.zonder.vrij.heat)}</td><td class="h">${nf0.format(g.met.vrij.heat)}</td></tr>`).join('');
+})();
+
+
+// ---------- opwarming
+(function () {
+  if (!CL) { document.getElementById('opwarming').style.display = 'none'; return; }
+  const Y = CL.years, M = CL.mean, last = Y[Y.length - 1];
+  document.getElementById('clim-note').innerHTML =
+    `Hoeveel extra hittedoden en hoeveel minder koudedoden geeft de opwarming sinds 1880–1900? Gemiddeld per jaar (2000–2025): ` +
+    `<span class="h">${nf0.format(M.extra_heat)}</span> extra door hitte, <span class="c">${nf0.format(M.avoided_cold)}</span> minder door kou, ` +
+    `netto <b>${nf0.format(M.net_saved)}</b> minder doden. In ${last.year} (${nf2.format(last.warming)} °C opwarming): netto ${nf0.format(last.net_saved)} minder (95%: ${nf0.format(last.net_lo)} – ${nf0.format(last.net_hi)}). ` +
+    `De ondergrens van het interval ligt in ${CL.net_positive_years} van de ${Y.length} jaren boven nul.`;
+  const x = Y.map(v => v.year);
+  Plotly.newPlot('ch-clim', [
+    {x, y: Y.map(v => v.avoided_cold), type: 'bar', name: 'Minder koudedoden', marker: {color: COLD}, hovertemplate: '%{x}: %{y:,.0f} minder<extra>kou</extra>'},
+    {x, y: Y.map(v => -v.extra_heat), type: 'bar', name: 'Extra hittedoden', marker: {color: HEAT}, customdata: Y.map(v => v.extra_heat), hovertemplate: '%{x}: %{customdata:,.0f} extra<extra>hitte</extra>'},
+    {x, y: Y.map(v => v.net_saved), mode: 'lines+markers', name: 'Netto minder doden', line: {color: '#1e2330', width: 2}, marker: {size: 5},
+      error_y: {type: 'data', symmetric: false, array: Y.map(v => v.net_hi - v.net_saved), arrayminus: Y.map(v => v.net_saved - v.net_lo), color: '#6b7280', thickness: 1, width: 2},
+      hovertemplate: '%{x}: netto %{y:,.0f} minder<extra></extra>'},
+    {x: CL.countthecold.years, y: CL.countthecold.net_saved.map(v => v * CL.countthecold.scale), mode: 'lines', name: 'Netto, Count the Cold (omgerekend)',
+      line: {color: '#7c3aed', width: 1.5, dash: 'dot'}, hovertemplate: '%{x}: %{y:,.0f}<extra>Count the Cold</extra>'}],
+    baseLayout({barmode: 'relative', separators: ',.', yaxis: {title: 'Doden per jaar (+ = minder, − = meer)', gridcolor: '#eef0f3', zeroline: true, zerolinecolor: '#9ca3af'},
+      xaxis: {dtick: 5, gridcolor: '#eef0f3'}}), CFG);
+  const C = CL.countthecold, MS = C.mean_scaled;
+  document.getElementById('ctc-cities').textContent = C.cities;
+  document.getElementById('ctc-scale').textContent = nf2.format(C.scale);
+  const row = (l, a, b, cls) => `<tr><td${cls ? ` class="${cls}"` : ''}>${l}</td><td>${nf0.format(a)}</td><td>${nf0.format(b)}</td></tr>`;
+  document.getElementById('tbl-ctc').innerHTML = '<tr><th></th><th>Dit model</th><th>Count the Cold</th></tr>' +
+    row('Hittesterfte', M.heat_actual, MS.heat, 'h') + row('Koudesterfte', M.cold_actual, MS.cold, 'c') +
+    row('Extra hitte door opwarming', M.extra_heat, MS.extra_heat, 'h') + row('Minder kou door opwarming', M.avoided_cold, MS.avoided_cold, 'c') +
+    row('Netto minder doden', M.net_saved, MS.net_saved);
+  const mn = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const kv = mn.map((_, i) => CL.k_month[String(i + 1)]);
+  Plotly.newPlot('ch-k', [{x: mn, y: kv, type: 'bar', marker: {color: kv.map((_, i) => (i >= 4 && i <= 8) ? HEAT : COLD)},
+    hovertemplate: '%{x}: %{y:.2f} °C per °C<extra></extra>'}],
+    baseLayout({yaxis: {title: '°C De Bilt per °C wereld', gridcolor: '#eef0f3', rangemode: 'tozero'}, showlegend: false}), CFG);
 })();
 
 // ---------- methods

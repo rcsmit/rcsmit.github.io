@@ -8,7 +8,7 @@
 Gebruik
     python make_copypaste.py artikel.html uitvoermap
 """
-version = "20261215-135500"
+version = "20261217-001000"
 
 import os
 import re
@@ -26,7 +26,8 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 760, "height": 1000}, device_scale_factor=2)
     pg.goto("file://" + SRC)
     pg.wait_for_timeout(3000)
-    for el_id, name in (("c-curve", "kou-hitte-curve.png"), ("c-years", "kou-hitte-per-jaar.png")):
+    for el_id, name in (("c-curve", "kou-hitte-curve.png"), ("c-years", "kou-hitte-per-jaar.png"),
+                       ("c-clim", "kou-hitte-opwarming.png")):
         pg.locator("#" + el_id).screenshot(path=os.path.join(OUT, name))
     html = pg.locator("article").evaluate("e => e.outerHTML")
     b.close()
@@ -41,6 +42,9 @@ title = art.find("h1").get_text(strip=True)
 art.find(class_="kicker").decompose()
 art.find("h1").decompose()
 
+# Legal-link hoort bij de pagina, niet bij de tekst die naar WordPress gaat
+for el in art.find_all(class_="legal"):
+    el.decompose()
 # links naar dashboard -> online map
 for a in art.find_all("a", href=re.compile(r"^index\.html")):
     a["href"] = BASE_URL
@@ -52,8 +56,10 @@ big.replace_with(BeautifulSoup("<p>" + " · ".join(parts) + "</p>", "html.parser
 
 # grafieken -> afbeeldingen
 alt = {"c-curve": "Relatief sterfterisico per daggemiddelde temperatuur",
-       "c-years": "Toe te schrijven sterfte door kou en hitte per jaar"}
-for el_id, name in (("c-curve", "kou-hitte-curve.png"), ("c-years", "kou-hitte-per-jaar.png")):
+       "c-years": "Toe te schrijven sterfte door kou en hitte per jaar",
+       "c-clim": "Effect van de opwarming: minder koudedoden en extra hittedoden per jaar"}
+for el_id, name in (("c-curve", "kou-hitte-curve.png"), ("c-years", "kou-hitte-per-jaar.png"),
+                    ("c-clim", "kou-hitte-opwarming.png")):
     div = art.find(id=el_id)
     div.replace_with(soup.new_tag("img", src=BASE_URL + name, alt=alt[el_id]))
 
@@ -148,6 +154,7 @@ page = f"""<!DOCTYPE html>
   <button id="b-title" class="t">1. Kopieer titel</button>
   <button id="b-copy">2. Kopieer artikel</button>
   <span id="msg">Plak de titel in het titelveld en het artikel in een leeg blok in WordPress.</span>
+  <a href="https://rcsmit.github.io/legal/" target="_blank" style="margin-left:auto;color:#9ca3af;font-size:12px">Legal</a>
 </div>
 <div id="artikel">
 {body}

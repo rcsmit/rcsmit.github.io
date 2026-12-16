@@ -1,6 +1,6 @@
 # koudte_sterfte/data
 
-version = "20261215-134000"
+version = "20261217-001000"
 
 This folder contains the downloaded source data and the model results. `scripts/temp_mortality.py` uses these files. If a file is missing, the script downloads it again.
 
@@ -17,6 +17,7 @@ This folder contains the downloaded source data and the model results. `scripts/
 | `flu/flunet_nld.csv` | [WHO FluNet](https://www.who.int/tools/flunet) | Influenza samples per week, Netherlands, from October 1996. The model uses column `INF_ALL` (positive samples). |
 | `giss_gmst.csv` | [NASA GISTEMP v4](https://data.giss.nasa.gov/gistemp/) | Global mean temperature anomaly per year (column `J-D`). |
 | `openmeteo_debilt_1950.json` | Open-Meteo Historical Weather API | Daily mean temperature De Bilt, 1950-01-01 to 1994-10-31. Used only for the local warming per month. |
+| `countthecold_countries.json` | [Count the Cold](https://countthecold.com/) | Heat and cold deaths with and without global warming per country, 2000–2025 (Lomborg 2026). Only the Netherlands is used. |
 | `climate.json` | `scripts/climate_counterfactual.py` | Extra heat deaths and avoided cold deaths from global warming per year, 2000–2025. |
 | `results.json` | `scripts/temp_mortality.py` | All model results. The dashboard and the article use this file. |
 

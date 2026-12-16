@@ -1,6 +1,6 @@
 # koudte_sterfte
 
-version = "20261215-134000"
+version = "20261217-001000"
 
 Mortality from cold and heat in the Netherlands. The analysis uses CBS deaths, Open-Meteo temperature and WHO FluNet influenza data.
 
@@ -18,6 +18,7 @@ Code: [`scripts/temp_mortality.py`](scripts/temp_mortality.py) (analysis and das
 | `kopieren.html` | Copy page for WordPress. It has a button that copies the article. |
 | `kou-hitte-curve.png` | Chart: relative mortality risk per daily mean temperature. |
 | `kou-hitte-per-jaar.png` | Chart: deaths from cold and heat per year. |
+| `kou-hitte-opwarming.png` | Chart: extra heat deaths and avoided cold deaths from global warming per year. |
 | `favicon.ico` | Favicon. |
 | `data/` | Downloaded source data and `results.json`. See [`data/README.md`](data/README.md). |
 | `scripts/` | Python scripts and HTML templates. See [`scripts/README.md`](scripts/README.md). |
@@ -58,6 +59,18 @@ The temperature source is the same as on https://rcsmit.github.io/weather.
 
 The influenza correction does not decrease cold mortality in the main model. The time spline already removes most influenza waves.
 
+### Effect of global warming (2000–2025)
+
+| Result | Value per year (mean) |
+|---|---|
+| Extra heat deaths from warming | 370 |
+| Avoided cold deaths from warming | 1,660 |
+| Net: fewer deaths | 1,300 |
+
+The net result is above zero in all 26 years (lower limit of the 95% interval). Count the Cold (Lomborg 2026), scaled to the Netherlands, gives 370 extra heat deaths, 1,060 avoided cold deaths and 680 fewer deaths per year.
+
+CAUTION: This result is about the past. Projections for Europe (Masselot et al. 2025) show more deaths from heat than fewer deaths from cold with more warming, except in Northern Europe. Researchers do not agree how much winter mortality is caused by cold.
+
 ## 5. Gas subsidy estimate
 
 The calculator (`rekenhulp.html`) gives an order-of-magnitude estimate. It does not use a direct measurement.
@@ -93,15 +106,19 @@ Requirements: Python 3.11 or higher, `numpy`, `pandas`, `statsmodels`, `patsy`, 
    pip install numpy pandas statsmodels patsy beautifulsoup4 playwright
    python -m playwright install chromium
    ```
-3. Run the analysis and make the dashboard:
+3. Calculate the effect of global warming:
+   ```
+   python scripts/climate_counterfactual.py --data data --out data/climate.json
+   ```
+4. Run the analysis and make the dashboard:
    ```
    python scripts/temp_mortality.py --data data --out data/results.json --template scripts/template.html --html index.html
    ```
-4. Make the article and the calculator:
+5. Make the article and the calculator:
    ```
    python scripts/build_article.py data/results.json scripts/article_template.html artikel.html scripts/rekenhulp_template.html rekenhulp.html
    ```
-5. Make the copy page and the chart images:
+6. Make the copy page and the chart images:
    ```
    python scripts/make_copypaste.py artikel.html .
    ```
@@ -124,7 +141,10 @@ WARNING: Do not delete `data/cbs_daily_deaths.csv` without a working internet co
 1. Gasparrini A. et al. (2015). Mortality risk attributable to high and low ambient temperature. *The Lancet*.
 2. Gasparrini A. & Leone M. (2014). Attributable risk from distributed lag models. *BMC Medical Research Methodology*.
 3. Kunst A.E. et al. (1993). Outdoor air temperature and mortality in the Netherlands. *American Journal of Epidemiology*.
-4. Marmot Review Team (2011). *The Health Impacts of Cold Homes and Fuel Poverty*.
-5. CBS/TNO (2026). Monitor Energiearmoede 2025.
-6. Zorginstituut Nederland. Reference values for cost-effectiveness (€20,000–€80,000 per QALY).
-7. René Smit. [Van correlatie naar causaliteit](https://rene-smit.com/van-correlatie-naar-causaliteit-hoe-temperatuur-de-sterfte-beinvloedt-mechanismen-lag-effecten-en-limieten-van-het-bewijs/).
+4. Lomborg B. (2026). Informative climate change analysis needs to account for both heat and cold deaths. *Risk Analysis*. https://countthecold.com/
+5. Masselot P. et al. (2025). Estimating future heat-related and cold-related mortality under climate change, demographic and adaptation scenarios in 854 European cities. *Nature Medicine*.
+6. Ebi K.L. & Mills D. (2013). Winter mortality in a warming climate: a reassessment. *WIREs Climate Change*.
+7. Marmot Review Team (2011). *The Health Impacts of Cold Homes and Fuel Poverty*.
+8. CBS/TNO (2026). Monitor Energiearmoede 2025.
+9. Zorginstituut Nederland. Reference values for cost-effectiveness (€20,000–€80,000 per QALY).
+10. René Smit. [Van correlatie naar causaliteit](https://rene-smit.com/van-correlatie-naar-causaliteit-hoe-temperatuur-de-sterfte-beinvloedt-mechanismen-lag-effecten-en-limieten-van-het-bewijs/).
