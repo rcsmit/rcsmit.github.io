@@ -1,6 +1,6 @@
 # koudte_sterfte
 
-version = "20261217-001000"
+version = "20261217-014500"
 
 Mortality from cold and heat in the Netherlands. The analysis uses CBS deaths, Open-Meteo temperature and WHO FluNet influenza data.
 
@@ -58,6 +58,19 @@ The temperature source is the same as on https://rcsmit.github.io/weather.
 | Heat with influenza correction (1997–2025) | 710 per year |
 
 The influenza correction does not decrease cold mortality in the main model. The time spline already removes most influenza waves.
+
+### Comparison with RIVM (report 2026-0005)
+
+RIVM gives 7,500 cold deaths and 860 heat deaths per year (report 2026-0005, section 4.5 "Impact", page 38: https://www.rivm.nl/bibliotheek/rapporten/2026-0005.pdf). RIVM uses the curve of 2010–2019 and the population of 2021. This model gives:
+
+| Variant | Cold per year | Heat per year |
+|---|---|---|
+| Main model (curve 1995–2025, mean mortality) | 5,720 | 660 |
+| Same curve × deaths of 2021 | 6,740 | 780 |
+| Curve 2010–2019, deaths of 2010–2019 | 7,390 | 460 |
+| Curve 2010–2019 × deaths of 2021 | 8,740 | 540 |
+
+The period of the curve and the mortality level of 2021 explain most of the difference. The script calculates this table again in `results.json` (key `daily.rivm`).
 
 ### Effect of global warming (2000–2025)
 

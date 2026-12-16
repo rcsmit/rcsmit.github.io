@@ -23,7 +23,7 @@ Methode
 Gebruik
     python temp_mortality.py --data ./data --out results.json --template template.html --html index.html
 """
-version = "20261217-001000"
+version = "20261217-014500"
 
 import argparse
 import json
@@ -405,6 +405,7 @@ def main():
         "tmean": obs["tmean"].round(1).tolist(),
         "an": np.round(an_k, 2).tolist(),
     }
+    T_ = total_summary(obs, an_k, an_sim_k, cold_k, heat_k, 31)
     results["daily"] = {
         "period": "1995-2025",
         "mmt": mmt,
@@ -422,7 +423,7 @@ def main():
                      "rr": np.exp(lag_heat @ beta).round(4).tolist(),
                      "lo": np.exp(lag_heat @ beta - 1.96 * np.sqrt(np.einsum("ij,jk,ik->i", lag_heat, V, lag_heat))).round(4).tolist(),
                      "hi": np.exp(lag_heat @ beta + 1.96 * np.sqrt(np.einsum("ij,jk,ik->i", lag_heat, V, lag_heat))).round(4).tolist()},
-        "total": total_summary(obs, an_k, an_sim_k, cold_k, heat_k, 31),
+        "total": T_,
         "extreme": {"cold_extreme": part(ext_cold), "cold_moderate": part(cold_k & ~ext_cold),
                     "heat_extreme": part(ext_heat), "heat_moderate": part(heat_k & ~ext_heat)},
         "years": summarise(obs, an_k, an_sim_k, cold_k, heat_k, "year"),
@@ -432,6 +433,36 @@ def main():
         "series": daily_series,
     }
     print("DAG mmt", mmt, results["daily"]["total"])
+
+    # ---------------- vergelijking met RIVM-rapport 2026-0005 (curve 2010-2019, bevolking 2021)
+    d2021 = float(dd.loc[dd["date"].dt.year == 2021, "deaths"].sum())
+    fit_rows = keep & fitmask
+    tot_fit = obs.loc[fitmask[keep], "deaths"].sum()
+    af_c = an_k[cold_k & fitmask[keep]].sum() / tot_fit
+    af_h = an_k[heat_k & fitmask[keep]].sum() / tot_fit
+    rivm = {"deaths_2021": d2021, "deaths_mean": float(dd["deaths"].sum() / 31),
+            "ref": {"cold": 7500, "heat": 860, "source": "RIVM-rapport 2026-0005"},
+            "rows": [{"key": "hoofd", "mmt": mmt, "af_cold": af_c * 100, "af_heat": af_h * 100,
+                      "cold": T_["cold_per_year"], "heat": T_["heat_per_year"]},
+                     {"key": "hoofd_2021", "mmt": mmt, "af_cold": af_c * 100, "af_heat": af_h * 100,
+                      "cold": af_c * d2021, "heat": af_h * d2021}]}
+    sub = dd[(dd["date"].dt.year >= 2010) & (dd["date"].dt.year <= 2019)]
+    tk2 = np.percentile(sub["tmean"], [0, 10, 50, 90, 100])
+    tk2[0], tk2[-1] = tk[0], tk[-1]
+    cb2 = CrossBasis(tk2, 21, lagk)
+    yy = full["date"].dt.year
+    fm2 = (fitmask & (yy >= 2010).values & (yy <= 2019).values)
+    b2, V2, _, _ = fit_dlnm(full, cb2, 7, dow=True, fit_mask=fm2)
+    mmt2, *_ = mmt_and_curve(cb2, b2, V2, sub["tmean"].values)
+    a2, _, c2, h2 = attributable(full.fillna({"deaths": 0}), cb2, b2, V2, mmt2)
+    tot2 = full.loc[fm2, "deaths"].sum()
+    afc2, afh2 = a2[fm2 & c2].sum() / tot2, a2[fm2 & h2].sum() / tot2
+    rivm["rows"] += [{"key": "p2010", "mmt": mmt2, "af_cold": afc2 * 100, "af_heat": afh2 * 100,
+                      "cold": afc2 * tot2 / 10, "heat": afh2 * tot2 / 10},
+                     {"key": "p2010_2021", "mmt": mmt2, "af_cold": afc2 * 100, "af_heat": afh2 * 100,
+                      "cold": afc2 * d2021, "heat": afh2 * d2021}]
+    results["daily"]["rivm"] = rivm
+    print("RIVM-vergelijking", [(r["key"], round(r["cold"]), round(r["heat"])) for r in rivm["rows"]])
 
     # ---------------- griepcorrectie (dagmodel, 1997-2025)
     fw = load_flu(a.data)

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-<!-- version = "20261217-001000" -->
+<!-- version = "20261217-014500" -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kou kost Nederland negen keer zoveel levens als hitte</title>
@@ -104,6 +104,15 @@
     <figcaption>Toe te schrijven sterfte per jaar, met 95%-betrouwbaarheidsinterval. Grijs gebied: covidjaren (wel berekend, niet gebruikt om het model te schatten).</figcaption></figure>
   <p>Koudesterfte is opvallend stabiel: tussen de 4.200 en 7.900 per jaar. Hittesterfte springt op in hete zomers zoals 2006 en 2018 en komt dan boven de 1.200 uit. Sinds 2018 ligt hittesterfte de meeste jaren tussen de 850 en 1.100. Vóór 2015 kwam dat maar drie keer voor. Warmere zomers en een oudere bevolking liggen voor de hand als verklaring, maar dat heb ik niet apart getest.</p>
 
+  <p id="t-rivm"></p>
+
+  <details class="box">
+    <summary>Waarom komt het RIVM op meer koudedoden? <span class="tag">verdieping</span></summary>
+    <p>Het RIVM gebruikt bijna hetzelfde model: dagelijkse CBS-sterfte, daggemiddelde temperatuur in De Bilt, een DLNM. Het verschil zit in twee keuzes. Ik heb ze in mijn eigen model nagebootst:</p>
+    <div class="tw"><table id="t-rivm-tab"></table></div>
+    <p>Waarschijnlijk komt het eerste doordat 2010–2019 een paar zware wintergriepseizoenen had, zoals 2017/18. Die tellen in een korte periode zwaarder mee. En 2021 was een jaar met veel sterfte, deels door covid. De optimale temperatuur (RIVM ongeveer 17 °C, ik 16,3 °C) en het apart rekenen per leeftijdsgroep maken weinig verschil.</p>
+  </details>
+
   <h2>Is het niet gewoon griep?</h2>
   <p>Dat is de logische tegenwerping. Griep en kou komen tegelijk. In een studie uit 1993 (Kunst e.a.) zakte de koudesterfte met een derde na correctie voor griep.</p>
   <p>Ik heb daarom de wekelijkse griepcijfers toegevoegd: het aantal positieve griepmonsters in Nederland sinds 1996, uit de WHO-database FluNet (aangeleverd door RIVM en Nivel). Resultaat: de koudesterfte daalt niet. Ze gaat zelfs iets omhoog, van <span id="t-flu0"></span> naar <span id="t-flu1"></span> per jaar.</p>
@@ -199,6 +208,7 @@
     <li>Gasparrini A. e.a. (2015), Mortality risk attributable to high and low ambient temperature, <i>The Lancet</i>.</li>
     <li>Gasparrini A. &amp; Leone M. (2014), Attributable risk from distributed lag models, <i>BMC Med Res Methodol</i>.</li>
     <li>Kunst A.E. e.a. (1993), Outdoor air temperature and mortality in the Netherlands, <i>Am J Epidemiol</i>.</li>
+    <li><a href="https://www.rivm.nl/bibliotheek/rapporten/2026-0005.pdf#page=40" target="_blank">RIVM (2026), Gezondheidseffecten van klimaatverandering: verkenning voor 2050, rapport 2026-0005</a>, paragraaf 4.5, p. 38.</li>
     <li><a href="https://www.cbs.nl/nl-nl/nieuws/2026/30/afname-energiearmoede-stagneert-in-2025" target="_blank">CBS/TNO (2026), Afname energiearmoede stagneert in 2025</a>.</li>
     <li><a href="https://www.welingelichtekringen.nl/samenleving/wie-zuinig-stookt-valt-juist-buiten-het-noodfonds-energie" target="_blank">Welingelichte Kringen (2026), over de Kamerbrief: 119.000 huishoudens met onderconsumptie</a>.</li>
     <li><a href="https://www.anwb.nl/kampioen/themadossier/energiebesparen-winter" target="_blank">ANWB Energiedashboard 2026</a> (angst voor de energierekening; 125 m³ gas per graad).</li>
@@ -218,7 +228,7 @@
 </article>
 
 <script>
-const version = "20261217-001000";
+const version = "20261217-014500";
 const A = /*__DATA__*/null;
 
 const COLD = '#2563eb', HEAT = '#dc2626', GREY = '#6b7280';
@@ -266,6 +276,22 @@ document.getElementById('t-moderate').innerHTML =
   Plotly.newPlot('c-years', [tr('cold', COLD, 'Kou'), tr('heat', HEAT, 'Hitte')], L({barmode: 'group', bargap: .2,
     yaxis: {title: 'Doden per jaar', gridcolor: '#ebe8e2'}, xaxis: {dtick: 5},
     shapes: [{type: 'rect', x0: 2019.5, x1: 2022.5, yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(107,114,128,.08)', line: {width: 0}}]}), CFG);
+})();
+
+
+// RIVM
+(function () {
+  const Q = A.rivm;
+  if (!Q) return;
+  const g = k => Q.rows.find(r => r.key === k);
+  const r10 = v => nf0.format(Math.round(v / 100) * 100);
+  document.getElementById('t-rivm').innerHTML =
+    `Het RIVM kwam dit jaar op een hoger getal: zo'n ${nf0.format(Q.ref.cold)} koudedoden en ${nf0.format(Q.ref.heat)} hittedoden per jaar. ` +
+    `Dat is geen tegenspraak. Het RIVM rekent met de jaren 2010–2019 en met het sterftecijfer van 2021. Doe ik dat ook, dan kom ik op ${r10(g('p2010').cold)} tot ${r10(g('p2010_2021').cold)} koudedoden.`;
+  const lab = {hoofd: 'Mijn hoofdmodel (1995–2025)', hoofd_2021: 'Zelfde curve, sterfte van 2021', p2010: 'Curve 2010–2019, zoals RIVM', p2010_2021: 'Curve 2010–2019, sterfte van 2021'};
+  document.getElementById('t-rivm-tab').innerHTML = '<tr><th>Variant</th><th>Kou/jaar</th><th>Hitte/jaar</th></tr>' +
+    Q.rows.map(r => `<tr><td>${lab[r.key]}</td><td>${r10(r.cold)}</td><td>${nf0.format(Math.round(r.heat / 10) * 10)}</td></tr>`).join('') +
+    `<tr><td><b>RIVM-rapport 2026-0005</b></td><td><b>${nf0.format(Q.ref.cold)}</b></td><td><b>${nf0.format(Q.ref.heat)}</b></td></tr>`;
 })();
 
 // flu

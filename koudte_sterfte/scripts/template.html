@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-<!-- version = "20261217-001000" -->
+<!-- version = "20261217-014500" -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sterfte door kou en hitte in Nederland</title>
@@ -166,6 +166,10 @@
     <h2>Gevoeligheid</h2>
     <p class="note">Het aantal vrijheidsgraden per jaar voor de tijdspline bepaalt hoeveel van het seizoenspatroon (o.a. griepgolven) het model aan de tijdtrend geeft in plaats van aan temperatuur. De uitkomst is niet monotoon: bij 10 df/jaar zakt de MMT naar 15,1 °C, waardoor meer dagen als 'warm' tellen. De orde van grootte (kou ≈ 4.000–6.000, hitte ≈ 650–1.250 per jaar) blijft gelijk.</p>
     <div class="tablewrap"><table id="tbl-sens"></table></div>
+    <h3>Waarom komt het RIVM op meer koudedoden?</h3>
+    <p class="note" id="rivm-note"></p>
+    <div class="tablewrap"><table id="tbl-rivm"></table></div>
+    <p class="note">Niet getest: temperatuurbron (KNMI-station De Bilt tegen Open-Meteo ERA5), lag en seizoenscorrectie van het RIVM (niet vermeld in het rapport). Rekenen per leeftijdsgroep maakt in het weekmodel bijna geen verschil (som van de leeftijdsgroepen <span id="rivm-agesum"></span> tegen <span id="rivm-agetot"></span> koudedoden per jaar). Bron: <a href="https://www.rivm.nl/bibliotheek/rapporten/2026-0005.pdf#page=40" target="_blank">RIVM-rapport 2026-0005</a>, paragraaf 4.5 Impact, p. 38.</p>
   </section>
 
   <section class="card">
@@ -196,7 +200,7 @@
 </div>
 
 <script>
-const version = "20261217-001000";
+const version = "20261217-014500";
 const R = /*__RESULTS__*/null;
 const CL = /*__CLIMATE__*/null;
 
@@ -453,6 +457,27 @@ drawYears();
   Plotly.newPlot('ch-k', [{x: mn, y: kv, type: 'bar', marker: {color: kv.map((_, i) => (i >= 4 && i <= 8) ? HEAT : COLD)},
     hovertemplate: '%{x}: %{y:.2f} °C per °C<extra></extra>'}],
     baseLayout({yaxis: {title: '°C De Bilt per °C wereld', gridcolor: '#eef0f3', rangemode: 'tozero'}, showlegend: false}), CFG);
+})();
+
+
+// ---------- RIVM
+(function () {
+  const Q = D.rivm;
+  if (!Q) return;
+  const lab = {hoofd: 'Hoofdmodel: curve 1995–2025, gemiddelde sterfte', hoofd_2021: 'Zelfde curve × sterfte 2021',
+    p2010: 'Curve 2010–2019 (zoals RIVM), sterfte 2010–2019', p2010_2021: 'Curve 2010–2019 × sterfte 2021'};
+  document.getElementById('rivm-note').innerHTML =
+    `Het RIVM schat ${nf0.format(Q.ref.cold)} koudedoden en ${nf0.format(Q.ref.heat)} hittedoden per jaar (curve 2010–2019, De Bilt, bevolking 2021). ` +
+    `Twee keuzes verklaren het verschil: de kortere periode 2010–2019 (meer koudesterfte in die jaren) en de hogere sterfte in 2021 ` +
+    `(${nf0.format(Q.deaths_2021)} overledenen, tegen gemiddeld ${nf0.format(Q.deaths_mean)} in 1995–2025, deels door covid).`;
+  document.getElementById('tbl-rivm').innerHTML =
+    `<tr><th>Variant</th><th>MMT</th><th>% kou</th><th>Kou/jaar</th><th>% hitte</th><th>Hitte/jaar</th></tr>` +
+    Q.rows.map(r => `<tr><td>${lab[r.key]}</td><td>${nf1.format(r.mmt)} °C</td><td>${nf1.format(r.af_cold)}%</td><td class="c">${nf0.format(Math.round(r.cold / 10) * 10)}</td>` +
+      `<td>${nf2.format(r.af_heat)}%</td><td class="h">${nf0.format(Math.round(r.heat / 10) * 10)}</td></tr>`).join('') +
+    `<tr><td><b>RIVM-rapport 2026-0005</b></td><td>≈17 °C</td><td></td><td class="c"><b>${nf0.format(Q.ref.cold)}</b></td><td></td><td class="h"><b>${nf0.format(Q.ref.heat)}</b></td></tr>`;
+  const W = R.weekly;
+  document.getElementById('rivm-agesum').textContent = nf0.format(['0-65', '65-80', '80+'].reduce((a, k) => a + W[k].total.cold_per_year, 0));
+  document.getElementById('rivm-agetot').textContent = nf0.format(W['Totaal'].total.cold_per_year);
 })();
 
 // ---------- methods

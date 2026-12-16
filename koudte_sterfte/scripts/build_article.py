@@ -3,14 +3,14 @@
 Gebruik
     python build_article.py results.json article_template.html artikel.html [rekenhulp_template.html rekenhulp.html]
 """
-version = "20261217-001000"
+version = "20261217-014500"
 import json, sys
 
 res = json.load(open(sys.argv[1]))
 d, fl = res["daily"], res["flu"]
 data = {
     "mmt": d["mmt"], "pct": d["pct"], "pct_hot_days": 2.5, "total": d["total"], "extreme": d["extreme"],
-    "curve": d["curve"], "bins": d["bins"], "years": d["years"],
+    "curve": d["curve"], "bins": d["bins"], "years": d["years"], "rivm": d.get("rivm"),
     "flu": {"zonder": fl["zonder"]["total"], "met": fl["met"]["total"], "grid": fl["grid"]},
 }
 import os
