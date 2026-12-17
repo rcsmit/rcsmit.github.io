@@ -1,6 +1,57 @@
-<!-- version = "20261217-125732" -->
+<!-- version = "20261217-133600" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
+
+## Quick start: your own map in 4 steps
+
+**You do not need to be a computer expert.** You do not install a program. You do not write code. You copy text, paste it and change some words. All four steps are free.
+
+**You cannot break anything for other people.** Your map is in your own account. GitHub keeps the old versions of your files. Thus, you can go back if you make a mistake.
+
+### Step 1. Make a GitHub account
+
+GitHub is the place where your map lives.
+
+1. Go to `https://github.com/signup`.
+2. Follow the instructions on the screen.
+
+More help: [Open an account](#1-open-an-account).
+
+### Step 2. Make your website (GitHub Pages)
+
+1. Click **+** → **New repository**.
+2. Type the name `yourname.github.io`. Use your own user name.
+3. Select **Public**, set **Add a README** to on and click **Create repository**.
+4. Click **Settings** → **Pages**.
+5. Select **Deploy from a branch**, then `main` and `/ (root)`. Click **Save**.
+
+More help: [Make a repository](#2-make-a-repository) and [Enable GitHub Pages](#5-enable-github-pages).
+
+### Step 3. Make your Google Sheet
+
+The sheet is your list of places. You change your map by changing this list.
+
+1. Go to `https://sheets.new`.
+2. Give the tab at the bottom the name `MASTER`.
+3. In the first row, type these words, each in its own cell: `Layer`, `naam`, `LAT`, `LON`, `website`, `remarks`.
+4. Add one place on each row. In `Layer`, type the group (for example `Coffee`).
+5. In `naam`, paste the Google Maps link of the place. Copy it from the address bar of your browser. It starts with `https://www.google.com/maps/place/`. The map finds the name and the position. You can leave `LAT` and `LON` empty.
+6. Click **Share**. Set **General access** to **Anyone with the link** → **Viewer**.
+
+> ⚠ **WARNING:** All persons can read this sheet. Do not put private data in it.
+
+### Step 4. Connect the sheet to your map
+
+1. In your repository, click **Add file** → **Create new file**.
+2. Make the two files `paris/index.html` and `paris/config.js`. Copy the text from [Make the files of your map](#3-make-the-files-of-your-map).
+3. In `config.js`, paste the ID of your sheet. The ID is the long part of the sheet address between `/d/` and `/edit`.
+4. Wait some minutes. Then open `https://yourname.github.io/paris/`.
+
+**Your map is ready.** 🎉 To add a place later, add a row to your sheet. Then load the map again.
+
+**Do you want help?** [Add Rene as collaborator](#6-add-rene-as-collaborator).
+
+## How citymap works
 
 citymap is the shared engine for maps such as `rcsmit.github.io/rome/`. All cities use one engine and one settings file. Each city has a small `index.html` file.
 
@@ -93,19 +144,25 @@ You can use a different repository name (for example `maps`). The URL of the map
 
 ### 3. Make the files of your map
 
-Your map needs two files in the folder `new_place`: `index.html` and `favicon.ico`. You do not copy the engine files. Put the settings of your city in your own `index.html`. Do not use the `config.js` file of Rene.
+Your map needs two files in the folder `new_place`:
 
-1. Make a Google Sheet for your places. Refer to **Google Sheet** below.
-2. In the repository, click **Add file** → **Create new file**.
-3. In the name box, type `new_place/index.html`. The `/` makes the folder.
-4. Paste the text below.
-5. Change `version` to the date and time of today (`yyyymmdd-hhmmss`).
-6. Change the title, `name`, `tagline`, `center`, `id` and `storageKey`. Change the tab names if your sheet uses other names.
-7. Click **Commit changes…**, then click **Commit changes**.
+| File | What it does | Do you change it? |
+|---|---|---|
+| `index.html` | Opens the map. | Only the title. |
+| `config.js` | Contains your settings: name, sheet, start position and **colours**. | Yes. |
+
+You do not copy the engine files. Each map has its own `config.js`. You do not use the `config.js` file of Rene.
+
+**File `new_place/index.html`**
+
+1. In the repository, click **Add file** → **Create new file**.
+2. In the name box, type `new_place/index.html`. The `/` makes the folder.
+3. Paste the text below. Change the title.
+4. Click **Commit changes…**, then click **Commit changes**.
 
 ```html
 <!DOCTYPE html>
-<!-- version = "20261217-125732" -->
+<!-- version = "20261217-133600" -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -114,25 +171,63 @@ Your map needs two files in the folder `new_place`: `index.html` and `favicon.ic
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
-<script>
-window.CITYMAP_CONFIG = {
-  name: "My Paris map",
-  tagline: "My favourite places",
-  center: [48.8566, 2.3522],
-  sheet: { id: "PUT_THE_SHEET_ID_HERE", dataTab: "MASTER", layersTab: "LAYERS" },
-  storageKey: "paris"
-};
-</script>
+<script src="config.js"></script>
 <script src="https://rcsmit.github.io/citymap/citymap.js"></script>
 </body>
 </html>
 ```
 
-The sheet ID is the long part of the sheet address between `/d/` and `/edit`.
+**File `new_place/config.js`**
 
-`citymap.js` gets `citymap.css` from its own folder. You do not add a link to the style file.
+1. Open the folder `new_place`. Click **Add file** → **Create new file**.
+2. In the name box, type `config.js`.
+3. Paste the text below.
+4. Change `name`, `tagline`, `center`, `id` and `storageKey`.
+5. Click **Commit changes…**, then click **Commit changes**.
+
+```js
+/* version = "20261217-133600" */
+window.CITYMAP_CONFIG = {
+  // Title
+  name: "My Paris map",
+  tagline: "My favourite places",
+
+  // Start position of the map: [latitude, longitude]
+  center: [48.8566, 2.3522],
+  zoom: 12,
+
+  // Your Google Sheet
+  sheet: { id: "PUT_THE_SHEET_ID_HERE", dataTab: "MASTER", layersTab: "LAYERS" },
+
+  // Colours. Change the codes after the "#".
+  theme: {
+    cream:     "#faf6f0",   // page background
+    warmWhite: "#fffdf9",   // sidebar and list background
+    accent:    "#c0533a",   // buttons and links
+    gold:      "#c9963e",   // special word in the title
+    deep:      "#1a1208",   // title bar and text
+    muted:     "#6b5c4a",   // second text
+    border:    "#e2d9cc"    // lines
+  },
+
+  // Letter types from Google Fonts
+  fonts: { heading: "Playfair Display", body: "Lato" },
+
+  storageKey: "paris"
+};
+```
+
+**To change a colour:** Search for "color picker" in Google. Select a colour. Copy its code (for example `#2f6fb0`) into `config.js`.
+
+To get the start position, right-click the city in Google Maps. Then click the two numbers to copy them.
+
+`citymap.js` gets `citymap.css` from its own folder. You do not add a link to the style file. For all other settings, refer to **Configuration keys**.
+
+**CAUTION:** A missing comma or bracket in `config.js` stops your map. If the map does not open, compare your file with the text above.
 
 **CAUTION:** Your map uses the engine of Rene. A change in the engine also changes your map.
+
+**Password:** If you use a password, put `passwordHash: "…",` in your `config.js`. Do not put a second `window.CITYMAP_CONFIG` block in `index.html`.
 
 ### 4. Put files from your computer on GitHub
 
