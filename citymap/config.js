@@ -1,4 +1,4 @@
-/* version = "20261217-110655"
+/* version = "20261217-112500"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -22,6 +22,7 @@
    # version : 20261215-232230 - chiangmai: edgeHints on (arrows with a count at the map edges for places out of view)
    # version : 20261217-110309 - Each city block has a commented "info" example: own text for the Info popup
    # version : 20261217-110655 - New city block "md": the places of mattdiggity.com/food (tabs M_MD / L_MD)
+   # version : 20261217-112500 - "md": Figtree body font and white list background, as on mattdiggity.com
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -910,7 +911,7 @@ window.CITYMAP_CITIES = {
     },
     theme: {
       cream: "#fdf4ec",
-      warmWhite: "#fffaf4",
+      warmWhite: "#ffffff",
       accent: "#b3202a",
       accentDark: "#8e2b26",
       gold: "#f3be3c",
@@ -935,8 +936,8 @@ window.CITYMAP_CITIES = {
     ],
     fonts: {
       heading: "Chonburi",
-      body: "Open Sans",
-      url: "https://fonts.googleapis.com/css2?family=Chonburi&family=Open+Sans:wght@300;400;700&display=swap"
+      body: "Figtree",
+      url: "https://fonts.googleapis.com/css2?family=Chonburi&family=Figtree:wght@400;500;600;700&display=swap"
     },
     info: {
       title: "About this map",
