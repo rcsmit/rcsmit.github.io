@@ -42,8 +42,8 @@ The sheet is your list of places. You change your map by changing this list.
 
 ### Step 4. Connect the sheet to your map
 
-1. In your repository, click **Add file** → **Create new file**.
-2. Choose a short name for your map, for example the name of your city. Use lower case letters and no spaces. The steps below call it `yourcity`.
+1. Choose a short name for your map, for example the name of your city. Use lower case letters and no spaces. The steps below call it `yourcity`.
+2. In your repository, click **Add file** → **Create new file**.
 3. Make the two files `yourcity/index.html` and `yourcity/config.js`. Copy the text from [Make the files of your map](#3-make-the-files-of-your-map).
 4. In `config.js`, paste the ID of your sheet. The ID is the long part of the sheet address between `/d/` and `/edit`.
 5. Wait some minutes. Then open `https://yourname.github.io/yourcity/`.
