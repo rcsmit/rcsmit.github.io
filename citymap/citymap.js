@@ -155,8 +155,9 @@
    # version : 20261217-112400 - ?layer=: a layer name with ", " in it ("Chinese, Korean & hotpot") is found again
    # version : 20261217-112700 - config.favouritesDefault: false opens a map with all places
    # version : 20261217-112714 - Visible hint "Double-click to isolate a layer" next to the place count above the layer list
+   # version : 20261217-115442 - The map opens on the central 85% of the places (config.startShare)
    ========================================================================= */
-const version = "20261217-112714";
+const version = "20261217-115442";
 
 (function () {
   'use strict';
@@ -192,6 +193,7 @@ const version = "20261217-112714";
     favouritesDefault: true,    // without ?fav= in the URL: true opens with "Favourites only" ticked, false shows all places
                                 // favourite places. match '' = the cell is TRUE / 1 / yes / x (a checkbox column);
                                 // match 'favourite' = the cell contains that text (any case). null = off
+    startShare: 0.85,           // the map opens on the most central 85% of the places (1 = all of them)
     startBounds: null,          // [[south, west], [north, east]]: the map opens on this area (also the "show all" view);
                                 // null = open on all places of the active layers. A ?layer= deeplink still fits its places.
     edgeHints: false,           // true = small arrows with a count at the map edges for places just out of view
@@ -1156,6 +1158,24 @@ const version = "20261217-112714";
     if (!pts.length) return;
     if (pts.length === 1) { map.setView(pts[0], 15); return; }
     map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+  }
+
+  // Opening view: frame the most central cfg.startShare of the places, so that a few far-away places
+  // do not zoom the whole map out. "Show all" and layer changes still use fitMapToVisible() (100%).
+  function fitMapToStart(data) {
+    const share = Number(cfg.startShare);
+    const pts = data.filter(r => activeLayers.has(r._lk))
+      .map(r => [toFloat(r[F.lat]), toFloat(r[F.lon])]).filter(([a, o]) => !isNaN(a) && !isNaN(o));
+    if (!(share > 0 && share < 1) || pts.length < 3) { fitMapToVisible(data); return; }
+    const median = i => pts.map(p => p[i]).sort((a, b) => a - b)[Math.floor(pts.length / 2)];
+    const lat0 = median(0), lon0 = median(1), k = Math.cos(lat0 * Math.PI / 180);
+    const dist = p => Math.hypot(p[0] - lat0, (p[1] - lon0) * k);
+    const core = pts.slice().sort((a, b) => dist(a) - dist(b)).slice(0, Math.ceil(pts.length * share));
+    // Quarter zoom steps for this one fit: whole steps would often show far more than the share.
+    const snap = map.options.zoomSnap;
+    map.options.zoomSnap = 0.25;
+    map.fitBounds(L.latLngBounds(core), { padding: [20, 20], maxZoom: 16, animate: false });
+    map.options.zoomSnap = snap;
   }
 
   const GMAPS_SEARCH = 'https://www.google.com/maps/search/?api=1&query=';
@@ -2773,8 +2793,9 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
 
       if (document.getElementById('loading-msg').textContent === S.loading) document.getElementById('loading-msg').textContent = '';
       const openOnStart = startBoundsValid() && !hasLayerDeeplink();
-      render(!openOnStart);
+      render(false);
       if (openOnStart) map.fitBounds(cfg.startBounds, { padding: [0, 0], animate: false });
+      else fitMapToStart(filteredData);
       document.getElementById('search-input').addEventListener('input', () => render(true));
     } catch (e) {
       document.getElementById('loading-msg').textContent = S.loadError;
