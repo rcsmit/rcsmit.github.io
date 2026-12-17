@@ -1,4 +1,4 @@
-<!-- version = "20261217-133600" -->
+<!-- version = "20261217-134200" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -33,9 +33,9 @@ The sheet is your list of places. You change your map by changing this list.
 
 1. Go to `https://sheets.new`.
 2. Give the tab at the bottom the name `MASTER`.
-3. In the first row, type these words, each in its own cell: `Layer`, `naam`, `LAT`, `LON`, `website`, `remarks`.
+3. In the first row, type these words, each in its own cell: `Layer`, `name`, `LAT`, `LON`, `website`, `remarks`.
 4. Add one place on each row. In `Layer`, type the group (for example `Coffee`).
-5. In `naam`, paste the Google Maps link of the place. Copy it from the address bar of your browser. It starts with `https://www.google.com/maps/place/`. The map finds the name and the position. You can leave `LAT` and `LON` empty.
+5. In `name`, paste the Google Maps link of the place. Copy it from the address bar of your browser. It starts with `https://www.google.com/maps/place/`. The map finds the name and the position. You can leave `LAT` and `LON` empty.
 6. Click **Share**. Set **General access** to **Anyone with the link** → **Viewer**.
 
 > ⚠ **WARNING:** All persons can read this sheet. Do not put private data in it.
@@ -325,7 +325,7 @@ sheet: { proxy: "https://abc123xyz.lambda-url.eu-central-1.on.aws/", dataTab: "M
 
 ### Tabs and columns
 
-- **Tab `MASTER`:** You can change the name of this tab. The columns are `Id`, `Layer`, `naam`, `address`, `LON`, `LAT`, `website` and `remarks`. If your sheet uses different column names, set them in `fields`.
+- **Tab `MASTER`:** You can change the name of this tab. The columns are `Id`, `Layer`, `name`, `address`, `LON`, `LAT`, `website` and `remarks`. The column `naam` also works in place of `name`. If your sheet uses other column names, set them in `fields`.
 - **Column `Status`:** This column is not necessary. You can change its name with `fields.status`. If you set `showStatus: true` and the column has data, the sidebar shows a **Status** list. The default value is `ALL`. The list filters the places and the layers. Use `?status=Open` to select a value at start.
 - **Column `Region`:** This column is not necessary. You can change its name with `fields.region`. Upper case and lower case in the header are the same.
   - The **Region** list is in the **Filters** panel. Thus, the list shows only if `showFilters` is on. If the panel is off, there is no region filter, and the engine does not use `?region=`.
@@ -346,7 +346,7 @@ sheet: { proxy: "https://abc123xyz.lambda-url.eu-central-1.on.aws/", dataTab: "M
 ### Data rules
 
 - **Incorrect coordinates:** A latitude must be between −90 and +90. A longitude must be between −180 and +180. If a place has incorrect coordinates, the place stays in the list but has no marker. The browser console shows these places in a table.
-- **Google Maps link in `naam`:** You can paste a Google Maps place link (`https://www.google.com/maps/place/…`) in the `naam` cell. The map then:
+- **Google Maps link in `name`:** You can paste a Google Maps place link (`https://www.google.com/maps/place/…`) in the `name` cell. The map then:
   - shows the name of the place.
   - gets the LAT and LON from the link, if those cells are empty.
   - makes the "Google Maps" link from the coordinates and the name (`…/maps/search/?api=1&query=<lat>,<lon>+<name>`).

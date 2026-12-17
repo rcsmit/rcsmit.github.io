@@ -157,8 +157,9 @@
    # version : 20261217-112714 - Visible hint "Double-click to isolate a layer" next to the place count above the layer list
    # version : 20261217-115442 - The map opens on the central 85% of the places (config.startShare)
    # version : 20261217-115637 - Ticking or isolating layers also frames the central 85% of the places
+   # version : 20261217-134200 - The name column may be called "name" (standard now) or "naam" (older sheets)
    ========================================================================= */
-const version = "20261217-115637";
+const version = "20261217-134200";
 
 (function () {
   'use strict';
@@ -184,7 +185,7 @@ const version = "20261217-115637";
     zoom: 12,
     maxZoom: 19,
     sheet: { id: '', proxy: '', dataTab: 'MASTER', layersTab: 'LAYERS' },   // proxy: private-sheet proxy URL (then id is not used)
-    fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'naam', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date', instagram: 'instagram_url' },
+    fields: { id: 'Id', category: 'Layer', sublayer: 'Sublayer', name: 'name', address: 'address', lon: 'LON', lat: 'LAT', website: 'website', remarks: 'remarks', status: 'Status', region: 'Region', rating: 'rating', reviews: 'reviews', ratingDate: 'rating_date', instagram: 'instagram_url' },
     instagramEmbed: 'desktop',  // reel from the instagram column in the popup: 'desktop' (phones: only the link), 'always' or 'never'
     remarksLines: 0,            // > 0: remarks show at most this many lines in the place list (click to show all); 0 = everything
     logo: '',                   // image in the sidebar header instead of the title: "logo.jpg" or
@@ -2458,6 +2459,12 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function resolveCoreFields(rows) {
     ['category', 'sublayer', 'name', 'lat', 'lon', 'address', 'website', 'remarks', 'id', 'status', 'region']
       .forEach(k => resolveFieldName(k, rows));
+    // The name column may be "name" (English) or "naam" (older sheets).
+    const headers = rows.length ? Object.keys(rows[0]) : [];
+    if (headers.length && !headers.includes(F.name)) {
+      const actual = headers.find(h => ['name', 'naam'].includes(h.trim().toLowerCase()));
+      if (actual) F.name = actual;
+    }
   }
   // Same, but also accepts common alternative headers ("Google rating", "Number of reviews", …).
   const FIELD_ALIASES = {
