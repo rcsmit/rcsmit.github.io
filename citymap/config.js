@@ -1,4 +1,4 @@
-/* version = "20261215-232230"
+/* version = "20261217-110309"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -20,6 +20,7 @@
    # version : 20261211-160800 - New city block "kohphangan" (tabs M_KPG / L_KPG)
    # version : 20261212-112800 - New block "kp_d": Daniella Noor's Conscious Guide map (tabs M_KP_DANI / L_KP_DANI)
    # version : 20261215-232230 - chiangmai: edgeHints on (arrows with a count at the map edges for places out of view)
+   # version : 20261217-110309 - Each city block has a commented "info" example: own text for the Info popup
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -71,6 +72,13 @@ window.CITYMAP_CITIES = {
     },
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
 
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "All information dates from 2019 or earlier. The remarks are generated with AI. Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
@@ -166,6 +174,13 @@ window.CITYMAP_CITIES = {
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
 
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
+
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
     popupWarning: "Please verify info",
@@ -246,6 +261,13 @@ window.CITYMAP_CITIES = {
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
 
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
+
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
     popupWarning: "Please verify info",
@@ -325,6 +347,13 @@ window.CITYMAP_CITIES = {
     ],
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Beaches": "#0F6E94" },   // optional fixed colour per layer
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
 
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
@@ -419,6 +448,13 @@ window.CITYMAP_CITIES = {
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Yoga & Sport": "#5B3FA8" },   // optional fixed colour per layer
 
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
+
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
     popupWarning: "Please verify info",
@@ -504,6 +540,13 @@ window.CITYMAP_CITIES = {
     ],
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Beaches": "#0A74A8" },   // optional fixed colour per layer
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
 
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
@@ -593,6 +636,13 @@ window.CITYMAP_CITIES = {
     ],
     fonts: { heading: "Barlow Condensed", body: "DM Sans" },   // free stand-ins for the guide's DIN Next Condensed and DM Sans
 
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
+
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Places from the Koh Phangan Conscious Guide 2026 by Daniella Noor (@dani.ellanoor); descriptions in our own words. Details such as opening hours may have changed — always verify before visiting.",
     popupWarning: "Please verify info",
@@ -677,6 +727,13 @@ window.CITYMAP_CITIES = {
     ],
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
 
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
@@ -777,6 +834,13 @@ window.CITYMAP_CITIES = {
     ],
     fonts: { heading: "Playfair Display", body: "Lato" },
     // layerColors: { "Gelato": "#E05A3A" },    // optional fixed colour per layer
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
 
     // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
     disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",

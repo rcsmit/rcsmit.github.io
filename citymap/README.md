@@ -243,6 +243,39 @@ CAUTION: The password locks the page only. The Google Sheet and `config.js` stay
 
 CAUTION: The hash is in the page source. Use a long password that is not easy to guess. A short password is easy to find from the hash.
 
+## Info popup
+
+The "ⓘ Info" button opens a popup. Each map can have its own text.
+
+1. Open `config.js`.
+2. Find the block of the city.
+3. Remove the `//` in front of the `info` lines.
+4. Change the text.
+5. Save the file. Then commit and push it.
+
+If a map has its settings in its own `index.html` (`window.CITYMAP_CONFIG`), put the `info` block there.
+
+```js
+info: {
+  title: "About this map",
+  text: ["First paragraph.", "Second paragraph."],
+},
+```
+
+| Key | Function |
+|---|---|
+| `enabled` | `false` removes the button. |
+| `button` | Text on the button. |
+| `title` | Title of the popup. |
+| `text` | List of paragraphs. Plain text only. |
+| `links` | List of `{label, text, url}`. `[]` removes all links. |
+| `legal` | `{text, url}`. `url: ""` removes the line. |
+| `close` | Text on the close button. |
+
+A key that you leave out keeps the standard value.
+
+**CAUTION:** `text` and `links` replace the full standard list. They do not add to it.
+
 ## Loading
 
 1. The page shows a loading screen (spinner and map name).
