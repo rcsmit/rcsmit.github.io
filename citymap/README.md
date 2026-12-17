@@ -4,6 +4,8 @@
 
 ## Quick start: your own map in 4 steps
 
+**Ready-made files:** [template folder](https://github.com/rcsmit/rcsmit.github.io/tree/master/citymap/template). **Example of the result:** [template map](https://rcsmit.github.io/citymap/template/).
+
 **You do not need to be a computer expert.** You do not install a program. You do not write code. You copy text, paste it and change some words. All four steps are free.
 
 **You cannot break anything for other people.** Your map is in your own account. GitHub keeps the old versions of your files. Thus, you can go back if you make a mistake.
@@ -61,6 +63,7 @@ citymap is the shared engine for maps such as `rcsmit.github.io/rome/`. All citi
 citymap/          <- publish once (for example rcsmit.github.io/citymap/)
   citymap.js      generic code
   citymap.css     generic styles (colours and fonts are CSS variables)
+  template/       ready-made files for a new user: index.html, config.js, favicon.ico
   config.js       settings of ALL cities: window.CITYMAP_CITIES = { _all: {...}, rome: {...}, berlin: {...} }
 rome/index.html   <- one folder for each city: title, favicon and the three script tags below
 paris/index.html
@@ -146,7 +149,7 @@ You can use a different repository name (for example `maps`). The URL of the map
 
 ### 3. Make the files of your map
 
-Your map needs two files in the folder `yourcity`. The [template folder](template/) has these files and a `favicon.ico`. You can also copy the text below.
+Your map needs two files in the folder `yourcity`. The [template folder](https://github.com/rcsmit/rcsmit.github.io/tree/master/citymap/template) has these files and a `favicon.ico`. You can also copy the text below.
 
 | File | What it does | Do you change it? |
 |---|---|---|
