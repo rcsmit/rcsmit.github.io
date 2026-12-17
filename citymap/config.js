@@ -1,4 +1,4 @@
-/* version = "20261217-110309"
+/* version = "20261217-110655"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -21,6 +21,7 @@
    # version : 20261212-112800 - New block "kp_d": Daniella Noor's Conscious Guide map (tabs M_KP_DANI / L_KP_DANI)
    # version : 20261215-232230 - chiangmai: edgeHints on (arrows with a count at the map edges for places out of view)
    # version : 20261217-110309 - Each city block has a commented "info" example: own text for the Info popup
+   # version : 20261217-110655 - New city block "md": the places of mattdiggity.com/food (tabs M_MD / L_MD)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -889,7 +890,74 @@ window.CITYMAP_CITIES = {
       "Old city": { description: "Old city (demo data).", source: "Demo data" },
       "Neighbourhoods": { description: "Neighbourhoods (demo data).", source: "Demo data" }
     }
+  },
+
+  // ══ md ═════════════════════════════════════════════════════════════════════
+  // The places of mattdiggity.com/food, in the colours of that site
+  md: {
+    name: "MD in Chiang Mai",
+    accentWord: "in",
+    tagline: "The food list of mattdiggity.com on a map",
+    city: "Chiang Mai",
+    center: [18.7883, 98.9853],
+    zoom: 13,
+    listPosition: "right",
+    edgeHints: true,
+    sheet: {
+      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      dataTab: "M_MD",
+      layersTab: "L_MD"
+    },
+    theme: {
+      cream: "#fdf4ec",
+      warmWhite: "#fffaf4",
+      accent: "#b3202a",
+      accentDark: "#8e2b26",
+      gold: "#f3be3c",
+      deep: "#2a0d10",
+      muted: "#6d4547",
+      border: "#efd9c8",
+      borderSoft: "#f5e6d9",
+      subtle: "#a88a86",
+      headerSub: "#cfaeaa",
+      disclaimerBg: "#fff2c9",
+      disclaimerText: "#6d4547",
+      warnBg: "#fff2c9",
+      warnBorder: "#efc85a",
+      warnText: "#7a4a00",
+      popupWarn: "#8e2b26"
+    },
+    // 30 fixed layer colours from the maroon, brick, orange and gold family of the site, plus contrast colours
+    palette: [
+      "#B3202A","#8E2B26","#A8443B","#C2541F","#9A6A00","#7A1F3D","#B0307A","#6C1E38","#4B1B3D","#7A3E9D",
+      "#5B4FB0","#1F5FA8","#0B3C7A","#8B4513","#9C6644","#D0453A","#B86B00","#2B2B2B","#6D4547","#8E4A72",
+      "#C63B6A","#3F51B5","#5A3825","#A05A2C","#7C5C8A","#506A99","#D2601A","#991B1B","#80601A","#5E6472"
+    ],
+    fonts: {
+      heading: "Chonburi",
+      body: "Open Sans",
+      url: "https://fonts.googleapis.com/css2?family=Chonburi&family=Open+Sans:wght@300;400;700&display=swap"
+    },
+    info: {
+      title: "About this map",
+      text: [
+        "The places on this map come from the Chiang Mai food list on mattdiggity.com/food. A 💛 marks the favourites of that list.",
+        "The map was made by René Smit. Locations and ratings come from Google (17 December 2026)."
+      ],
+      links: [
+        { label: "Source", text: "mattdiggity.com/food", url: "https://mattdiggity.com/food/" },
+        { label: "Website", text: "rene-smit.com", url: "https://rene-smit.com" },
+        { label: "Portfolio", text: "rcsmit.github.io", url: "https://rcsmit.github.io/" }
+      ]
+    },
+    disclaimer: "Source of the list: mattdiggity.com/food. Opening hours, addresses and ratings may have changed — always verify before visiting.",
+    popupWarning: "List: mattdiggity.com/food — please verify",
+    storageKey: "md",
+    scores: { quality: false, popularity: true, weight: "auto" },
+    showMapStyle: false,
+    showStatus: false,
+    showFilters: true,
+    defaultLayers: "all",
+    qr: { enabled: true, url: "https://rcsmit.github.io/md/" }
   }
-
-
 };

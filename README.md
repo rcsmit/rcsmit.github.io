@@ -58,6 +58,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [cmcm](https://rcsmit.github.io/cmcm) | Chiang Mai Cafe Map: curated cafés in Chiang Mai |
 | [cm_lodging](https://rcsmit.github.io/cm_lodging) | Curated map of lodgings in Chiang Mai |
 | [kloe](https://rcsmit.github.io/kloe) | Kloe's favourite places in Chiang Mai |
+| [md](https://rcsmit.github.io/md) | Chiang Mai food map with the places of mattdiggity.com/food |
 
 ---
 
