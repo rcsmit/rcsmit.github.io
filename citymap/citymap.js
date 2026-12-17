@@ -153,8 +153,9 @@
    # version : 20261216-015642 - Info popup: link text "Terms of use"
    # version : 20261216-021348 - Info popup: Terms/Privacy replaced by one small "Legal" line (config.info.legal)
    # version : 20261217-112400 - ?layer=: a layer name with ", " in it ("Chinese, Korean & hotpot") is found again
+   # version : 20261217-112700 - config.favouritesDefault: false opens a map with all places
    ========================================================================= */
-const version = "20261217-112400";
+const version = "20261217-112700";
 
 (function () {
   'use strict';
@@ -187,6 +188,7 @@ const version = "20261217-112400";
                                 // { src: "logo.jpg", alt: "…", height: 150, round: true, inset: 0, href: "" }
                                 // inset = % cut from every edge before the round crop (hides a light edge outside a ring)
     favourite: null,            // { field: 'favourite', match: '', mark: '💛', title: 'Favourite' }: a mark after the name of
+    favouritesDefault: true,    // without ?fav= in the URL: true opens with "Favourites only" ticked, false shows all places
                                 // favourite places. match '' = the cell is TRUE / 1 / yes / x (a checkbox column);
                                 // match 'favourite' = the cell contains that text (any case). null = off
     startBounds: null,          // [[south, west], [north, east]]: the map opens on this area (also the "show all" view);
@@ -2508,8 +2510,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     row.style.display = '';
     const v = String(new URLSearchParams(window.location.search).get('fav') || '').trim().toLowerCase();
     favAvailable = true;
-    // No ?fav in the URL: favourites only is the opening state. ?fav=0 (false/off/no) shows all places.
-    favOnly = v === '' ? true : ['1', 'true', 'on', 'yes'].includes(v);
+    // No ?fav in the URL: config.favouritesDefault decides (favourites only unless false). ?fav=0 (false/off/no) shows all places.
+    favOnly = v === '' ? cfg.favouritesDefault !== false : ['1', 'true', 'on', 'yes'].includes(v);
     box.checked = favOnly;
     box.addEventListener('change', () => { favOnly = box.checked; render(true); });
   }

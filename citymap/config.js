@@ -1,4 +1,4 @@
-/* version = "20261217-112500"
+/* version = "20261217-112700"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -23,6 +23,7 @@
    # version : 20261217-110309 - Each city block has a commented "info" example: own text for the Info popup
    # version : 20261217-110655 - New city block "md": the places of mattdiggity.com/food (tabs M_MD / L_MD)
    # version : 20261217-112500 - "md": Figtree body font and white list background, as on mattdiggity.com
+   # version : 20261217-112700 - "md": opens with all places (favouritesDefault: false)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -954,6 +955,7 @@ window.CITYMAP_CITIES = {
     disclaimer: "Source of the list: mattdiggity.com/food. Opening hours, addresses and ratings may have changed — always verify before visiting.",
     popupWarning: "List: mattdiggity.com/food — please verify",
     storageKey: "md",
+    favouritesDefault: false,   // open with all places, not only the favourites
     scores: { quality: false, popularity: true, weight: "auto" },
     showMapStyle: false,
     showStatus: false,
