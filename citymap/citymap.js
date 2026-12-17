@@ -152,8 +152,9 @@
    # version : 20261216-015437 - Info popup: Terms/Privacy links go to the visitors documents (#visitors-terms, #visitors-privacy)
    # version : 20261216-015642 - Info popup: link text "Terms of use"
    # version : 20261216-021348 - Info popup: Terms/Privacy replaced by one small "Legal" line (config.info.legal)
+   # version : 20261217-112400 - ?layer=: a layer name with ", " in it ("Chinese, Korean & hotpot") is found again
    ========================================================================= */
-const version = "20261216-021348";
+const version = "20261217-112400";
 
 (function () {
   'use strict';
@@ -2549,7 +2550,7 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
   function getLayersFromURL() {
     const params = new URLSearchParams(window.location.search);
     const raw = params.get('layer') || params.get('layers');
-    return raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : null;
+    return raw ? raw.split(',') : null;   // untrimmed: mergeCommaNames needs the space after a comma
   }
 
   // A layer name may itself contain a comma ("Bars, pubs"): neighbouring pieces of ?layer= are joined again
@@ -2559,8 +2560,9 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     const out = [];
     for (let i = 0; i < pieces.length;) {
       let j = pieces.length;
-      for (; j > i + 1; j--) if (resolveLayerNames([pieces.slice(i, j).join(',')]).found.length) break;
-      out.push(pieces.slice(i, j).join(','));
+      for (; j > i + 1; j--) if (resolveLayerNames([pieces.slice(i, j).join(',').trim()]).found.length) break;
+      const name = pieces.slice(i, j).join(',').trim();
+      if (name) out.push(name);
       i = j;
     }
     return out;
