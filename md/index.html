@@ -8,6 +8,7 @@
      # version : 20261217-112500 - Look of mattdiggity.com/food: category banners, place cards, sky header
      # version : 20261217-112800 - Version on the script links, so browsers do not keep the old engine
      # version : 20261217-115300 - Sort dropdown stays visible while the place list scrolls
+     # version : 20261217-123500 - mattdiggity.com in the header and disclaimer is a link
 -->
 <html lang="en">
 <head>
@@ -23,6 +24,7 @@
     html body #sidebar-header h1 { color: #3a0c10; font-weight: 400; font-size: 1.75rem; line-height: 1.08; }
     html body #sidebar-header h1 em { color: #3a0c10; font-style: normal; }
     html body #sidebar-header p { color: #4a1418; }
+    html body #sidebar-header p a, html body #disclaimer a { color: inherit; text-decoration: underline; }
 
     html body.list-right #table-panel { width: 420px; background: #fff; }
     html body #table-panel { background: #fff; }
@@ -111,7 +113,29 @@
       label.appendChild(sub);
     });
   }
-  new MutationObserver(decorate).observe(document.body, { childList: true, subtree: true });
+  // The engine prints the tagline and disclaimer as plain text: turn the site name in them into a link.
+  function linkSite() {
+    document.querySelectorAll('#sidebar-header p, #disclaimer').forEach(el => {
+      if (el.querySelector('a')) return;
+      [...el.childNodes].forEach(node => {
+        if (node.nodeType !== 3) return;
+        const match = node.textContent.match(/mattdiggity\.com(\/food)?/i);
+        if (!match) return;
+        const link = document.createElement('a');
+        link.href = 'https://mattdiggity.com/food/';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = match[0];
+        const rest = node.splitText(match.index);
+        rest.textContent = rest.textContent.slice(match[0].length);
+        el.insertBefore(link, rest);
+      });
+    });
+  }
+
+  function update() { decorate(); linkSite(); }
+  new MutationObserver(update).observe(document.body, { childList: true, subtree: true });
+  update();
 })();
 </script>
 <script src="../citymap/config.js?v=20261217-112800"></script>
