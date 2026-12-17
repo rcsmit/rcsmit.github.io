@@ -154,8 +154,9 @@
    # version : 20261216-021348 - Info popup: Terms/Privacy replaced by one small "Legal" line (config.info.legal)
    # version : 20261217-112400 - ?layer=: a layer name with ", " in it ("Chinese, Korean & hotpot") is found again
    # version : 20261217-112700 - config.favouritesDefault: false opens a map with all places
+   # version : 20261217-112714 - Visible hint "Double-click to isolate a layer" next to the place count above the layer list
    ========================================================================= */
-const version = "20261217-112700";
+const version = "20261217-112714";
 
 (function () {
   'use strict';
@@ -259,6 +260,7 @@ const version = "20261217-112700";
       showSublayers: 'Show sublayers',
       hideSublayers: 'Hide sublayers',
       soloHint: 'Double-click: show only this layer',
+      isolateHint: 'Double-click to isolate a layer',
       placesCount: '{n} places',
       selectAll: 'Select all',
       deselectAll: 'Deselect all',
@@ -714,7 +716,7 @@ const version = "20261217-112700";
           <label id="names-row"${cfg.showMapStyle ? '' : ' class="no-style"'}><input type="checkbox" id="names-toggle" /> <span>${escH(S.showNames)}</span></label>
           ${cfg.favourite ? `<label id="fav-row" class="check-row" style="display:none"><input type="checkbox" id="fav-toggle" /> <span>${escH(S.favouritesOnly)} ${escH(favMark())}</span></label>` : ''}
 
-          <div class="section-label with-badge">${escH(S.layers)} <span id="count-badge"></span></div>
+          <div class="section-label with-badge">${escH(S.layers)} <span id="count-badge"></span> <span class="solo-hint">${escH(S.isolateHint)}</span></div>
           <div id="sel-controls">
             <button class="sel-btn" id="btn-select-all" type="button">${escH(S.selectAll)}</button>
             <button class="sel-btn" id="btn-deselect-all" type="button">${escH(S.deselectAll)}</button>
