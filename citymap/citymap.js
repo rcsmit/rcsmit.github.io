@@ -156,8 +156,9 @@
    # version : 20261217-112700 - config.favouritesDefault: false opens a map with all places
    # version : 20261217-112714 - Visible hint "Double-click to isolate a layer" next to the place count above the layer list
    # version : 20261217-115442 - The map opens on the central 85% of the places (config.startShare)
+   # version : 20261217-115637 - Ticking or isolating layers also frames the central 85% of the places
    ========================================================================= */
-const version = "20261217-115442";
+const version = "20261217-115637";
 
 (function () {
   'use strict';
@@ -193,7 +194,7 @@ const version = "20261217-115442";
     favouritesDefault: true,    // without ?fav= in the URL: true opens with "Favourites only" ticked, false shows all places
                                 // favourite places. match '' = the cell is TRUE / 1 / yes / x (a checkbox column);
                                 // match 'favourite' = the cell contains that text (any case). null = off
-    startShare: 0.85,           // the map opens on the most central 85% of the places (1 = all of them)
+    startShare: 0.85,           // opening view and layer changes frame the most central 85% of the places (1 = all of them)
     startBounds: null,          // [[south, west], [north, east]]: the map opens on this area (also the "show all" view);
                                 // null = open on all places of the active layers. A ?layer= deeplink still fits its places.
     edgeHints: false,           // true = small arrows with a count at the map edges for places just out of view
@@ -1160,8 +1161,8 @@ const version = "20261217-115442";
     map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
   }
 
-  // Opening view: frame the most central cfg.startShare of the places, so that a few far-away places
-  // do not zoom the whole map out. "Show all" and layer changes still use fitMapToVisible() (100%).
+  // Opening view and layer changes: frame the most central cfg.startShare of the places, so that a few far-away places
+  // do not zoom the whole map out. "Show all", search and filters still use fitMapToVisible() (100%).
   function fitMapToStart(data) {
     const share = Number(cfg.startShare);
     const pts = data.filter(r => activeLayers.has(r._lk))
@@ -1221,9 +1222,9 @@ const version = "20261217-115442";
   function selectAll() {
     clearDeeplinkWarning();
     baseData.forEach(r => { if (r._lk) activeLayers.add(r._lk); });
-    render(true);
+    render('layers');
   }
-  function deselectAll() { clearDeeplinkWarning(); activeLayers.clear(); render(true); }
+  function deselectAll() { clearDeeplinkWarning(); activeLayers.clear(); render('layers'); }
 
   // Leaf keys present in `data`, in layer-tree order (layer by layer, sublayers grouped).
   function layerNamesOf(data) {
@@ -1425,7 +1426,7 @@ const version = "20261217-115442";
     const toggleLeaves = (keys, on) => {
       clearDeeplinkWarning();
       keys.forEach(k => on ? activeLayers.add(k) : activeLayers.delete(k));
-      render(true);
+      render('layers');
     };
     // Single click toggles. A second click on the same row within SOLO_MS makes it the only active layer.
     // Timed by hand instead of a 'dblclick' listener: the first click rebuilds the list, so both clicks of a
@@ -1441,7 +1442,7 @@ const version = "20261217-115442";
         clearDeeplinkWarning();
         activeLayers.clear();
         keys.forEach(k => activeLayers.add(k));
-        render(true);
+        render('layers');
         return;
       }
       lastRowClick = { id, t };
@@ -2549,7 +2550,9 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     buildSidebar(filteredData);
     buildLayers(filteredData);
     buildTable(visibleTableData());
-    if (fitBounds) fitMapToVisible(filteredData);
+    // 'layers' (layer ticked, isolated, select all): central share. Search and filters: every result.
+    if (fitBounds === 'layers') fitMapToStart(filteredData);
+    else if (fitBounds) fitMapToVisible(filteredData);
     updateEdgeHints();
     syncURL();
     document.getElementById('no-layers-msg').style.display = activeLayers.size === 0 ? 'flex' : 'none';
