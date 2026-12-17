@@ -1,4 +1,4 @@
-<!-- version = "20261217-134200" -->
+<!-- version = "20261217-134300" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -43,9 +43,10 @@ The sheet is your list of places. You change your map by changing this list.
 ### Step 4. Connect the sheet to your map
 
 1. In your repository, click **Add file** → **Create new file**.
-2. Make the two files `paris/index.html` and `paris/config.js`. Copy the text from [Make the files of your map](#3-make-the-files-of-your-map).
-3. In `config.js`, paste the ID of your sheet. The ID is the long part of the sheet address between `/d/` and `/edit`.
-4. Wait some minutes. Then open `https://yourname.github.io/paris/`.
+2. Choose a short name for your map, for example the name of your city. Use lower case letters and no spaces. The steps below call it `yourcity`.
+3. Make the two files `yourcity/index.html` and `yourcity/config.js`. Copy the text from [Make the files of your map](#3-make-the-files-of-your-map).
+4. In `config.js`, paste the ID of your sheet. The ID is the long part of the sheet address between `/d/` and `/edit`.
+5. Wait some minutes. Then open `https://yourname.github.io/yourcity/`.
 
 **Your map is ready.** 🎉 To add a place later, add a row to your sheet. Then load the map again.
 
@@ -111,7 +112,7 @@ Use this procedure if a map must be on your own GitHub account. You keep the fil
 In the steps below, three names are placeholders:
 
 - `yourname` is your GitHub user name.
-- `new_place` is the folder of your city (for example `paris`).
+- `yourcity` is the short name of your map (for example `paris` or `rome`). It is the name of the folder.
 - `orgname` is the name of your organization (only for the method with the role **Admin**).
 
 GitHub can change the names of its buttons.
@@ -144,7 +145,7 @@ You can use a different repository name (for example `maps`). The URL of the map
 
 ### 3. Make the files of your map
 
-Your map needs two files in the folder `new_place`:
+Your map needs two files in the folder `yourcity`:
 
 | File | What it does | Do you change it? |
 |---|---|---|
@@ -153,10 +154,10 @@ Your map needs two files in the folder `new_place`:
 
 You do not copy the engine files. Each map has its own `config.js`. You do not use the `config.js` file of Rene.
 
-**File `new_place/index.html`**
+**File `yourcity/index.html`**
 
 1. In the repository, click **Add file** → **Create new file**.
-2. In the name box, type `new_place/index.html`. The `/` makes the folder.
+2. In the name box, type `yourcity/index.html`. The `/` makes the folder.
 3. Paste the text below. Change the title.
 4. Click **Commit changes…**, then click **Commit changes**.
 
@@ -177,9 +178,9 @@ You do not copy the engine files. Each map has its own `config.js`. You do not u
 </html>
 ```
 
-**File `new_place/config.js`**
+**File `yourcity/config.js`**
 
-1. Open the folder `new_place`. Click **Add file** → **Create new file**.
+1. Open the folder `yourcity`. Click **Add file** → **Create new file**.
 2. In the name box, type `config.js`.
 3. Paste the text below.
 4. Change `name`, `tagline`, `center`, `id` and `storageKey`.
@@ -233,7 +234,7 @@ To get the start position, right-click the city in Google Maps. Then click the t
 
 Use this procedure to add `favicon.ico`, or other files that are on your computer.
 
-1. In the repository, open the folder `new_place`.
+1. In the repository, open the folder `yourcity`.
 2. Click **Add file** → **Upload files**.
 3. Drag the files into the window. You can also drag a full folder.
 4. Click **Commit changes**.
@@ -256,8 +257,8 @@ GitHub Pages publishes the files of the repository as a website.
 
 | Repository name | Address of the map |
 |---|---|
-| `yourname.github.io` | `https://yourname.github.io/new_place/` |
-| `maps` | `https://yourname.github.io/maps/new_place/` |
+| `yourname.github.io` | `https://yourname.github.io/yourcity/` |
+| `maps` | `https://yourname.github.io/maps/yourcity/` |
 
 If the page shows error 404, do these checks:
 
@@ -293,7 +294,7 @@ Use this method if Rene must also manage the settings (for example Pages). The r
 9. Select the role **Admin**.
 10. Tell Rene to accept the invitation.
 
-The address of the map is then `https://orgname.github.io/new_place/`.
+The address of the map is then `https://orgname.github.io/yourcity/`.
 
 **CAUTION:** A person with the role **Admin** can change all settings of the repository. He can also delete the repository, if the organization permits this.
 
