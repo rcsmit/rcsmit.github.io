@@ -1,4 +1,4 @@
-<!-- version = "20261215-131629" -->
+<!-- version = "20261217-125732" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -52,6 +52,159 @@ The name of the city block in `config.js` must be the same as the folder name.
 8. Publish the files.
 
 The script tag `../citymap/citymap.js` operates only if `citymap/` and the city folders are in the same parent folder on the same GitHub Pages domain (`rcsmit.github.io`). If the folders are in different locations, use the full URL `https://rcsmit.github.io/citymap/citymap.js`.
+
+## Your own GitHub account
+
+Use this procedure if a map must be on your own GitHub account. You keep the files of your map. The engine stays on `rcsmit.github.io/citymap/`. In this manual, "Rene" is the GitHub user `rcsmit`.
+
+In the steps below, three names are placeholders:
+
+- `yourname` is your GitHub user name.
+- `new_place` is the folder of your city (for example `paris`).
+- `orgname` is the name of your organization (only for the method with the role **Admin**).
+
+GitHub can change the names of its buttons.
+
+### 1. Open an account
+
+1. Go to `https://github.com/signup`.
+2. Type your e-mail address, a password and a user name. The user name is also in the URL of your map.
+3. Do the check that GitHub shows.
+4. Type the code that GitHub sends to your e-mail address.
+5. Sign in.
+6. If GitHub asks for two-factor authentication, set it. Keep the recovery codes in a safe place.
+
+A free account is sufficient.
+
+### 2. Make a repository
+
+A repository is a folder on GitHub that contains your files.
+
+1. Click **+** at the top right.
+2. Click **New repository**.
+3. For **Repository name**, type `yourname.github.io`. Use your own user name.
+4. Select **Public**.
+5. Set **Add a README** to on.
+6. Click **Create repository**.
+
+> ⚠ **WARNING: A public repository is visible to all persons.** Do not put passwords, keys or private data in it. A file that you delete stays in the history.
+
+You can use a different repository name (for example `maps`). The URL of the map then contains that name.
+
+### 3. Make the files of your map
+
+Your map needs two files in the folder `new_place`: `index.html` and `favicon.ico`. You do not copy the engine files. Put the settings of your city in your own `index.html`. Do not use the `config.js` file of Rene.
+
+1. Make a Google Sheet for your places. Refer to **Google Sheet** below.
+2. In the repository, click **Add file** → **Create new file**.
+3. In the name box, type `new_place/index.html`. The `/` makes the folder.
+4. Paste the text below.
+5. Change `version` to the date and time of today (`yyyymmdd-hhmmss`).
+6. Change the title, `name`, `tagline`, `center`, `id` and `storageKey`. Change the tab names if your sheet uses other names.
+7. Click **Commit changes…**, then click **Commit changes**.
+
+```html
+<!DOCTYPE html>
+<!-- version = "20261217-125732" -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Paris map</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+<script>
+window.CITYMAP_CONFIG = {
+  name: "My Paris map",
+  tagline: "My favourite places",
+  center: [48.8566, 2.3522],
+  sheet: { id: "PUT_THE_SHEET_ID_HERE", dataTab: "MASTER", layersTab: "LAYERS" },
+  storageKey: "paris"
+};
+</script>
+<script src="https://rcsmit.github.io/citymap/citymap.js"></script>
+</body>
+</html>
+```
+
+The sheet ID is the long part of the sheet address between `/d/` and `/edit`.
+
+`citymap.js` gets `citymap.css` from its own folder. You do not add a link to the style file.
+
+**CAUTION:** Your map uses the engine of Rene. A change in the engine also changes your map.
+
+### 4. Put files from your computer on GitHub
+
+Use this procedure to add `favicon.ico`, or other files that are on your computer.
+
+1. In the repository, open the folder `new_place`.
+2. Click **Add file** → **Upload files**.
+3. Drag the files into the window. You can also drag a full folder.
+4. Click **Commit changes**.
+
+You can copy `favicon.ico` from `https://rcsmit.github.io/citymap/favicon.ico`.
+
+To change a file later, open the file, click the pencil icon, make the change and click **Commit changes…**.
+
+### 5. Enable GitHub Pages
+
+GitHub Pages publishes the files of the repository as a website.
+
+1. In the repository, click **Settings**.
+2. In the left menu, click **Pages**.
+3. Below **Build and deployment**, set **Source** to **Deploy from a branch**.
+4. Below **Branch**, select `main` and `/ (root)`.
+5. Click **Save**.
+6. Wait. The first publication can take 10 minutes.
+7. Open the address of your map.
+
+| Repository name | Address of the map |
+|---|---|
+| `yourname.github.io` | `https://yourname.github.io/new_place/` |
+| `maps` | `https://yourname.github.io/maps/new_place/` |
+
+If the page shows error 404, do these checks:
+
+- The repository is **Public**.
+- The file name is `index.html`, in lower case.
+- The **Actions** tab shows a green check mark for the last publication.
+
+### 6. Add Rene as collaborator
+
+A collaborator can read and change the files. A collaborator cannot change the settings of the repository (for example Pages). There is no role "sub-admin" for a repository of a personal account.
+
+1. In the repository, click **Settings**.
+2. In the left menu, click **Collaborators**.
+3. Click **Add people**. GitHub can ask for your password.
+4. Type `rcsmit`.
+5. Select `rcsmit` and click **Add … to this repository**.
+6. Tell Rene. He must accept the invitation before it expires (7 days).
+
+To remove the access later, click **Remove** adjacent to his name on the same page.
+
+### 7. Give Rene the role Admin (optional)
+
+Use this method if Rene must also manage the settings (for example Pages). The repository must then be in a free **organization**. An organization is a shared account.
+
+1. Click your picture at the top right.
+2. Click **Your organizations** → **New organization**.
+3. Select the **Free** plan.
+4. Type the name `orgname` and your e-mail address. Complete the form.
+5. Make the repository in the organization: at **Owner**, select `orgname`. Give it the name `orgname.github.io`.
+6. If the repository exists already, move it: **Settings** → **General** → **Transfer ownership**. Then change its name to `orgname.github.io`.
+7. In the repository, click **Settings** → **Collaborators and teams**.
+8. Click **Add people** and select `rcsmit`.
+9. Select the role **Admin**.
+10. Tell Rene to accept the invitation.
+
+The address of the map is then `https://orgname.github.io/new_place/`.
+
+**CAUTION:** A person with the role **Admin** can change all settings of the repository. He can also delete the repository, if the organization permits this.
+
+### Private sheet
+
+If your map uses the AWS Lambda function, add `https://yourname.github.io` (or `https://orgname.github.io`) to `ALLOWED_ORIGINS`.
 
 ## Google Sheet
 
