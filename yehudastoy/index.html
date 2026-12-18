@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<!-- version = "20261218-132000" -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yehuda's Toy · sing with your hands</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<meta name="description" content="Yehuda's Toy: show Curwen solfège hand signs to your camera and a choir sings do re mi fa sol la si.">
+<meta name="theme-color" content="#0c0912">
+<style>
+  :root{
+    --bg:#0c0912; --panel:#161122; --panel2:#1d1630; --line:#2c2244;
+    --text:#f4effd; --muted:#a99dc2; --pink:#ff4fa3; --blue:#4cc9f0; --violet:#8b5cf6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(1100px 600px at 85% -15%, #3b1243 0%, transparent 60%),
+      radial-gradient(900px 520px at -10% 115%, #10224a 0%, transparent 60%),
+      var(--bg);
+    background-attachment:fixed;}
+  button,select,input{font:inherit;color:inherit}
+  header{max-width:1200px;margin:0 auto;padding:16px 18px 10px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{margin:0;font-weight:900;font-size:clamp(26px,5vw,40px);letter-spacing:.3px;line-height:1;
+     background:linear-gradient(90deg,var(--pink),#c77dff 55%,var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;
+     text-shadow:0 0 30px rgba(255,79,163,.15)}
+  .tag{color:var(--muted);font-size:14px;margin-top:6px}
+  main{max-width:1200px;margin:0 auto;padding:0 18px 12px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(250px,1fr);gap:16px}
+  @media (max-width:820px){main{grid-template-columns:1fr}}
+
+  .stage{position:relative;aspect-ratio:4/3;border-radius:20px;overflow:hidden;background:#07050b;border:1px solid var(--line);
+         box-shadow:0 0 0 1px rgba(255,79,163,.08),0 20px 60px rgba(0,0,0,.5)}
+  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .stage video{transform:scaleX(-1)}
+  .gate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;
+        background:radial-gradient(circle at 50% 40%,rgba(139,92,246,.22),rgba(7,5,11,.92) 70%)}
+  .gate.hidden{display:none}
+  .gate .big{font-size:52px;line-height:1}
+  .btn{border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:pointer;
+       background:linear-gradient(90deg,var(--pink),var(--violet));color:#fff;box-shadow:0 6px 24px rgba(255,79,163,.35)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--muted)}
+  .status{color:var(--muted);font-size:13px;min-height:1.2em;margin:0}
+  .camctl{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+  .chip{background:rgba(12,9,18,.72);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--muted);cursor:pointer}
+
+  .side{display:flex;flex-direction:column;gap:14px}
+  .now{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;text-align:center;min-height:150px;display:flex;flex-direction:column;justify-content:center}
+  .nowSyl{font-size:clamp(48px,9vw,84px);font-weight:900;line-height:1;letter-spacing:1px;transition:color .12s,text-shadow .12s;color:#4a3f63}
+  .nowSub{color:var(--muted);font-size:14px;margin-top:8px}
+  .ladder{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .rung{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;background:var(--panel2);border:1px solid transparent;transition:all .12s}
+  .rung .dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;opacity:.45}
+  .rung .nm{font-weight:800;width:44px}
+  .rung .hz{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .rung.on{transform:translateX(6px)}
+  .rung.on .dot{opacity:1;box-shadow:0 0 14px currentColor}
+
+  .cardsWrap{max-width:1200px;margin:0 auto;padding:0 18px}
+  .cards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+  @media (max-width:820px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .card{user-select:none;-webkit-user-select:none;touch-action:none;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 6px 10px;text-align:center;transition:transform .08s,border-color .12s,box-shadow .12s}
+  .card .em{font-size:34px;height:46px;display:flex;align-items:center;justify-content:center}
+  .card .em span{display:inline-block}
+  .card .sy{font-weight:900;font-size:20px;margin-top:2px}
+  .card .ds{font-size:11px;color:var(--muted);line-height:1.25;margin-top:4px;min-height:2.5em}
+  .card .ky{font-size:10px;color:#6f6489;margin-top:4px}
+  .card.on{transform:translateY(-3px)}
+
+  .help{max-width:1200px;margin:14px auto 0;padding:0 18px;color:var(--muted);font-size:14px;line-height:1.5}
+  .help b{color:var(--text)}
+  details.settings{max-width:1200px;margin:14px auto 0;padding:0 18px}
+  details.settings>summary{cursor:pointer;color:var(--muted);font-weight:700;list-style:none;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  details.settings>summary::-webkit-details-marker{display:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .fld{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+  .fld select,.fld input[type=range]{width:100%}
+  .fld select{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px}
+  .fld .val{color:var(--text);font-variant-numeric:tabular-nums}
+  .fld.row{flex-direction:row;align-items:center;gap:8px}
+  input[type=range]{accent-color:var(--pink)}
+  input[type=checkbox]{accent-color:var(--pink);width:18px;height:18px}
+  .debug{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfc4e6;background:#0a0710;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;white-space:pre-wrap;display:none}
+  .debug.show{display:block}
+  footer{max-width:1200px;margin:22px auto 26px;padding:0 18px;display:flex;justify-content:space-between;color:#6f6489;font-size:12px}
+  footer a{color:#6f6489}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Yehuda's Toy</h1>
+    <div class="tag">Can you sing with your hands? Show a hand sign, the choir sings it.</div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="gate" id="gate">
+        <div class="big">✊ 🫳 🫲 ☝️</div>
+        <button class="btn" id="btnCam">🎥 Start camera + choir</button>
+        <button class="btn ghost" id="btnNoCam">Play with buttons only</button>
+        <p class="status" id="status">Camera images stay on your device.</p>
+      </div>
+      <div class="camctl" id="camctl" hidden>
+        <button class="chip" id="btnStop">Stop camera</button>
+      </div>
+    </div>
+    <div class="debug" id="debug"></div>
+  </section>
+
+  <section class="side">
+    <div class="now">
+      <div class="nowSyl" id="nowSyl">—</div>
+      <div class="nowSub" id="nowSub">show a hand sign</div>
+    </div>
+    <div class="ladder" id="ladder"></div>
+  </section>
+</main>
+
+<div class="cardsWrap"><div class="cards" id="cards"></div></div>
+
+<p class="help">
+  <b>How to play.</b> Hold your hand in front of your chest and point your fingers sideways, like in the reel.
+  Two hands sing two voices. A fist <b>high</b> in the frame sings the high Do.
+  Hold the sign to sustain the note; change the sign to sing the next one.
+  Tap or hold a card, or use the keys <b>A S D F G H J K</b>, to play without the camera.
+</p>
+
+<details class="settings" id="settingsBox">
+  <summary>⚙️ Settings</summary>
+  <div class="grid">
+    <label class="fld">Key (Do =)
+      <select id="sRoot"></select>
+    </label>
+    <label class="fld">Octave
+      <select id="sOct"><option value="3">Low (3)</option><option value="4">Middle (4)</option><option value="5">High (5)</option></select>
+    </label>
+    <label class="fld">Choir
+      <select id="sChoir"><option value="mixed">Mixed choir</option><option value="women">Women</option><option value="men">Men</option></select>
+    </label>
+    <label class="fld">Play mode
+      <select id="sMode"><option value="hold">Hold: sing while the sign is held</option><option value="pulse">Pulse: one syllable per sign</option></select>
+    </label>
+    <label class="fld">Volume <span class="val" id="vVol"></span>
+      <input type="range" id="sVol" min="0" max="1" step="0.01">
+    </label>
+    <label class="fld">Reverb <span class="val" id="vRev"></span>
+      <input type="range" id="sRev" min="0" max="1" step="0.01">
+    </label>
+    <label class="fld row"><input type="checkbox" id="sHigh"> High Do when fist is high</label>
+    <label class="fld">High Do zone (top of frame) <span class="val" id="vZone"></span>
+      <input type="range" id="sZone" min="0.1" max="0.5" step="0.01">
+    </label>
+    <label class="fld">Stability (frames) <span class="val" id="vStable"></span>
+      <input type="range" id="sStable" min="1" max="10" step="1">
+    </label>
+    <label class="fld">La: fingers below (°) <span class="val" id="vLa"></span>
+      <input type="range" id="sLa" min="-70" max="-10" step="1">
+    </label>
+    <label class="fld">Re: fingers above (°) <span class="val" id="vRe"></span>
+      <input type="range" id="sRe" min="8" max="50" step="1">
+    </label>
+    <label class="fld">Sol vs Mi: palm tilt <span class="val" id="vSol"></span>
+      <input type="range" id="sSol" min="0.2" max="0.9" step="0.01">
+    </label>
+    <label class="fld row"><input type="checkbox" id="sDebug"> Show detection numbers</label>
+    <label class="fld row"><button class="chip" id="btnReset" type="button">Reset settings</button></label>
+  </div>
+</details>
+
+<footer>
+  <span>Hand signs: Curwen / Kodály solfège.</span>
+  <a href="https://rcsmit.github.io/legal/" target="_blank" rel="noopener">Legal</a>
+</footer>
+
+<script type="module">
+const VERSION = "20261218-132000";
+
+/* ---------------- notes ---------------- */
+const NOTES = [
+  {id:'do',  label:'Do',  semi:0,  cons:'d', vowel:'o', color:'#ff4d6d', em:'✊', rot:0,   desc:'Fist, knuckles forward', key:'a'},
+  {id:'re',  label:'Re',  semi:2,  cons:'r', vowel:'e', color:'#ff8c42', em:'🫳', rot:-35, desc:'Flat hand, slanted up', key:'s'},
+  {id:'mi',  label:'Mi',  semi:4,  cons:'m', vowel:'i', color:'#ffd166', em:'🫳', rot:0,   desc:'Flat hand, palm down', key:'d'},
+  {id:'fa',  label:'Fa',  semi:5,  cons:'f', vowel:'a', color:'#ff70c8', em:'👎', rot:0,   desc:'Fist, thumb down', key:'f'},
+  {id:'sol', label:'Sol', semi:7,  cons:'s', vowel:'o', coda:'l', color:'#4cc9f0', em:'🫲', rot:0, desc:'Palm to you, thumb up', key:'g'},
+  {id:'la',  label:'La',  semi:9,  cons:'l', vowel:'a', color:'#7b8cff', em:'🫳', rot:40,  desc:'Hand hangs down', key:'h'},
+  {id:'si',  label:'Si',  semi:11, cons:'s', vowel:'i', color:'#c77dff', em:'☝️', rot:35,  desc:'Index points up-diagonal', key:'j'},
+  {id:'do2', label:'Do′', semi:12, cons:'d', vowel:'o', color:'#ff4d6d', em:'✊', rot:0,   desc:'Fist, held high', key:'k'},
+];
+const NOTE = Object.fromEntries(NOTES.map(n=>[n.id,n]));
+const ROOTS = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+
+/* ---------------- settings ---------------- */
+const DEFAULTS = {root:0, octave:4, choir:'mixed', mode:'hold', volume:0.8, reverb:0.38,
+  highDo:true, highZone:0.28, stable:4, laAngle:-32, reAngle:22, solSpread:0.45, debug:false};
+const STORE_KEY = 'yehudas-toy-settings';
+let settings = {...DEFAULTS};
+try{ const s = JSON.parse(localStorage.getItem(STORE_KEY)||'null'); if(s) settings = {...DEFAULTS, ...s}; }catch(e){}
+function saveSettings(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(settings)); }catch(e){} }
+
+function noteFreq(n){
+  const midi = 12*(settings.octave+1) + settings.root + n.semi;
+  return 440*Math.pow(2,(midi-69)/12);
+}
+
+/* ---------------- choir synth ---------------- */
+// Formants (Hz), bandwidths (Hz) and relative gains for the sung vowels.
+const VOWELS = {
+  a:{f:[800,1150,2800,3500], bw:[90,100,130,150], g:[1.0,0.55,0.20,0.09]},
+  e:{f:[450,1850,2600,3400], bw:[70,100,130,150], g:[1.0,0.32,0.18,0.08]},
+  i:{f:[300,2250,3000,3600], bw:[60,100,130,150], g:[1.0,0.20,0.16,0.07]},
+  o:{f:[450,800,2830,3500],  bw:[70,80,130,150],  g:[1.0,0.50,0.09,0.05]},
+};
+// Formant positions during the consonant.
+const LOCUS = {
+  d:[250,1700,2600,3400], r:[450,1500,2500,3400], m:[250,1100,2300,3300],
+  s:[350,1700,2700,3500], f:[350,1200,2500,3400], l:[350,1000,2600,3400],
+};
+const FORMANT_MAKEUP = 3.2;
+
+const Engine = {
+  ctx:null,
+  async ensure(){
+    if(!this.ctx) this.build();
+    if(this.ctx.state !== 'running'){ try{ await this.ctx.resume(); }catch(e){} }
+  },
+  build(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC({latencyHint:'interactive'});
+    this.ctx = ctx;
+    this.master = ctx.createGain(); this.master.gain.value = settings.volume;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+    this.master.connect(comp); comp.connect(ctx.destination);
+    this.dry = ctx.createGain(); this.dry.connect(this.master);
+    this.revSend = ctx.createGain(); this.revSend.gain.value = settings.reverb;
+    this.conv = ctx.createConvolver(); this.conv.buffer = this.makeIR(3.4, 2.4);
+    const revOut = ctx.createGain(); revOut.gain.value = 0.9;
+    this.revSend.connect(this.conv); this.conv.connect(revOut); revOut.connect(this.master);
+    // white noise for consonants
+    const len = ctx.sampleRate*2, nb = ctx.createBuffer(1,len,ctx.sampleRate), nd = nb.getChannelData(0);
+    for(let i=0;i<len;i++) nd[i] = Math.random()*2-1;
+    this.noise = nb;
+    // glottal-like source: harmonics falling at ~1/n^1.35
+    const H = 56, real = new Float32Array(H+1), imag = new Float32Array(H+1);
+    for(let n=1;n<=H;n++) imag[n] = 1/Math.pow(n,1.35);
+    this.wave = ctx.createPeriodicWave(real, imag);
+  },
+  makeIR(sec, decay){
+    const ctx = this.ctx, len = Math.floor(ctx.sampleRate*sec), buf = ctx.createBuffer(2,len,ctx.sampleRate);
+    for(let c=0;c<2;c++){
+      const d = buf.getChannelData(c);
+      for(let i=0;i<len;i++){
+        const t = i/len;
+        const pre = i < ctx.sampleRate*0.012 ? 0 : 1; // short predelay
+        d[i] = pre*(Math.random()*2-1)*Math.pow(1-t, decay);
+      }
+    }
+    return buf;
+  },
+  voiceSet(){
+    const up = [{m:1,c:-9,g:.19},{m:1,c:0,g:.21},{m:1,c:8,g:.19},{m:1,c:15,g:.14},{m:1,c:-16,g:.14}];
+    const low = up.map(v=>({...v, m:.5}));
+    if(settings.choir==='women') return up;
+    if(settings.choir==='men') return low;
+    return [{m:1,c:-8,g:.17},{m:1,c:1,g:.19},{m:1,c:10,g:.15},{m:.5,c:-5,g:.15},{m:.5,c:5,g:.15},{m:.5,c:12,g:.11}];
+  },
+  setVolume(v){ if(this.ctx) this.master.gain.setTargetAtTime(v,this.ctx.currentTime,.03); },
+  setReverb(v){ if(this.ctx) this.revSend.gain.setTargetAtTime(v,this.ctx.currentTime,.03); },
+};
+
+function holdParam(p, t){
+  if(typeof p.cancelAndHoldAtTime === 'function'){ p.cancelAndHoldAtTime(t); }
+  else { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v,t); }
+}
+
+class ChoirNote{
+  constructor(note, freq){
+    const ctx = Engine.ctx; this.ctx = ctx; this.note = note; this.alive = true;
+    const t0 = ctx.currentTime + 0.015;
+    this.out = ctx.createGain(); this.out.gain.value = 0.5;
+    this.out.connect(Engine.dry); this.out.connect(Engine.revSend);
+    this.voiced = ctx.createGain(); this.voiced.gain.setValueAtTime(0,t0);
+
+    const V = VOWELS[note.vowel];
+    const lowest = settings.choir==='men' ? freq/2 : freq;
+    this.vf = V.f.slice();
+    // singers open F1 on high notes so the fundamental is not lost
+    this.vf[0] = Math.max(V.f[0], Math.min(lowest*1.08, 950));
+    this.vg = V.g.map(g=>g*FORMANT_MAKEUP);
+    this.bank = this.vf.map((f,i)=>{
+      const bp = ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f; bp.Q.value = f/V.bw[i];
+      const g = ctx.createGain(); g.gain.value = this.vg[i];
+      this.voiced.connect(bp); bp.connect(g); g.connect(this.out);
+      return {bp,g};
+    });
+    // a little warm body under the formants
+    const warm = ctx.createBiquadFilter(); warm.type='lowpass'; warm.frequency.value = Math.max(450, lowest*2.2);
+    const wg = ctx.createGain(); wg.gain.value = 0.16;
+    this.voiced.connect(warm); warm.connect(wg); wg.connect(this.out);
+
+    this.srcs = [];
+    for(const v of Engine.voiceSet()){
+      const f = freq*v.m;
+      const osc = ctx.createOscillator(); osc.setPeriodicWave(Engine.wave);
+      osc.frequency.value = f; osc.detune.value = v.c + (Math.random()*6-3);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 4.8 + Math.random()*1.4;
+      const lg = ctx.createGain(); lg.gain.value = 0;
+      lg.gain.setValueAtTime(0,t0); lg.gain.linearRampToValueAtTime(f*0.0055, t0+0.45); // vibrato grows in
+      lfo.connect(lg); lg.connect(osc.frequency);
+      const vg = ctx.createGain(); const j = Math.random()*0.03;
+      vg.gain.setValueAtTime(0,t0); vg.gain.setValueAtTime(0,t0+j); vg.gain.linearRampToValueAtTime(v.g, t0+j+0.05);
+      osc.connect(vg); vg.connect(this.voiced);
+      osc.start(t0); lfo.start(t0);
+      this.srcs.push(osc,lfo);
+    }
+    this.schedule(t0);
+  }
+  hiss(t, dur, type, freq, Q, peak){
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource(); src.buffer = Engine.noise; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = Q;
+    const g = ctx.createGain(); const a = Math.min(0.03, dur*0.3);
+    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(peak,t+a);
+    g.gain.setValueAtTime(peak,t+dur*0.75); g.gain.linearRampToValueAtTime(0,t+dur);
+    src.connect(f); f.connect(g); g.connect(this.out);
+    src.start(t, Math.random()*1.5); src.stop(t+dur+0.05);
+  }
+  schedule(t0){
+    const c = this.note.cons, L = LOCUS[c], G = this.vg, vg = this.voiced.gain;
+    let glideStart = 0, glide = 0.06;
+    switch(c){
+      case 'd':
+        vg.setValueAtTime(0.06,t0); vg.setValueAtTime(0.06,t0+0.035);
+        this.hiss(t0+0.035,0.018,'bandpass',3200,0.9,0.5);
+        vg.linearRampToValueAtTime(1,t0+0.075); glideStart = 0.045; glide = 0.07; break;
+      case 'r':
+        vg.linearRampToValueAtTime(0.8,t0+0.025); vg.linearRampToValueAtTime(0.15,t0+0.05);
+        vg.linearRampToValueAtTime(0.9,t0+0.07); vg.linearRampToValueAtTime(0.15,t0+0.09);
+        vg.linearRampToValueAtTime(1,t0+0.115); glideStart = 0.1; glide = 0.05; break;
+      case 'm':
+        this.bank.forEach((b,i)=>{ if(i>0){
+          b.g.gain.setValueAtTime(G[i]*0.06,t0); b.g.gain.setValueAtTime(G[i]*0.06,t0+0.09);
+          b.g.gain.linearRampToValueAtTime(G[i],t0+0.13); }});
+        vg.linearRampToValueAtTime(0.6,t0+0.025); vg.setValueAtTime(0.6,t0+0.09);
+        vg.linearRampToValueAtTime(1,t0+0.13); glideStart = 0.09; glide = 0.05; break;
+      case 'f':
+        this.hiss(t0,0.13,'highpass',1600,0.7,0.15);
+        vg.setValueAtTime(0,t0+0.11); vg.linearRampToValueAtTime(1,t0+0.15); glideStart = 0.11; break;
+      case 's':
+        this.hiss(t0,0.15,'bandpass',6200,1.3,0.3);
+        vg.setValueAtTime(0,t0+0.13); vg.linearRampToValueAtTime(1,t0+0.17); glideStart = 0.13; break;
+      case 'l':
+        vg.linearRampToValueAtTime(0.85,t0+0.03); vg.setValueAtTime(0.85,t0+0.08);
+        vg.linearRampToValueAtTime(1,t0+0.13); glideStart = 0.08; break;
+    }
+    this.bank.forEach((b,i)=>{
+      b.bp.frequency.setValueAtTime(L[i],t0);
+      b.bp.frequency.setValueAtTime(L[i],t0+glideStart);
+      b.bp.frequency.linearRampToValueAtTime(this.vf[i],t0+glideStart+glide);
+    });
+  }
+  release(){
+    if(!this.alive) return; this.alive = false;
+    const t = this.ctx.currentTime, vg = this.voiced.gain;
+    holdParam(vg,t);
+    let end;
+    if(this.note.coda==='l'){ // sol closes into "l"
+      this.bank.forEach((b,i)=>{ holdParam(b.bp.frequency,t); b.bp.frequency.linearRampToValueAtTime(LOCUS.l[i],t+0.09); });
+      vg.setTargetAtTime(0,t+0.11,0.09); end = t+0.9;
+    } else {
+      vg.setTargetAtTime(0,t,0.11); end = t+0.8;
+    }
+    this.srcs.forEach(s=>{ try{ s.stop(end); }catch(e){} });
+    setTimeout(()=>{ try{ this.out.disconnect(); }catch(e){} }, (end-t)*1000+300);
+  }
+}
+
+/* ---------------- voices by source ---------------- */
+const active = new Map(); // source key -> {id, inst}
+let landmarker = null, camRunning = false, stream = null;
+async function playSource(key, id){
+  await Engine.ensure();
+  const prev = active.get(key); if(prev) prev.inst.release();
+  const n = NOTE[id];
+  const inst = new ChoirNote(n, noteFreq(n));
+  active.set(key,{id,inst});
+  if(settings.mode==='pulse'){
+    setTimeout(()=>{ const cur = active.get(key); if(cur && cur.inst===inst) releaseSource(key); }, 650);
+  }
+  render();
+}
+function releaseSource(key){
+  const a = active.get(key); if(!a) return;
+  a.inst.release(); active.delete(key); render();
+}
+function releaseAll(){ [...active.keys()].forEach(releaseSource); }
+
+/* ---------------- UI build ---------------- */
+const $ = id => document.getElementById(id);
+const cardsEl = $('cards'), ladderEl = $('ladder');
+NOTES.forEach(n=>{
+  const c = document.createElement('div');
+  c.className = 'card'; c.dataset.id = n.id;
+  c.innerHTML = `<div class="em"><span style="transform:rotate(${n.rot}deg)">${n.em}</span></div>
+    <div class="sy" style="color:${n.color}">${n.label}</div><div class="ds">${n.desc}</div><div class="ky">key ${n.key.toUpperCase()}</div>`;
+  const key = 'card-'+n.id;
+  c.addEventListener('pointerdown', e=>{ e.preventDefault(); try{ c.setPointerCapture(e.pointerId); }catch(_){} playSource(key,n.id); });
+  const up = ()=>{ if(settings.mode==='hold') releaseSource(key); };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('lostpointercapture', up);
+  cardsEl.appendChild(c);
+});
+[...NOTES].reverse().forEach(n=>{
+  const r = document.createElement('div');
+  r.className = 'rung'; r.dataset.id = n.id; r.style.color = n.color;
+  r.innerHTML = `<span class="dot" style="background:${n.color}"></span><span class="nm" style="color:var(--text)">${n.label}</span><span class="hz"></span>`;
+  ladderEl.appendChild(r);
+});
+
+function render(){
+  const ids = [...active.values()].map(a=>a.id);
+  const uniq = [...new Set(ids)].sort((a,b)=>NOTE[a].semi-NOTE[b].semi);
+  const syl = $('nowSyl');
+  if(uniq.length){
+    syl.textContent = uniq.map(i=>NOTE[i].label.toLowerCase()).join(' · ');
+    const col = NOTE[uniq[uniq.length-1]].color;
+    syl.style.color = col; syl.style.textShadow = `0 0 28px ${col}88`;
+    $('nowSub').textContent = uniq.length>1 ? 'two voices' : NOTE[uniq[0]].desc.toLowerCase();
+  } else {
+    syl.textContent = '—'; syl.style.color = '#4a3f63'; syl.style.textShadow = 'none';
+    $('nowSub').textContent = camRunning ? 'show a hand sign' : 'tap a card or start the camera';
+  }
+  ladderEl.querySelectorAll('.rung').forEach(r=>{
+    const on = uniq.includes(r.dataset.id);
+    r.classList.toggle('on',on);
+    r.style.borderColor = on ? NOTE[r.dataset.id].color : 'transparent';
+  });
+  cardsEl.querySelectorAll('.card').forEach(c=>{
+    const n = NOTE[c.dataset.id], on = uniq.includes(n.id);
+    c.classList.toggle('on',on);
+    c.style.borderColor = on ? n.color : '';
+    c.style.boxShadow = on ? `0 0 22px ${n.color}55` : '';
+  });
+}
+function renderHz(){
+  ladderEl.querySelectorAll('.rung').forEach(r=>{
+    const n = NOTE[r.dataset.id];
+    const midi = 12*(settings.octave+1)+settings.root+n.semi;
+    r.querySelector('.hz').textContent = ROOTS[midi%12] + (Math.floor(midi/12)-1);
+  });
+}
+
+/* ---------------- keyboard ---------------- */
+const keyMap = {}; NOTES.forEach((n,i)=>{ keyMap[n.key]=n.id; keyMap[String(i+1)]=n.id; });
+window.addEventListener('keydown', e=>{
+  if(e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  const id = keyMap[e.key.toLowerCase()]; if(!id) return;
+  e.preventDefault(); playSource('key-'+id, id);
+});
+window.addEventListener('keyup', e=>{
+  const id = keyMap[e.key.toLowerCase()]; if(!id) return;
+  if(settings.mode==='hold') releaseSource('key-'+id);
+});
+window.addEventListener('blur', ()=>{ [...active.keys()].filter(k=>k.startsWith('key-')).forEach(releaseSource); });
+
+/* ---------------- settings UI ---------------- */
+ROOTS.forEach((r,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=r; $('sRoot').appendChild(o); });
+function bindSettings(){
+  $('sRoot').value = settings.root; $('sOct').value = settings.octave; $('sChoir').value = settings.choir; $('sMode').value = settings.mode;
+  $('sVol').value = settings.volume; $('sRev').value = settings.reverb; $('sHigh').checked = settings.highDo;
+  $('sZone').value = settings.highZone; $('sStable').value = settings.stable; $('sLa').value = settings.laAngle;
+  $('sRe').value = settings.reAngle; $('sSol').value = settings.solSpread; $('sDebug').checked = settings.debug;
+  showVals();
+}
+function showVals(){
+  $('vVol').textContent = Math.round(settings.volume*100)+'%';
+  $('vRev').textContent = Math.round(settings.reverb*100)+'%';
+  $('vZone').textContent = Math.round(settings.highZone*100)+'%';
+  $('vStable').textContent = settings.stable;
+  $('vLa').textContent = settings.laAngle+'°';
+  $('vRe').textContent = settings.reAngle+'°';
+  $('vSol').textContent = (+settings.solSpread).toFixed(2);
+  $('debug').classList.toggle('show', settings.debug);
+  renderHz();
+}
+const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+on('sRoot','change',e=>{ settings.root=+e.target.value; saveSettings(); showVals(); });
+on('sOct','change',e=>{ settings.octave=+e.target.value; saveSettings(); showVals(); });
+on('sChoir','change',e=>{ settings.choir=e.target.value; saveSettings(); });
+on('sMode','change',e=>{ settings.mode=e.target.value; saveSettings(); releaseAll(); });
+on('sVol','input',e=>{ settings.volume=+e.target.value; Engine.setVolume(settings.volume); saveSettings(); showVals(); });
+on('sRev','input',e=>{ settings.reverb=+e.target.value; Engine.setReverb(settings.reverb); saveSettings(); showVals(); });
+on('sHigh','change',e=>{ settings.highDo=e.target.checked; saveSettings(); });
+on('sZone','input',e=>{ settings.highZone=+e.target.value; saveSettings(); showVals(); });
+on('sStable','input',e=>{ settings.stable=+e.target.value; saveSettings(); showVals(); });
+on('sLa','input',e=>{ settings.laAngle=+e.target.value; saveSettings(); showVals(); });
+on('sRe','input',e=>{ settings.reAngle=+e.target.value; saveSettings(); showVals(); });
+on('sSol','input',e=>{ settings.solSpread=+e.target.value; saveSettings(); showVals(); });
+on('sDebug','change',e=>{ settings.debug=e.target.checked; saveSettings(); showVals(); });
+on('btnReset','click',()=>{ settings={...DEFAULTS}; saveSettings(); bindSettings(); Engine.setVolume(settings.volume); Engine.setReverb(settings.reverb); });
+bindSettings(); render();
+
+/* ---------------- hand sign classification ---------------- */
+function classify(lm, W, H){
+  const P = lm.map(p=>({x:p.x*W, y:p.y*H}));
+  const d = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+  const w = P[0], size = d(w,P[9]) || 1;
+  const ext = (t,p,m)=> d(P[t],w) > d(P[p],w)*1.05 && d(P[t],P[m]) > 0.55*size;
+  const fi = [ext(8,6,5), ext(12,10,9), ext(16,14,13), ext(20,18,17)];
+  const n = fi.filter(Boolean).length;
+  const tvx = P[4].x-P[2].x, tvy = P[4].y-P[2].y, tl = Math.hypot(tvx,tvy)||1;
+  const thumbOut = d(P[4],P[5]) > 0.6*size && d(P[4],P[9]) > 0.6*size;
+  const thumbDir = tvy/tl; // + = down
+  const thumbDown = thumbOut && thumbDir > 0.55;
+  const thumbUp = thumbOut && thumbDir < -0.55;
+  let ax=0, ay=0; [8,12,16,20].forEach(i=>{ ax+=P[i].x; ay+=P[i].y; });
+  ax = ax/4 - w.x; ay = ay/4 - w.y;
+  const angle = Math.atan2(-ay, Math.abs(ax))*180/Math.PI; // + = fingers up
+  const spread = Math.abs(P[5].y - P[17].y)/size;          // big = palm faces sideways (sol)
+  const yPos = P[9].y/H;
+  let sign = null; // null = unsure, keep previous
+  if(n===0){
+    if(thumbDown) sign = 'fa';
+    else if(thumbUp) sign = 'none';
+    else sign = (settings.highDo && yPos < settings.highZone) ? 'do2' : 'do';
+  } else if(fi[0] && !fi[1] && !fi[2] && !fi[3]){
+    sign = 'si';
+  } else if(n>=3){
+    if(angle < settings.laAngle) sign = 'la';
+    else if(angle > 80) sign = 'none';
+    else if(angle > settings.reAngle) sign = 're';
+    else sign = spread > settings.solSpread ? 'sol' : 'mi';
+  }
+  return {sign, n, angle, spread, thumbDir, thumbOut, yPos, P};
+}
+
+/* ---------------- camera + detection ---------------- */
+const video = $('video'), canvas = $('overlay'), g = canvas.getContext('2d');
+let lastVideoTime = -1;
+const hands = new Map(); // key -> {cand,count,current,miss,last}
+const MISS_LIMIT = 10;
+const MP_VER = '0.10.14';
+const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/vision_bundle.mjs`;
+const WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`;
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+function setStatus(t){ $('status').textContent = t; }
+
+async function loadModel(){
+  if(landmarker) return landmarker;
+  setStatus('Loading hand tracker…');
+  const vision = await import(MP_URL);
+  const files = await vision.FilesetResolver.forVisionTasks(WASM_URL);
+  const opts = d => ({baseOptions:{modelAssetPath:MODEL_URL, delegate:d}, runningMode:'VIDEO', numHands:2,
+    minHandDetectionConfidence:0.55, minHandPresenceConfidence:0.5, minTrackingConfidence:0.5});
+  try{ landmarker = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
+  catch(e){ landmarker = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
+  return landmarker;
+}
+
+async function startCamera(){
+  $('btnCam').disabled = true;
+  try{
+    await Engine.ensure();
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('This browser has no camera access (use https).');
+    setStatus('Asking for the camera…');
+    stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}});
+    video.srcObject = stream;
+    await video.play();
+    await new Promise(r=>{ if(video.videoWidth) r(); else video.onloadedmetadata = ()=>r(); });
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    await loadModel();
+    camRunning = true;
+    $('gate').classList.add('hidden'); $('camctl').hidden = false; $('btnStop').textContent = 'Stop camera';
+    render();
+    requestAnimationFrame(loop);
+  }catch(err){
+    console.error(err);
+    setStatus('Could not start: ' + (err && err.message ? err.message : err) + ' You can still play the cards.');
+    stopCamera(false);
+  }finally{
+    $('btnCam').disabled = false;
+  }
+}
+function stopCamera(showGate=true){
+  camRunning = false;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+  video.srcObject = null;
+  [...hands.keys()].forEach(k=>releaseSource(k)); hands.clear();
+  g.clearRect(0,0,canvas.width,canvas.height);
+  $('btnStop').textContent = 'Start camera';
+  $('camctl').hidden = showGate;
+  if(showGate){ $('gate').classList.remove('hidden'); setStatus('Camera stopped.'); }
+  render();
+}
+
+function loop(){
+  if(!camRunning) return;
+  if(video.readyState >= 2 && video.currentTime !== lastVideoTime){
+    lastVideoTime = video.currentTime;
+    let res = null;
+    try{ res = landmarker.detectForVideo(video, performance.now()); }catch(e){ console.warn(e); }
+    if(res){ updateHands(res); draw(res); }
+  }
+  requestAnimationFrame(loop);
+}
+
+function updateHands(res){
+  const W = canvas.width, H = canvas.height, seen = new Set();
+  (res.landmarks||[]).forEach((lm,i)=>{
+    let key = 'hand-' + (res.handedness?.[i]?.[0]?.categoryName || i);
+    if(seen.has(key)) key += '-' + i;
+    seen.add(key);
+    const r = classify(lm, W, H);
+    let st = hands.get(key);
+    if(!st){ st = {cand:null,count:0,current:null,miss:0,last:null}; hands.set(key,st); }
+    st.miss = 0; st.last = r;
+    if(r.sign !== null){
+      if(r.sign === st.cand) st.count++; else { st.cand = r.sign; st.count = 1; }
+      const need = r.sign==='none' ? settings.stable*2 : settings.stable;
+      if(st.count >= need && r.sign !== st.current){
+        st.current = r.sign;
+        if(r.sign==='none') releaseSource(key); else playSource(key, r.sign);
+      }
+    }
+  });
+  for(const [key,st] of hands){
+    if(seen.has(key)) continue;
+    if(++st.miss > MISS_LIMIT){ releaseSource(key); hands.delete(key); }
+  }
+  if(settings.debug){
+    const lines = [];
+    for(const [key,st] of hands){
+      const r = st.last; if(!r) continue;
+      lines.push(`${key.padEnd(11)} sign=${String(r.sign).padEnd(4)} playing=${String(st.current).padEnd(4)} fingers=${r.n} angle=${r.angle.toFixed(0).padStart(4)}° palmTilt=${r.spread.toFixed(2)} thumb=${r.thumbOut?r.thumbDir.toFixed(2):'in'} height=${r.yPos.toFixed(2)}`);
+    }
+    $('debug').textContent = lines.length ? lines.join('\n') : 'no hands';
+  }
+}
+
+const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function draw(res){
+  const W = canvas.width, H = canvas.height;
+  g.clearRect(0,0,W,H);
+  if(settings.highDo){
+    const y = settings.highZone*H;
+    g.save(); g.setLineDash([6,8]); g.strokeStyle='rgba(255,77,109,.35)'; g.lineWidth=1.5;
+    g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); g.restore();
+    g.fillStyle='rgba(255,77,109,.6)'; g.font='600 12px system-ui,sans-serif'; g.fillText('high Do zone ↑', 10, y-6);
+  }
+  const keys = [...hands.keys()];
+  (res.landmarks||[]).forEach((lm,i)=>{
+    const P = lm.map(p=>({x:(1-p.x)*W, y:p.y*H})); // mirrored to match the video
+    let key = 'hand-' + (res.handedness?.[i]?.[0]?.categoryName || i);
+    if(!hands.has(key)) key = keys[i] || key;
+    const st = hands.get(key);
+    const id = st && st.current && st.current!=='none' ? st.current : null;
+    const col = id ? NOTE[id].color : 'rgba(244,239,253,.75)';
+    g.lineWidth = Math.max(2, W/220); g.strokeStyle = col; g.lineCap='round';
+    if(id){ g.shadowColor = col; g.shadowBlur = 14; }
+    g.beginPath(); LINKS.forEach(([a,b])=>{ g.moveTo(P[a].x,P[a].y); g.lineTo(P[b].x,P[b].y); }); g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = '#fff'; P.forEach(p=>{ g.beginPath(); g.arc(p.x,p.y,Math.max(2,W/260),0,Math.PI*2); g.fill(); });
+    if(id){
+      const minY = Math.min(...P.map(p=>p.y)), cx = P.reduce((s,p)=>s+p.x,0)/P.length;
+      const txt = NOTE[id].label.toLowerCase();
+      g.font = `900 ${Math.round(W/12)}px system-ui,sans-serif`; g.textAlign='center';
+      g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 18;
+      g.fillText(txt, cx, Math.max(W/12, minY-12)); g.shadowBlur = 0; g.textAlign='start';
+    }
+  });
+}
+
+on('btnCam','click', startCamera);
+on('btnNoCam','click', async ()=>{ await Engine.ensure(); $('gate').classList.add('hidden'); $('btnStop').textContent = 'Start camera'; $('camctl').hidden = false; render(); });
+on('btnStop','click', ()=>{ if(camRunning) stopCamera(true); else startCamera(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) releaseAll(); });
+</script>
+</body>
+</html>
