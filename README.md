@@ -47,7 +47,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [danang](https://rcsmit.github.io/danang) | Touristic info about Da Nang, Vietnam |
 | [pai](https://rcsmit.github.io/pai) | Touristic info about Pai, Thailand |
 | [kohphangan](https://rcsmit.github.io/kohphangan) | Touristic info about Koh Phangan, Thailand |
-| [kp_d](https://rcsmit.github.io/kp_d) | Koh Phangan Conscious Guide map (places from Daniella Noor's guide) |
+| [citymap/archive/kp_d](https://rcsmit.github.io/citymap/archive/kp_d) | Koh Phangan Conscious Guide map (places from Daniella Noor's guide) |
 | [citymap](https://rcsmit.github.io/citymap) | Citymaps portal |
 | [fab_route](https://rcsmit.github.io/fab_route) | Navigation tool for a camping |
 | [gpxnav](https://rcsmit.github.io/gpxnav) | Follow a GPX track on a map |
@@ -55,10 +55,10 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [geoquest](https://rcsmit.github.io/geoquest) | Geography quiz game |
 | [conscious_communities](https://rcsmit.github.io/conscious_communities) | Conscious communities map |
 | [blauweloper](https://rcsmit.github.io/blauweloper) | Walking/running route in Stadskanaal |
-| [cmcm](https://rcsmit.github.io/cmcm) | Chiang Mai Cafe Map: curated cafés in Chiang Mai |
+| [citymap/archive/cmcm](https://rcsmit.github.io/citymap/archive/cmcm) | Chiang Mai Cafe Map: curated cafés in Chiang Mai |
 | [cm_lodging](https://rcsmit.github.io/cm_lodging) | Curated map of lodgings in Chiang Mai |
-| [kloe](https://rcsmit.github.io/kloe) | Kloe's favourite places in Chiang Mai |
-| [md](https://rcsmit.github.io/md) | Chiang Mai food map with the places of mattdiggity.com/food |
+| [citymap/archive/kloe](https://rcsmit.github.io/citymap/archive/kloe) | Kloe's favourite places in Chiang Mai |
+| [citymap/archive/md](https://rcsmit.github.io/citymap/archive/md) | Chiang Mai food map with the places of mattdiggity.com/food |
 
 ---
 

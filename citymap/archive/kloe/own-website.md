@@ -11,10 +11,10 @@
 
 | What | Where |
 |---|---|
-| The map (live) | <https://rcsmit.github.io/kloe/> |
-| How the map and the sheet work | <https://rcsmit.github.io/kloe/readme.html> |
+| The map (live) | <https://rcsmit.github.io/citymap/archive/kloe/> |
+| How the map and the sheet work | <https://rcsmit.github.io/citymap/archive/kloe/readme.html> |
 | The files on GitHub | <https://github.com/rcsmit/rcsmit.github.io/tree/master/kloe> |
-| All files in one download | <https://rcsmit.github.io/kloe/kloe-map.zip> |
+| All files in one download | <https://rcsmit.github.io/citymap/archive/kloe/kloe-map.zip> |
 | The Google Sheet with your places | <https://docs.google.com/spreadsheets/d/1qx5ntij8bdiFIV6f3PY63sLpmSsytFM0fEvMZwDuBuc/edit> |
 
 > **⚠ The sheet is public.** The map can only read it because it is shared as
@@ -29,12 +29,12 @@ You have two options. **Option 1 is the easiest** and you get René's updates au
 
 ## Option 1 — link to the map (no copying)
 
-Add a link on your own site to **<https://rcsmit.github.io/kloe/>**, for example on your Projects page
+Add a link on your own site to **<https://rcsmit.github.io/citymap/archive/kloe/>**, for example on your Projects page
 or in the menu. Nothing else to do. When René improves the map, you get it straight away.
 
 With Claude Code you can say:
 
-> Add a link "Chiang Mai map" to https://rcsmit.github.io/kloe/ on my Projects page, in the same style as
+> Add a link "Chiang Mai map" to https://rcsmit.github.io/citymap/archive/kloe/ on my Projects page, in the same style as
 > the other links. Build, publish and check that it's live.
 
 ---
@@ -48,14 +48,14 @@ So the map goes into **`public/map/`**, and it will be at **<https://kloegaye.gi
 
 Open your website project in Claude Code and paste:
 
-> Download https://rcsmit.github.io/kloe/kloe-map.zip and unzip it. Put all files from its `map` folder
+> Download https://rcsmit.github.io/citymap/archive/kloe/kloe-map.zip and unzip it. Put all files from its `map` folder
 > into `public/map/` in this project, with the same file names, and don't change their content.
 > Build, publish to main, and check that https://kloegaye.github.io/map/ shows the map with all places.
 > Then add a link "Chiang Mai map" to /map/ on my Projects page.
 
 ### 2b. By hand on the GitHub website
 
-1. Download **<https://rcsmit.github.io/kloe/kloe-map.zip>** and unzip it. You get a folder **`map`**.
+1. Download **<https://rcsmit.github.io/citymap/archive/kloe/kloe-map.zip>** and unzip it. You get a folder **`map`**.
 2. Go to **<https://github.com/kloegaye/kloegaye.github.io>** and click the folder **`public`**.
 3. Click **Add file → Upload files**.
 4. Drag the whole **`map`** folder (not the files one by one) into the upload box.
@@ -77,7 +77,7 @@ Open your website project in Claude Code and paste:
 - **Keep the file names** (`index.html`, `kloe.css`, the font files, `favicon.ico`,
   `maplinks_to_txt_us.html`, `README.md`, `readme.html`). The map looks for those exact names.
 - **Keep the copyright notice** at the top of the files. The terms at <https://rcsmit.github.io/legal/> apply.
-- **Adding places** works exactly as described in the guide: <https://rcsmit.github.io/kloe/readme.html>.
+- **Adding places** works exactly as described in the guide: <https://rcsmit.github.io/citymap/archive/kloe/readme.html>.
   The helper page for coordinates is also in your copy: `kloegaye.github.io/map/maplinks_to_txt_us.html`.
 
 ---
@@ -89,7 +89,7 @@ Open your website project in Claude Code and paste:
 | kloegaye.github.io/map/ gives "404" | Are the files in `public/map/` (not `public/map/map/`)? Did the Action finish with a green tick? |
 | The page is empty or unstyled | Were all files uploaded, also `kloe.css`? Is rcsmit.github.io/citymap/citymap.js reachable? |
 | "Error loading data" | Is the sheet still shared as *Anyone with the link → Viewer*? |
-| A place is missing | See "Something doesn't look right?" in the guide: <https://rcsmit.github.io/kloe/readme.html> |
+| A place is missing | See "Something doesn't look right?" in the guide: <https://rcsmit.github.io/citymap/archive/kloe/readme.html> |
 
 ---
 

@@ -9,9 +9,9 @@
 
 Right now the map lives on René's site:
 
-- Map: <https://rcsmit.github.io/kloe/>
+- Map: <https://rcsmit.github.io/citymap/archive/kloe/>
 - Files: <https://github.com/rcsmit/rcsmit.github.io/tree/master/kloe>
-- How the map and the sheet work: <https://rcsmit.github.io/kloe/readme.html>
+- How the map and the sheet work: <https://rcsmit.github.io/citymap/archive/kloe/readme.html>
 
 This guide explains how to put the same map on **your** site, so it opens at
 **<https://kloegaye.github.io/chiangmai/>**. Nothing else on your site changes.
@@ -28,7 +28,7 @@ of people, no passwords, no notes that are not meant for the public.
 
 René owns the sheet. To add or change places yourself, send René the Google account (e-mail) you use,
 and he will give you **Editor** access. How to add places is explained in the
-[guide](https://rcsmit.github.io/kloe/readme.html).
+[guide](https://rcsmit.github.io/citymap/archive/kloe/readme.html).
 
 ---
 
@@ -92,7 +92,7 @@ You don't need to update for changes in the sheet: places, texts and layers show
 | What | Where |
 |---|---|
 | The map (after installing) | <https://kloegaye.github.io/chiangmai/> |
-| How the map and the sheet work | <https://kloegaye.github.io/chiangmai/readme.html> (or <https://rcsmit.github.io/kloe/readme.html>) |
+| How the map and the sheet work | <https://kloegaye.github.io/chiangmai/readme.html> (or <https://rcsmit.github.io/citymap/archive/kloe/readme.html>) |
 | Turn Google Maps links into rows for the sheet | <https://kloegaye.github.io/chiangmai/maplinks_to_txt_us.html> |
 | The sheet | <https://docs.google.com/spreadsheets/d/1qx5ntij8bdiFIV6f3PY63sLpmSsytFM0fEvMZwDuBuc/edit> |
 | Terms (usage rights, liability) | <https://rcsmit.github.io/legal/> |

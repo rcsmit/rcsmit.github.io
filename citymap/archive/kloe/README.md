@@ -59,7 +59,7 @@ A place that is in two of your lists gets two rows (one per layer).
 
 The page **Maps Links to TXT** turns Google Maps links into name + coordinates, ready to paste.
 It sits in the same folder as the map:
-**<https://rcsmit.github.io/kloe/maplinks_to_txt_us.html>**
+**<https://rcsmit.github.io/citymap/archive/kloe/maplinks_to_txt_us.html>**
 
 Its standard settings already fit your sheet: *Auto mode*, *Tabs between columns*,
 *Empty column after name* and *Coordinates* on; *Header row* and *Decimal comma* off, so the coordinates

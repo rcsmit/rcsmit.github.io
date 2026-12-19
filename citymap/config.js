@@ -1,4 +1,4 @@
-/* version = "20261217-112700"
+/* version = "20261219-113900"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -24,6 +24,7 @@
    # version : 20261217-110655 - New city block "md": the places of mattdiggity.com/food (tabs M_MD / L_MD)
    # version : 20261217-112500 - "md": Figtree body font and white list background, as on mattdiggity.com
    # version : 20261217-112700 - "md": opens with all places (favouritesDefault: false)
+   # version : 20261219-113900 - kp_d and md moved to citymap/archive/; their data tabs now live in sheet CityMap_archive
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -590,8 +591,8 @@ window.CITYMAP_CITIES = {
   },
 
   // ══ kp_d — Daniella Noor's Koh Phangan Conscious Guide ════════════════════
-  // Data tab M_KP_DANI is a FILTER formula on M_KPG (only rows with Layer = "Dani"),
-  // so places added to M_KPG under layer Dani appear here automatically and no other layer ever does.
+  // Archived: data tabs M_KP_DANI / L_KP_DANI are static copies in sheet CityMap_archive (were a FILTER on M_KPG),
+  // (a snapshot: places added later to M_KPG are not copied here).
   kp_d: {
     // ── Identity ────────────────────────────────────────────────────────────────
     name: "Koh Phangan Conscious Guide",
@@ -605,7 +606,7 @@ window.CITYMAP_CITIES = {
     listPosition: "right",
     // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
     sheet: {
-      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      id: "1qTjZoG90XcXjN0Tt4pvaWjDoyWG29Dc3d0wpvYBcKB4",
       dataTab: "M_KP_DANI",
       layersTab: "L_KP_DANI"
     },
@@ -658,7 +659,7 @@ window.CITYMAP_CITIES = {
     showFilters: false,
 
     // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
-    qr: { enabled: true, url: "https://rcsmit.github.io/kp_d/" },
+    qr: { enabled: true, url: "https://rcsmit.github.io/citymap/archive/kp_d/" },
 
     // ── Reference points for svg export (Google Places) ---
     referencePoints: {
@@ -906,7 +907,7 @@ window.CITYMAP_CITIES = {
     listPosition: "right",
     edgeHints: true,
     sheet: {
-      id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok",
+      id: "1qTjZoG90XcXjN0Tt4pvaWjDoyWG29Dc3d0wpvYBcKB4",
       dataTab: "M_MD",
       layersTab: "L_MD"
     },
@@ -961,6 +962,6 @@ window.CITYMAP_CITIES = {
     showStatus: false,
     showFilters: true,
     defaultLayers: "all",
-    qr: { enabled: true, url: "https://rcsmit.github.io/md/" }
+    qr: { enabled: true, url: "https://rcsmit.github.io/citymap/archive/md/" }
   }
 };
