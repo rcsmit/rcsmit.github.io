@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<!-- version = "20261222-000722"
+<!-- version = "20261222-001650"
      Reads Maperitive rules (.mrules) and makes the mapColors block for citymap/config.js, with a live preview.
+     Also opens an existing mapColors block, to change it.
      version history
      # version : 20261222-000722 - Initial version
+     # version : 20261222-001650 - Also loads existing mapColors settings (your maps, a config.js file or a pasted block)
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
-<title>Maperitive rules to citymap colours</title>
+<title>Citymap colours</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <style>
   *{box-sizing:border-box}
@@ -51,6 +53,7 @@
   .pick input[type=color]{width:36px;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:none;cursor:pointer}
   .hidebox{display:flex;align-items:center;gap:5px;margin:0;font-size:.8rem;cursor:pointer}
   .hidebox input{accent-color:var(--accent)}
+  #ruleopts[hidden],#notes[hidden]{display:none}
   tr.off .hex,tr.off input[type=color]{opacity:.3}
   .hex{font:12px ui-monospace,Consolas,monospace;min-width:4.6em}
   #map{height:460px;border-radius:12px;border:1px solid var(--line);background:#eee}
@@ -66,25 +69,25 @@
 </head>
 <body>
 <main>
-  <h1>Maperitive rules to citymap colours</h1>
-  <p>Choose a rules file. The page reads the colours and makes the <code>mapColors</code> block for <code>config.js</code>. Your file stays in this browser.</p>
+  <h1>Citymap colours</h1>
+  <p>Change the colours of one of your maps, or start from a Maperitive rules file. The page makes the <code>mapColors</code> block for <code>config.js</code>. Your file stays in this browser.</p>
 
   <div class="cols">
     <div>
       <section>
         <div class="row">
-          <div><label for="repo">Rules from your GitHub</label><select id="repo"><option value="">Loading the list…</option></select></div>
-          <div><label for="file">Or your own file</label><label class="file">Open a .mrules file<input type="file" id="file" accept=".mrules,.txt,text/plain"></label></div>
+          <div><label for="repo">Start from</label><select id="repo"><option value="">Loading the list…</option></select></div>
+          <div><label for="file">Or your own file</label><label class="file">Open .mrules or config.js<input type="file" id="file" accept=".mrules,.js,.txt,text/plain,text/javascript"></label></div>
         </div>
-        <label for="src">Rules (you can also paste or change them here)</label>
+        <label for="src">Rules or settings (you can also paste or change them here)</label>
         <textarea id="src" spellcheck="false" placeholder="features&#10;&#9;lines&#10;&#9;&#9;major road : highway=primary&#10;…"></textarea>
         <div class="status" id="status" role="status"></div>
       </section>
 
       <section>
         <h2>Colours</h2>
-        <label class="chk"><input type="checkbox" id="hide" checked><span>Hide what the rules do not draw. Off: these parts get a quiet colour that fits the map.</span></label>
-        <label class="chk"><input type="checkbox" id="readable" checked><span>Keep names readable. Weak text colours become darker or lighter.</span></label>
+        <div id="ruleopts"><label class="chk"><input type="checkbox" id="hide" checked><span>Hide what the rules do not draw. Off: these parts get a quiet colour that fits the map.</span></label>
+        <label class="chk"><input type="checkbox" id="readable" checked><span>Keep names readable. Weak text colours become darker or lighter.</span></label></div>
         <table><thead><tr><th>Part</th><th>Colour</th><th>Comes from</th></tr></thead><tbody id="rows"></tbody></table>
       </section>
 
@@ -103,7 +106,7 @@
         <label for="out">Paste this in the block of your city in <code>config.js</code></label>
         <textarea id="out" readonly spellcheck="false"></textarea>
         <div class="outrow"><button type="button" id="copy">Copy settings</button><span class="status" id="copied" role="status" style="margin:0"></span></div>
-        <p style="margin-top:10px;font-size:.86rem">First remove the old <code>mapColors</code>, <code>defaultBasemap</code> and <code>showMapStyle</code> lines from that block.</p>
+        <p style="margin-top:10px;font-size:.86rem">It replaces the old <code>mapColors</code>, <code>defaultBasemap</code> and <code>showMapStyle</code> lines. Remove those first.</p>
       </section>
     </div>
   </div>
@@ -113,7 +116,7 @@
 <script src="config.js"></script>
 <script>
 (() => {
-const version = "20261222-000722";
+const version = "20261222-001650";
 const $ = id => document.getElementById(id);
 
 // ══ 1. COLOURS ═══════════════════════════════════════════════════════════════
@@ -348,7 +351,50 @@ const PARTS = [
   { key: 'labels', name: 'Names', what: 'text', on: S('point', 'place=city,name=City', 'place=town,name=Town', 'place=suburb,name=Suburb', 'place=village,name=Village').concat(S('line', 'highway=primary,name=Street')) },
   { key: 'waterLabels', name: 'Names on water', what: 'text', on: S('line', 'waterway=river,name=River').concat(S('area', 'natural=water,name=Lake')) }
 ];
-let result = {};                                    // key -> { hex, hidden, from }
+let result = {};                                    // key -> { hex, hidden, from, unset }
+
+// ── existing settings: mapColors blocks in a config.js text ──
+// Reads the text without running it. Returns [{ city, label, colors, block }]
+function readConfig(text) {
+  text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const plain = text.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, m => ' '.repeat(m.length));  // same length, no comments
+  const found = [], re = /\bmapColors["']?\s*:\s*\{([^{}]*)\}/g;
+  let m;
+  while ((m = re.exec(plain))) {
+    const colors = {}, pair = /["']?(\w+)["']?\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)')/g;
+    let p; while ((p = pair.exec(m[1]))) colors[p[1]] = p[2] !== undefined ? p[2] : p[3];
+    const heads = [...plain.slice(0, m.index).matchAll(/^ {0,2}["']?(\w+)["']?\s*:\s*\{/gm)];
+    const city = heads.length ? heads[heads.length - 1][1] : '';
+    found.push({ city: city === 'mapColors' ? '' : city, label: colors.label || '', colors, block: text.slice(m.index, m.index + m[0].length) });
+  }
+  return found;
+}
+// Colour that citymap.js uses when a key is not set: another part, or the light grey style
+const FALLBACK = { mainRoads: 'roads', motorways: 'mainRoads', motorwayEdges: 'motorways', mainRoadEdges: 'mainRoads', paths: 'roads', rail: 'roads', airport: 'roads', forest: 'parks', residential: 'land', waterLabels: 'labels' };
+const GREY = { land: '#f2f3f0', water: '#c2c8ca', roads: '#e3e4e1', parks: '#e6e9e5', buildings: '#eaeae5', borders: '#b3b3b3', labels: '#757575' };
+const nameOf = k => PARTS.find(p => p.key === k).name;
+function fillUnset() {
+  ['mainRoads', 'motorways', ...PARTS.map(p => p.key)].forEach(k => {
+    const v = result[k]; if (!v || !v.unset) return;
+    const f = FALLBACK[k];
+    v.hex = f ? result[f].hex : GREY[k]; v.hidden = f ? result[f].hidden : false;
+    v.from = f ? 'not set: same as ' + nameOf(f) : 'not set: light grey style';
+  });
+}
+function fromConfig(c) {
+  const r = {}, bad = [];
+  PARTS.forEach(p => {
+    const val = c.colors[p.key];
+    if (val === undefined) { r[p.key] = { hex: '#000000', hidden: false, unset: true, from: '' }; return; }
+    if (val === 'none') { r[p.key] = { hex: '#cccccc', hidden: true, from: 'your settings' }; return; }
+    const rgb = cssColour(val.trim());
+    if (!rgb) { bad.push(p.key); r[p.key] = { hex: '#000000', hidden: false, unset: true, from: '' }; return; }
+    r[p.key] = { hex: hex(rgb), hidden: false, from: 'your settings' };
+  });
+  result = r; fillUnset();
+  return bad;
+}
+let mode = 'rules';
 
 function convert(text) {
   const rules = parseRules(text), white = [255, 255, 255], r = {}, hide = $('hide').checked, readable = $('readable').checked;
@@ -477,18 +523,20 @@ fetch('https://tiles.openfreemap.org/styles/positron').then(r => { if (!r.ok) th
   .catch(() => { $('map').textContent = 'The preview map could not load. The settings below still work.'; $('map').style.padding = '16px'; });
 
 // ══ 6. PAGE ══════════════════════════════════════════════════════════════════
-const colours = () => Object.fromEntries(PARTS.map(p => [p.key, result[p.key].hidden ? 'none' : result[p.key].hex]));
+const colours = () => Object.fromEntries(PARTS.filter(p => !result[p.key].unset).map(p => [p.key, result[p.key].hidden ? 'none' : result[p.key].hex]));
 function output() {
   const c = colours(), q = k => `${k}: "${c[k]}"`, name = JSON.stringify($('name').value.trim() || 'City colours');
-  if (c.motorwayEdges === c.motorways) delete c.motorwayEdges;
-  if (c.mainRoadEdges === c.mainRoads) delete c.mainRoadEdges;
+  if (mode === 'rules' && c.motorwayEdges === c.motorways) delete c.motorwayEdges;
+  if (mode === 'rules' && c.mainRoadEdges === c.mainRoads) delete c.mainRoadEdges;
   const lines = [['land', 'water'], ['motorways', 'motorwayEdges'], ['mainRoads', 'mainRoadEdges'], ['roads', 'paths', 'rail', 'borders'], ['parks', 'forest'], ['residential', 'buildings', 'airport'], ['labels', 'waterLabels']]
-    .map(g => g.filter(k => c[k]).map(q).join(', '));
-  $('out').value = '    // Street map colours, made from Maperitive rules with citymap/mrules.html\n    mapColors: {\n      label: ' + name + ',\n      ' + lines.join(',\n      ') + '\n    },\n    defaultBasemap: "city",\n    showMapStyle: true,\n';
+    .map(g => g.filter(k => c[k]).map(q).join(', ')).filter(Boolean);
+  $('out').value = '    // Street map colours, ' + (mode === 'rules' ? 'made from Maperitive rules' : 'made') + ' with citymap/mrules.html\n    mapColors: {\n      label: ' + name + ',\n      ' + lines.join(',\n      ') + '\n    },\n    defaultBasemap: "city",\n    showMapStyle: true,\n';
   $('copied').textContent = '';
 }
 function table() {
   $('rows').textContent = '';
+  const redraw = [];
+  const linked = () => { fillUnset(); redraw.forEach(f => f()); };   // rows that follow another row
   PARTS.forEach(p => {
     const v = result[p.key], tr = document.createElement('tr');
     tr.className = v.hidden ? 'off' : '';
@@ -503,9 +551,10 @@ function table() {
       const l = document.createElement('label'); l.className = 'hidebox';
       hb = document.createElement('input'); hb.type = 'checkbox'; hb.checked = v.hidden; hb.setAttribute('aria-label', 'Hide ' + p.name);
       l.append(hb, 'hide'); box.append(l);
-      hb.addEventListener('change', () => { v.hidden = hb.checked; tr.className = v.hidden ? 'off' : ''; output(); showMap(); });
+      hb.addEventListener('change', () => { v.hidden = hb.checked; v.unset = false; v.from = 'changed by you'; linked(); output(); showMap(); });
     }
-    inp.addEventListener('input', () => { v.hex = inp.value; v.hidden = false; if (hb) hb.checked = false; tr.className = ''; h.textContent = v.hex; d.textContent = 'changed by you'; output(); later(showMap); });
+    inp.addEventListener('input', () => { v.hex = inp.value; v.hidden = false; v.unset = false; v.from = 'changed by you'; linked(); output(); later(showMap); });
+    redraw.push(() => { if (inp.value !== v.hex) inp.value = v.hex; if (hb) hb.checked = v.hidden; tr.className = v.hidden ? 'off' : ''; h.textContent = v.hex; d.textContent = v.from; });
     b.append(box);
     d.className = 'from'; d.textContent = v.from;
     $('rows').append(tr);
@@ -516,7 +565,19 @@ const later = f => { clearTimeout(timer); timer = setTimeout(f, 180); };
 const say = (t, err) => { $('status').textContent = t; $('status').classList.toggle('err', !!err); };
 function update() {
   const src = $('src').value;
-  if (!src.trim()) { say('Choose a file or paste your rules.'); return; }
+  if (!src.trim()) { say('Choose a map or a file, or paste your settings.'); return; }
+  const blocks = readConfig(src);
+  mode = blocks.length ? 'config' : 'rules';
+  $('ruleopts').hidden = $('notes').hidden = mode === 'config';
+  if (blocks.length) {
+    const bad = fromConfig(blocks[0]);
+    if (blocks[0].label) $('name').value = blocks[0].label;
+    table(); output(); showMap();
+    const n = PARTS.filter(p => !result[p.key].unset).length;
+    say(`Read ${n} colours from these settings.` + (n < PARTS.length ? ' The other parts follow another colour until you change them.' : '') + (bad.length ? ' Not a valid colour: ' + bad.join(', ') + '.' : ''), bad.length > 0);
+    return;
+  }
+  if (/\bmapColors\b|CITYMAP_C/.test(src)) { say('No mapColors block found in these settings. Choose another map, or start from a rules file.', true); return; }
   try {
     const { r, rules } = convert(src);
     result = r; table(); output(); showMap();
@@ -525,7 +586,26 @@ function update() {
     say(`Read ${rules.features.length} features and ${rules.targets.length} rules. ${drawn} of ${all} colours come straight from the file.`);
   } catch (e) { say('These rules cannot be read. ' + e.message, true); }
 }
+// A config.js with several maps: every map becomes a choice in the list
+function loadConfig(blocks, group) {
+  document.querySelectorAll('#repo optgroup[data-own]').forEach(g => { if (g.dataset.own === group) g.remove(); });
+  const g = document.createElement('optgroup'); g.label = group; g.dataset.own = group;
+  blocks.forEach((b, i) => { const c = (window.CITYMAP_CITIES || {})[b.city]; const o = new Option((c && (c.name || c.city)) || b.city || b.label || 'Settings ' + (i + 1), 'own:' + group + ':' + i); o.block = b; g.append(o); });
+  const list = $('repo'), head = list.querySelector('option[value=""]');
+  if (head) head.after(g); else list.prepend(g);
+  return [...g.children];
+}
+function openBlock(o) {
+  seq++;                                            // a rules file that is still loading must not replace this
+  $('repo').value = o.value;
+  $('src').value = o.block.block; $('src').scrollTop = 0;
+  if (!o.block.label) $('name').value = 'City colours';
+  if ([...$('city').options].some(x => x.value === o.block.city) && $('city').value !== o.block.city) { $('city').value = o.block.city; $('city').dispatchEvent(new Event('change')); }
+  update();
+}
 function load(text, file) {
+  const blocks = readConfig(text);
+  if (blocks.length) { openBlock(loadConfig(blocks, 'From ' + file)[0]); return; }
   const c = cleanSource(text);
   $('src').value = c.text; $('src').scrollTop = 0;
   $('name').value = file.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^./, m => m.toUpperCase());
@@ -534,6 +614,8 @@ function load(text, file) {
 }
 $('src').addEventListener('input', () => later(update));
 $('name').addEventListener('input', () => { if (result.land) output(); });
+// Editing or pasting: the list no longer shows where the text came from
+$('src').addEventListener('input', () => { seq++; $('repo').value = ''; });
 $('hide').addEventListener('change', update);
 $('readable').addEventListener('change', update);
 $('file').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('repo').value = ''; load(await f.text(), f.name); } e.target.value = ''; });
@@ -555,9 +637,10 @@ async function fromRepo(name) {
     if (mine === seq) load(text, name);
   } catch (e) { if (mine === seq) say('Could not load ' + name + ' (' + e.message + '). Open the file from your computer instead.', true); }
 }
-$('repo').addEventListener('change', () => fromRepo($('repo').value));
+$('repo').addEventListener('change', () => { const o = $('repo').selectedOptions[0]; if (o && o.block) openBlock(o); else fromRepo($('repo').value); });
 (async () => {
   let names;
+  const own = await fetch('config.js', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(readConfig).catch(() => []);
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/contents/`);
     if (!res.ok) throw new Error(res.status);
@@ -566,12 +649,17 @@ $('repo').addEventListener('change', () => fromRepo($('repo').value));
     names = ['Default','GoogleMaps','HUMAN','HUMANgreen','Hiking','Wireframe','amsterdam','bw','cityskylines','googlosm','kingrama','kleurplaat','majorminorblack','mapiful','neutralmap','rome','softcolors','urbanight','volkskrant','wijck','woodwork'].map(n => n + '.mrules');
   }
   names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  $('repo').replaceChildren(new Option('Choose a file', ''), ...names.map(n => new Option(n.replace(/\.mrules$/i, ''), n)));
+  const g = document.createElement('optgroup'); g.label = 'Maperitive rules (your GitHub)';
+  g.append(...names.map(n => new Option(n.replace(/\.mrules$/i, ''), n)));
+  $('repo').replaceChildren(new Option('Choose a map or a file', ''), g);
+  const maps = own.length ? loadConfig(own, 'Your maps (config.js)') : [];
+  const q = new URLSearchParams(location.search), map0 = maps.find(o => o.block.city === (q.get('city') || (q.get('rules') ? '' : 'chiangmai')).toLowerCase());
   const want = (new URLSearchParams(location.search).get('rules') || 'Default').toLowerCase().replace(/\.mrules$/, '');
   const first = names.find(n => n.toLowerCase() === want + '.mrules') || names[0];
-  if (!$('src').value) { $('repo').value = first; fromRepo(first); }
+  if ($('src').value) return;
+  if (map0) { openBlock(map0); return; }
+  { $('repo').value = first; fromRepo(first); }
 })();
-window.mrulesConvert = convert;                     // for tests from the console
 })();
 </script>
 </body>
