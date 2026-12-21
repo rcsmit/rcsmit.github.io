@@ -1,4 +1,4 @@
-/* version = "20261219-113900"
+/* version = "20261221-225037"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -25,6 +25,7 @@
    # version : 20261217-112500 - "md": Figtree body font and white list background, as on mattdiggity.com
    # version : 20261217-112700 - "md": opens with all places (favouritesDefault: false)
    # version : 20261219-113900 - kp_d and md moved to citymap/archive/; their data tabs now live in sheet CityMap_archive
+  # version : 20261221-225037 - chiangmai: own street map colours (mapColors) and the "Map style" list switched on
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -751,7 +752,15 @@ window.CITYMAP_CITIES = {
       weight: 'auto',                                    // 50, 'auto' (median reviews per layer) or per layer: { default: 50, Coffee: 20, Temples: 'auto' }
     },
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay available in the "Map style" list.
+    mapColors: {
+      label: "Chiang Mai colours",
+      land: "#f7f3e8", water: "#a9c8d8", roads: "#ddd3bb",
+      parks: "#f0e9d6", buildings: "#efe8d5", rail: "#cbbfa3", borders: "#cdbf9f",
+      labels: "#5d4f3d", waterLabels: "#3f6f88"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                         // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: true,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")

@@ -424,7 +424,8 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `showStatus` | `false` | `true`: shows the **Status** list. The `Status` column must have data. `false`: there is no status filter, and the engine does not use `?status=`. |
 | `showFilters` | `false` | `true`: adds a **Filters** panel below the layers. Refer to **Filters panel** below. |
 | `storageKey` | `"citymap"` | Prefix for the saved basemap choice. Use a different prefix for each city. |
-| `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels`. |
+| `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels`. Use `city` for the colours in `mapColors`. |
+| `mapColors` | `null` | Your own colours for the street map. This adds the map style `city`. The other styles stay available. Keys: `label` (name in the **Map style** list), `land, water, roads, parks, buildings, rail, borders, labels, waterLabels`. A key that you do not set keeps the light grey colour. Street names stay on the map. |
 | `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Settings for marker clusters. |
 | `scores` | `{quality:false, popularity:false, weight:50}` | Calculated Q and P columns for each layer. Refer to **Data rules** above. |
 | `showNames` | `false` | Start value of the "Show names on map" switch. Refer to **Names on the map** below. |

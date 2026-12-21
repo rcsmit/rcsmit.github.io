@@ -158,8 +158,10 @@
    # version : 20261217-115442 - The map opens on the central 85% of the places (config.startShare)
    # version : 20261217-115637 - Ticking or isolating layers also frames the central 85% of the places
    # version : 20261217-134200 - The name column may be called "name" (standard now) or "naam" (older sheets)
+   # version : 20261221-225037 - config.mapColors: own colours for the street map itself (basemap "city": Positron recoloured,
+   #                             street names stay). It is an extra choice next to the existing map styles
    ========================================================================= */
-const version = "20261217-134200";
+const version = "20261221-225037";
 
 (function () {
   'use strict';
@@ -250,6 +252,9 @@ const version = "20261217-134200";
     referencePoints: { name: 'Reference points', points: [] },   // extra SVG layer, e.g. moat corners: [{ name, lat, lon }]
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
+    mapColors: null,            // own colours for the street map = extra basemap "city" (first in the "Map style" list):
+                                // { label, land, water, roads, parks, buildings, rail, borders, labels, waterLabels }
+                                // a colour you leave out keeps its Positron colour. Show it with defaultBasemap: "city"
     showMapStyle: false,        // true = "Map style" dropdown in the sidebar; false = always `defaultBasemap`
     printButton: true,          // "Print map" button in the sidebar (Ctrl+P still prints the numbered map)
     showStatus: false,          // true = "Status" dropdown (from the sheet's Status column)
@@ -823,6 +828,7 @@ const version = "20261217-134200";
   // (labels, POI icons, shields) are stripped client-side.
   const OFM_STYLE_BASE = 'https://tiles.openfreemap.org/styles/';
   const BASEMAPS = {
+    ...(cfg.mapColors ? { city: { label: cfg.mapColors.label || 'City colours', style: 'positron', colors: cfg.mapColors } } : {}),
     positron:          { label: 'Light',             style: 'positron' },
     dark:              { label: 'Dark',              style: 'dark' },
     bright:            { label: 'Bright',            style: 'bright' },
@@ -1085,13 +1091,51 @@ const version = "20261217-134200";
   async function resolveBasemapStyle(key) {
     const conf = BASEMAPS[key];
     const url = OFM_STYLE_BASE + conf.style;
-    if (!conf.noLabels) return url;
+    if (!conf.noLabels && !conf.colors) return url;
     const res = await fetch(url);
     if (!res.ok) throw new Error('Style fetch failed: HTTP ' + res.status);
     const style = await res.json();
-    style.layers = (style.layers || []).filter(l => l.type !== 'symbol');
+    if (conf.noLabels) style.layers = (style.layers || []).filter(l => l.type !== 'symbol');
+    if (conf.colors) recolourStyle(style, conf.colors);
     return style;
   }
+
+  // Gives the layers of a Positron style the colours of config.mapColors. Names keep their own layers; the smallest
+  // ones (road numbers, minor place names) wait for a closer zoom, so the map stays calm when zoomed out.
+  function recolourStyle(style, c) {
+    const LATER = { 'waterway_line_label': 12.5, 'highway-name-major': 13, 'highway-shield-non-us': 14, 'label_other': 11.5 };
+    (style.layers || []).forEach(l => {
+      const src = l['source-layer'] || '';
+      const paint = l.paint = l.paint || {};
+      const set = (prop, colour) => { if (colour) paint[prop] = colour; };
+      if (l.type === 'background') set('background-color', c.land);
+      else if (l.type === 'fill') {
+        if (src === 'water') set('fill-color', c.water);
+        else if (src === 'park' || l.id === 'landcover_wood') set('fill-color', c.parks);
+        else if (src === 'building') { set('fill-color', c.buildings); set('fill-outline-color', c.buildings); }
+        else if (src === 'landuse' || src === 'transportation') set('fill-color', c.land);
+        else if (src === 'aeroway') set('fill-color', c.parks);
+      } else if (l.type === 'line') {
+        if (src === 'waterway') set('line-color', c.water);
+        else if (src === 'boundary') set('line-color', c.borders);
+        else if (l.id.startsWith('railway')) set('line-color', l.id.endsWith('dashline') ? c.land : (c.rail || c.roads));
+        else if (l.id === 'road_pier') set('line-color', c.land);
+        else if (src === 'transportation' || src === 'aeroway') set('line-color', c.roads);
+      } else if (l.type === 'symbol') {
+        const onWater = src === 'waterway' || src === 'water_name';
+        if (paint['text-color'] || l.layout && l.layout['text-field']) {
+          if (!l.id.includes('shield')) {
+            set('text-color', onWater ? (c.waterLabels || c.labels) : c.labels);
+            set('text-halo-color', onWater ? c.water : c.land);
+          }
+        }
+        if (LATER[l.id]) l.minzoom = Math.max(l.minzoom || 0, LATER[l.id]);
+      }
+    });
+  }
+
+  // Remembered "Map style" choice. A map with its own colours has a separate key, so a choice from before does not hide them.
+  const BASEMAP_STORE = cfg.storageKey + (cfg.mapColors ? '-mapstyle' : '-basemap');
 
   async function setBasemap(key) {
     if (!BASEMAPS[key]) key = cfg.defaultBasemap in BASEMAPS ? cfg.defaultBasemap : 'positron';
@@ -1111,14 +1155,14 @@ const version = "20261217-134200";
     } else {
       basemapLayer = L.maplibreGL({ style, preserveDrawingBuffer: true }).addTo(map);  // buffer kept so the canvas is printable
     }
-    if (cfg.showMapStyle) { try { localStorage.setItem(cfg.storageKey + '-basemap', key); } catch (e) {} }
+    if (cfg.showMapStyle) { try { localStorage.setItem(BASEMAP_STORE, key); } catch (e) {} }
   }
 
   function initBasemap() {
     const select = document.getElementById('basemap-select');
     if (!select) { setBasemap(cfg.defaultBasemap); return; }   // no dropdown: always the city's default basemap
     let saved = cfg.defaultBasemap;
-    try { saved = localStorage.getItem(cfg.storageKey + '-basemap') || saved; } catch (e) {}
+    try { saved = localStorage.getItem(BASEMAP_STORE) || saved; } catch (e) {}
     if (LEGACY_BASEMAP_KEYS[saved]) saved = LEGACY_BASEMAP_KEYS[saved];
     if (!BASEMAPS[saved]) saved = 'positron';
     select.value = saved;
