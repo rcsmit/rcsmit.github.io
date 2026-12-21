@@ -160,8 +160,9 @@
    # version : 20261217-134200 - The name column may be called "name" (standard now) or "naam" (older sheets)
    # version : 20261221-225037 - config.mapColors: own colours for the street map itself (basemap "city": Positron recoloured,
    #                             street names stay). It is an extra choice next to the existing map styles
+   # version : 20261221-234858 - mapColors.mainRoads: separate colour for motorways and main roads
    ========================================================================= */
-const version = "20261221-225037";
+const version = "20261221-234858";
 
 (function () {
   'use strict';
@@ -253,7 +254,7 @@ const version = "20261221-225037";
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
     mapColors: null,            // own colours for the street map = extra basemap "city" (first in the "Map style" list):
-                                // { label, land, water, roads, parks, buildings, rail, borders, labels, waterLabels }
+                                // { label, land, water, roads, mainRoads, parks, buildings, rail, borders, labels, waterLabels }
                                 // a colour you leave out keeps its Positron colour. Show it with defaultBasemap: "city"
     showMapStyle: false,        // true = "Map style" dropdown in the sidebar; false = always `defaultBasemap`
     printButton: true,          // "Print map" button in the sidebar (Ctrl+P still prints the numbered map)
@@ -1120,6 +1121,7 @@ const version = "20261221-225037";
         else if (src === 'boundary') set('line-color', c.borders);
         else if (l.id.startsWith('railway')) set('line-color', l.id.endsWith('dashline') ? c.land : (c.rail || c.roads));
         else if (l.id === 'road_pier') set('line-color', c.land);
+        else if (/^(highway_(major|motorway)|tunnel_motorway)/.test(l.id)) set('line-color', c.mainRoads || c.roads);
         else if (src === 'transportation' || src === 'aeroway') set('line-color', c.roads);
       } else if (l.type === 'symbol') {
         const onWater = src === 'waterway' || src === 'water_name';

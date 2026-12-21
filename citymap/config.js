@@ -1,4 +1,4 @@
-/* version = "20261221-225037"
+/* version = "20261221-234858"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -26,6 +26,7 @@
    # version : 20261217-112700 - "md": opens with all places (favouritesDefault: false)
    # version : 20261219-113900 - kp_d and md moved to citymap/archive/; their data tabs now live in sheet CityMap_archive
   # version : 20261221-225037 - chiangmai: own street map colours (mapColors) and the "Map style" list switched on
+  # version : 20261221-234858 - rome, berlin, hamburg, danang, pai, kohphangan, cm_lodging: own street map colours and the "Map style" list
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -92,7 +93,16 @@ window.CITYMAP_CITIES = {
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "renato",                       // keeps existing 'renato-basemap' preference
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Terracotta, travertine and a grey-blue Tiber
+    mapColors: {
+      label: "Rome colours",
+      land: "#fbf1e7", water: "#a3c0cc", roads: "#efd3bf", mainRoads: "#e3b093",
+      parks: "#f5e3d0", buildings: "#f3dfcf", rail: "#d3ad97", borders: "#cf9f86",
+      labels: "#6b3a28", waterLabels: "#38606f"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
@@ -193,7 +203,16 @@ window.CITYMAP_CITIES = {
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "berlin",                       // own basemap preference (separate from the Rome map)
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Concrete grey, main roads in BVG yellow
+    mapColors: {
+      label: "Berlin colours",
+      land: "#f0efec", water: "#a9b9c6", roads: "#d9d8d3", mainRoads: "#f3d65c",
+      parks: "#e5e3dc", buildings: "#e2e0da", rail: "#b9b8b3", borders: "#c8102e",
+      labels: "#33373e", waterLabels: "#3a5162"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
@@ -280,7 +299,16 @@ window.CITYMAP_CITIES = {
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "hamburg",                      // own basemap preference (separate per city)
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Harbour blue and the red brick of the Speicherstadt
+    mapColors: {
+      label: "Hamburg colours",
+      land: "#f1f4f6", water: "#86b2ce", roads: "#d0dbe4", mainRoads: "#b2c6d5",
+      parks: "#e4eaee", buildings: "#ecd5cb", rail: "#b5a49c", borders: "#8ea6b8",
+      labels: "#27435a", waterLabels: "#12405e"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
@@ -367,7 +395,16 @@ window.CITYMAP_CITIES = {
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "danang",                       // own basemap preference (separate per city)
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Beach sand, sun yellow and sea blue
+    mapColors: {
+      label: "Da Nang colours",
+      land: "#fcf5e3", water: "#8fcbe0", roads: "#f0e0b6", mainRoads: "#edc566",
+      parks: "#f6ebcd", buildings: "#f4e8cb", rail: "#d6bf86", borders: "#cdb273",
+      labels: "#5b4722", waterLabels: "#0f5f80"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
@@ -467,7 +504,16 @@ window.CITYMAP_CITIES = {
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "pai",                          // own basemap preference (separate per city)
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Sunset orange and evening purple
+    mapColors: {
+      label: "Pai colours",
+      land: "#fbf1e8", water: "#b3aedb", roads: "#f0d2b8", mainRoads: "#eab07f",
+      parks: "#f1e4e6", buildings: "#f3e0d2", rail: "#d9b8a0", borders: "#b9a3c4",
+      labels: "#4b3567", waterLabels: "#453b85"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                         // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
@@ -560,7 +606,16 @@ window.CITYMAP_CITIES = {
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "kohphangan",                   // own basemap preference (separate per city)
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Coral, sand and tropical water
+    mapColors: {
+      label: "Koh Phangan colours",
+      land: "#fdf2e2", water: "#7cc4e0", roads: "#f5d3b3", mainRoads: "#f0a877",
+      parks: "#f8e6cc", buildings: "#f6e0c8", rail: "#deb894", borders: "#dba47c",
+      labels: "#6a4024", waterLabels: "#0a557a"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: false,                         // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
@@ -867,7 +922,15 @@ window.CITYMAP_CITIES = {
       weight: 'auto',                                    // 50, 'auto' (median reviews per layer) or per layer: { default: 50, Coffee: 20, Temples: 'auto' }
     },
     // ── Sidebar controls (each one is off unless set to true here) ──────────────
-    showMapStyle: false,                        // "Map style" dropdown (false = always the default basemap)
+    // Own colours of the street map (= map style "city"). The other styles stay available in the "Map style" list.
+    mapColors: {
+      label: "Chiang Mai colours",
+      land: "#f7f3e8", water: "#a9c8d8", roads: "#ddd3bb",
+      parks: "#f0e9d6", buildings: "#efe8d5", rail: "#cbbfa3", borders: "#cdbf9f",
+      labels: "#5d4f3d", waterLabels: "#3f6f88"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
     showStatus: false,                          // "Status" dropdown, from the sheet's Status column
     showFilters: true,                          // folding "Filters" panel: min/max ★, min/max reviews and Region
     // defaultLayers: "all",                           // first 4 layers on load (or a list of names, or "all")
