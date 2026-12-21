@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<!-- version = "20261222-000722"
+     Reads Maperitive rules (.mrules) and makes the mapColors block for citymap/config.js, with a live preview.
+     version history
+     # version : 20261222-000722 - Initial version
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<title>Maperitive rules to citymap colours</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<style>
+  *{box-sizing:border-box}
+  :root{--ink:#1a1208;--muted:#6b5c4a;--line:#e2d9cc;--accent:#b8472e;--paper:#fffdf9;--warn:#94502c}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#faf6f0;color:var(--ink)}
+  main{max-width:1240px;margin:0 auto;padding:24px 18px 40px}
+  h1{font-size:1.45rem;line-height:1.2;margin:0 0 4px}
+  h2{font-size:1rem;margin:0 0 10px}
+  p{margin:0 0 14px;color:var(--muted);max-width:68ch}
+  a{color:var(--accent)}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start;margin-top:18px}
+  .cols>div{display:grid;gap:22px;min-width:0}
+  section{min-width:0}
+  .side{position:sticky;top:12px}
+  label{display:block;font-size:.85rem;color:var(--muted);margin:0 0 4px}
+  select,input[type=text],textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit}
+  textarea{font:12.5px/1.5 ui-monospace,Consolas,monospace;resize:vertical;tab-size:4;white-space:pre;overflow:auto}
+  #src{height:190px}
+  #out{height:262px}
+  select:focus-visible,input:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  button,.file{font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+  button:hover{background:#97371f}
+  .file{display:block;margin:0;background:#fff;color:var(--ink);border:1px solid var(--line);text-align:center}
+  .file:hover{border-color:var(--accent)}
+  .file:focus-within{outline:2px solid var(--accent)}
+  .file input{position:absolute;opacity:0;width:1px;height:1px}
+  .status{min-height:1.4em;font-size:.86rem;color:var(--muted);margin:8px 0 0}
+  .status.err{color:#a11d1d;font-weight:600}
+  .chk{display:flex;gap:9px;align-items:flex-start;color:var(--ink);font-size:.9rem;margin:0 0 8px;cursor:pointer}
+  .chk input{accent-color:var(--accent);width:17px;height:17px;margin:2px 0 0;flex:none}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th{text-align:left;font-weight:600;color:var(--muted);font-size:.8rem;padding:0 8px 6px 0}
+  td{border-top:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:middle}
+  td code{font-size:.82rem}
+  td:first-child{white-space:nowrap}
+  .from{color:var(--muted);font-size:.8rem;line-height:1.35}
+  .pick{display:flex;align-items:center;gap:7px;white-space:nowrap}
+  .pick input[type=color]{width:36px;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:none;cursor:pointer}
+  .hidebox{display:flex;align-items:center;gap:5px;margin:0;font-size:.8rem;cursor:pointer}
+  .hidebox input{accent-color:var(--accent)}
+  tr.off .hex,tr.off input[type=color]{opacity:.3}
+  .hex{font:12px ui-monospace,Consolas,monospace;min-width:4.6em}
+  #map{height:460px;border-radius:12px;border:1px solid var(--line);background:#eee}
+  .outrow{display:flex;gap:12px;align-items:center;margin-top:10px}
+  details{font-size:.88rem;color:var(--muted)}
+  summary{cursor:pointer;color:var(--ink);font-weight:600}
+  details ul{margin:8px 0 0;padding-left:18px}
+  footer{margin-top:30px;font-size:.8rem}
+  footer a{color:var(--muted)}
+  @media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.side{position:static}#map{height:360px}}
+  @media (max-width:460px){.row{grid-template-columns:1fr}.hex{display:none}td:first-child{white-space:normal}td,th{padding-right:6px}.from{overflow-wrap:anywhere}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Maperitive rules to citymap colours</h1>
+  <p>Choose a rules file. The page reads the colours and makes the <code>mapColors</code> block for <code>config.js</code>. Your file stays in this browser.</p>
+
+  <div class="cols">
+    <div>
+      <section>
+        <div class="row">
+          <div><label for="repo">Rules from your GitHub</label><select id="repo"><option value="">Loading the list…</option></select></div>
+          <div><label for="file">Or your own file</label><label class="file">Open a .mrules file<input type="file" id="file" accept=".mrules,.txt,text/plain"></label></div>
+        </div>
+        <label for="src">Rules (you can also paste or change them here)</label>
+        <textarea id="src" spellcheck="false" placeholder="features&#10;&#9;lines&#10;&#9;&#9;major road : highway=primary&#10;…"></textarea>
+        <div class="status" id="status" role="status"></div>
+      </section>
+
+      <section>
+        <h2>Colours</h2>
+        <label class="chk"><input type="checkbox" id="hide" checked><span>Hide what the rules do not draw. Off: these parts get a quiet colour that fits the map.</span></label>
+        <label class="chk"><input type="checkbox" id="readable" checked><span>Keep names readable. Weak text colours become darker or lighter.</span></label>
+        <table><thead><tr><th>Part</th><th>Colour</th><th>Comes from</th></tr></thead><tbody id="rows"></tbody></table>
+      </section>
+
+      <details id="notes"><summary>What the tool does not take over</summary><ul id="notelist"></ul></details>
+    </div>
+
+    <div class="side">
+      <section>
+        <div class="row">
+          <div><label for="city">Preview city</label><select id="city"></select></div>
+          <div><label for="name">Name in the “Map style” list</label><input type="text" id="name" autocomplete="off"></div>
+        </div>
+        <div id="map"></div>
+      </section>
+      <section>
+        <label for="out">Paste this in the block of your city in <code>config.js</code></label>
+        <textarea id="out" readonly spellcheck="false"></textarea>
+        <div class="outrow"><button type="button" id="copy">Copy settings</button><span class="status" id="copied" role="status" style="margin:0"></span></div>
+        <p style="margin-top:10px;font-size:.86rem">First remove the old <code>mapColors</code>, <code>defaultBasemap</code> and <code>showMapStyle</code> lines from that block.</p>
+      </section>
+    </div>
+  </div>
+  <footer><a href="https://rcsmit.github.io/legal/">Legal</a></footer>
+</main>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="config.js"></script>
+<script>
+(() => {
+const version = "20261222-000722";
+const $ = id => document.getElementById(id);
+
+// ══ 1. COLOURS ═══════════════════════════════════════════════════════════════
+const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+function cssColour(name) {                          // any CSS name or #hex -> [r,g,b], null when unknown
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(name)) {
+    const h = name.length === 4 ? name.slice(1).replace(/./g, '$&$&') : name.slice(1);
+    return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+  }
+  if (!/^[a-z]+$/i.test(name) || !CSS.supports('color', name) || /^(inherit|initial|unset|revert|currentcolor|transparent)$/i.test(name)) return null;
+  ctx.fillStyle = '#000'; ctx.fillStyle = name;
+  return cssColour(ctx.fillStyle);
+}
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+// "#849BBD black 20%" = the first colour with 20% of the second one mixed in
+function parseColour(text) {
+  const m = String(text || '').trim().match(/^(#?\w+)(?:\s+(#?\w+)\s+([\d.]+)\s*%)?/);
+  if (!m) return null;
+  const a = cssColour(m[1]);
+  if (!a || !m[2]) return a;
+  const b = cssColour(m[2]);
+  return b ? mix(a, b, Math.min(100, +m[3]) / 100) : a;
+}
+const lum = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+
+// ══ 2. READING THE RULES FILE ════════════════════════════════════════════════
+const num = (v, d) => { const n = parseFloat(v); return isNaN(n) ? d : (/%\s*$/.test(v) ? n / 100 : n); };
+const KEYWORD = /^(define|draw|if|elseif|for|elsefor|else|stop|target)\b/i;
+
+// A web page saved as .mrules (GitLab, GitHub): take the code block out of it.
+function cleanSource(text) {
+  text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if (/^\s*<(!doctype|html)/i.test(text)) {
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    const code = [...doc.querySelectorAll('pre, code')].map(e => e.textContent).filter(t => /\brules\b/.test(t) && /\btarget\s*:/.test(t));
+    if (code.length) return { text: code.sort((a, b) => b.length - a.length)[0], page: true };
+  }
+  return { text, page: false };
+}
+
+// Indentation -> tree of { key, val, line, kids }
+function toTree(text) {
+  const root = { key: '', val: '', line: 0, kids: [], ind: -1 }, stack = [root];
+  text.split('\n').forEach((raw, i) => {
+    const s = raw.replace(/(^|\s)\/\/.*$/, '');
+    if (!s.trim()) return;
+    let ind = 0;
+    for (const ch of s) { if (ch === '\t') ind = (Math.floor(ind / 4) + 1) * 4; else if (ch === ' ') ind++; else break; }
+    const t = s.trim(), c = t.indexOf(':');
+    // "addr:housenumber" style names never come before the first colon, so the first colon splits
+    const node = { key: (c < 0 ? t : t.slice(0, c)).trim(), val: c < 0 ? '' : t.slice(c + 1).trim(), line: i + 1, kids: [], ind };
+    while (stack[stack.length - 1].ind >= ind) stack.pop();
+    stack[stack.length - 1].kids.push(node);
+    stack.push(node);
+  });
+  return root;
+}
+
+// ── tag conditions: key=value, key, [key], @isOneOf(), way[...], AND / OR / NOT, ( ) ──
+function compileQuery(src) {
+  const tok = src.match(/"[^"]*"|@\w+|!=|>=|<=|[()\[\],=<>]|[^\s()\[\],=<>!"@]+|[!@]/g) || [];
+  let i = 0;
+  const peek = (o = 0) => (tok[i + o] || ''), is = w => peek().toUpperCase() === w;
+  const bare = t => t.replace(/^"|"$/g, '');
+  const TYPES = { node: ['point'], way: ['line', 'area'], area: ['area'], relation: ['relation'], gpstrack: ['gps'], gpsroute: ['gps'], gpswaypoint: ['gps'], contour: ['contour'] };
+  function or() {
+    let a = and();
+    while (i < tok.length && peek() !== ')' && peek() !== ']') {
+      if (is('OR')) i++;                          // "node[...] area[...]" without a word between also means OR
+      const l = a, r = and(); a = e => l(e) || r(e);
+    }
+    return a;
+  }
+  function and() { let a = not(); while (is('AND')) { i++; const l = a, r = not(); a = e => l(e) && r(e); } return a; }
+  function not() { if (is('NOT')) { i++; const a = not(); return e => !a(e); } return atom(); }
+  function atom() {
+    const t = peek();
+    if (!t) return () => true;
+    if (t === '(' || t === '[') {
+      i++;
+      if (peek() === ')' || peek() === ']') { i++; return () => true; }
+      const a = or(); i++; return a;
+    }
+    if (t[0] === '@' && t.length > 1) {
+      const fn = t.slice(1).toLowerCase(), args = []; i++;
+      if (peek() === '(') { i++; while (i < tok.length && peek() !== ')') { if (peek() !== ',') args.push(bare(peek())); i++; } i++; }
+      const [k, ...v] = args;
+      if (fn === 'isoneof') return e => v.includes(e.tags[k]);
+      if (fn === 'isfalse') return e => !e.tags[k] || /^(no|false|0)$/i.test(e.tags[k]);
+      if (fn === 'istrue') return e => /^(yes|true|1)$/i.test(e.tags[k] || '');
+      return () => false;                         // @isMulti and others: contour lines, not in the web map
+    }
+    i++;
+    if (TYPES[t.toLowerCase().replace(/\W.*$/, '')] && peek() === '[') {
+      const kinds = TYPES[t.toLowerCase()] || [], a = atom();
+      return e => kinds.includes(e.kind) && a(e);
+    }
+    const k = bare(t);
+    if (peek() === '=' || peek() === '!=') {
+      const neg = peek() === '!='; i++;
+      const v = bare(peek()); i++;
+      return e => (e.tags[k] === v) !== neg;
+    }
+    if (/^[<>]/.test(peek())) { i += 2; return () => false; }
+    return e => k in e.tags || (k === 'area' && e.kind === 'area');
+  }
+  const f = or();
+  return f;
+}
+
+// ── feature names: "highway*", "*link", $featuretype(area), $regex("..."), with OR ──
+function nameTest(pattern) {
+  const parts = pattern.split(/\s+OR\s+/i).map(p => p.trim()).filter(Boolean).map(p => {
+    let m;
+    if ((m = p.match(/^\$featuretype\((\w+)\)/i))) { const kind = m[1].toLowerCase(); return (n, k) => k === kind; }
+    if ((m = p.match(/^\$regex\("?(.*?)"?\)$/i))) { let re; try { re = new RegExp('^(?:' + m[1] + ')$', 'i'); } catch (e) { return () => false; } return n => re.test(n); }
+    const re = new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
+    return n => re.test(n);
+  });
+  return (n, k) => parts.some(f => f(n, k));
+}
+
+function parseRules(text) {
+  const tree = toTree(text), features = [], props = {}, targets = [];
+  tree.kids.forEach(sec => {
+    const name = sec.key.toLowerCase();
+    if (name === 'features') sec.kids.forEach(g => {
+      const kinds = g.key.toLowerCase().split(/[\s,]+/).filter(Boolean).map(k => k.replace(/s$/, ''));
+      g.kids.forEach(f => features.push({ name: f.key, kinds, test: compileQuery(f.val), line: f.line }));
+    });
+    else if (name === 'properties') sec.kids.forEach(p => { props[p.key.toLowerCase()] = { v: p.val, line: p.line }; });
+    else if (name === 'rules') targets.push(...sec.kids.filter(t => /^target$/i.test(t.key)));
+  });
+  targets.forEach(t => { t.test = nameTest(t.val); });
+  if (!targets.length) throw new Error('No “rules” with a “target” found in this text.');
+  return { features, props, targets };
+}
+
+// ══ 3. DRAWING ONE SAMPLE OBJECT ═════════════════════════════════════════════
+// Follows every target for the object and returns what is drawn: [{ how, props, target, line }]
+function drawObject(rules, el, zoom) {
+  const out = [];
+  const names = rules.features.filter(f => f.kinds.includes(el.kind) && f.test(el)).map(f => f.name);
+  rules.targets.forEach(t => names.filter(n => t.test(n, el.kind)).forEach(n => {
+    const st = {};
+    Object.keys(rules.props).forEach(k => { st[k] = rules.props[k]; });
+    run(t.kids, n, st, t);
+  }));
+  function run(kids, name, st, target) {          // false = stop
+    let done = false;
+    for (const k of kids) {
+      const key = k.key.toLowerCase();
+      if (key === 'define') {
+        k.kids.forEach(p => { if (!KEYWORD.test(p.key)) st[p.key.toLowerCase()] = { v: p.val, line: p.line }; });
+        const loose = k.kids.filter(p => KEYWORD.test(p.key));      // a command one space too deep still counts
+        if (loose.length && run(loose, name, st, target) === false) return false;
+      } else if (key === 'if' || key === 'elseif' || key === 'for' || key === 'elsefor' || key === 'else') {
+        if (key === 'if' || key === 'for') done = false;
+        if (done) continue;
+        const ok = key === 'else' || (key === 'if' || key === 'elseif' ? (k.test = k.test || nameTest(k.val))(name, el.kind) : (k.test = k.test || compileQuery(k.val))(el));
+        if (!ok) continue;
+        done = true;
+        if (run(k.kids, name, st, target) === false) return false;
+      } else if (key === 'stop') return false;
+      else if (key === 'draw') {
+        if (zoom < num(st['min-zoom'] && st['min-zoom'].v, 0) || zoom > num(st['max-zoom'] && st['max-zoom'].v, 99)) continue;
+        out.push({ how: k.val.toLowerCase(), props: { ...st }, target: target.val, line: k.line });
+      }
+    }
+    return true;
+  }
+  return out;
+}
+function atZoom(v, zoom) {                          // "7:1;13:4" -> value for this zoom
+  if (!/^\s*[\d.]+\s*:/.test(v)) return num(v, NaN);
+  const p = v.split(';').map(x => x.split(':').map(Number)).filter(x => x.length === 2 && !x.some(isNaN));
+  if (!p.length) return NaN;
+  if (zoom <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (zoom <= p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (zoom - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
+  return p[p.length - 1][1];
+}
+// Colour of one draw command, or null when it leaves nothing visible
+function inkOf(d, what, zoom, under) {
+  const g = k => (d.props[k] || {}).v;
+  const conf = { line: ['line-color', 'line-opacity'], fill: ['fill-color', 'fill-opacity'], text: ['text-color', 'text-opacity'], edge: ['border-color', 'border-opacity'] }[what];
+  if (what === 'line' || what === 'edge') {
+    if (atZoom(g('line-width') || '1', zoom) === 0) return null;
+    if (what === 'line' && /^none$/i.test(g('line-style') || '')) return null;
+    if (what === 'edge' && (!/^(solid|dash|dot)/i.test(g('border-style') || '') || num(g('border-width'), 0.1) === 0)) return null;
+  }
+  const c = parseColour(g(conf[0]) || (what === 'text' || what === 'line' ? 'black' : ''));
+  if (!c) return null;
+  const o = Math.max(0, Math.min(1, num(g(conf[1]), 1)));
+  if (o === 0) return null;
+  return { colour: mix(under, c, o), line: (d.props[conf[0]] || {}).line || d.line, target: d.target };
+}
+const ZOOMS = [15, 14, 16, 13, 12, 17, 11, 10, 9, 8, 7];
+function findInk(rules, samples, what, under, strongest = false, zooms = ZOOMS) {
+  for (const s of samples) for (const z of zooms) {
+    const how = what === 'edge' ? 'line' : what;
+    const draws = drawObject(rules, s, z).filter(d => d.how === how);
+    const inks = draws.map(d => inkOf(d, what, z, under)).filter(Boolean);
+    if (strongest) {                                // railways: white dashes on a grey line -> take the grey, not the white
+      inks.push(...draws.map(d => inkOf(d, 'edge', z, under)).filter(Boolean));
+      inks.sort((a, b) => contrast(a.colour, under) - contrast(b.colour, under));
+    }
+    if (inks.length) return inks[inks.length - 1];  // drawn twice: the last command wins
+  }
+  return null;
+}
+
+// ══ 4. PARTS OF THE CITYMAP STREET MAP ═══════════════════════════════════════
+const S = (kind, ...list) => list.map(t => ({ kind, tags: Object.fromEntries(t.split(',').map(x => x.split('='))) }));
+const PARTS = [
+  { key: 'land', name: 'Land' },
+  { key: 'water', name: 'Water' },
+  { key: 'motorways', name: 'Motorways', what: 'line', on: S('line', 'highway=motorway,name=Road,ref=1') },
+  { key: 'motorwayEdges', name: 'Motorway edges', what: 'edge', on: S('line', 'highway=motorway,name=Road,ref=1'), edgeOf: 'motorways' },
+  { key: 'mainRoads', name: 'Main roads', what: 'line', on: S('line', 'highway=primary,name=Road', 'highway=secondary,name=Road', 'highway=trunk,name=Road', 'highway=tertiary,name=Road') },
+  { key: 'mainRoadEdges', name: 'Main road edges', what: 'edge', on: S('line', 'highway=primary,name=Road', 'highway=secondary,name=Road', 'highway=trunk,name=Road'), edgeOf: 'mainRoads' },
+  { key: 'roads', name: 'Small roads', what: 'line', on: S('line', 'highway=residential,name=Street', 'highway=unclassified,name=Street', 'highway=service') },
+  { key: 'paths', name: 'Paths', what: 'line', on: S('line', 'highway=footway', 'highway=path', 'highway=pedestrian') },
+  { key: 'parks', name: 'Parks', what: 'fill', on: S('area', 'leisure=park', 'landuse=grass', 'leisure=garden', 'landuse=recreation_ground') },
+  { key: 'forest', name: 'Forest', what: 'fill', on: S('area', 'landuse=forest', 'natural=wood') },
+  { key: 'residential', name: 'Residential areas', what: 'fill', on: S('area', 'landuse=residential') },
+  { key: 'buildings', name: 'Buildings', what: 'fill', on: S('area', 'building=yes') },
+  { key: 'rail', name: 'Railways', what: 'line', on: S('line', 'railway=rail') },
+  { key: 'airport', name: 'Airport runways', what: 'line', on: S('line', 'aeroway=runway', 'aeroway=taxiway') },
+  { key: 'borders', name: 'Borders', what: 'line', on: S('line', 'boundary=administrative,admin_level=2') },
+  { key: 'labels', name: 'Names', what: 'text', on: S('point', 'place=city,name=City', 'place=town,name=Town', 'place=suburb,name=Suburb', 'place=village,name=Village').concat(S('line', 'highway=primary,name=Street')) },
+  { key: 'waterLabels', name: 'Names on water', what: 'text', on: S('line', 'waterway=river,name=River').concat(S('area', 'natural=water,name=Lake')) }
+];
+let result = {};                                    // key -> { hex, hidden, from }
+
+function convert(text) {
+  const rules = parseRules(text), white = [255, 255, 255], r = {}, hide = $('hide').checked, readable = $('readable').checked;
+  const prop = k => { const p = rules.props[k], c = p && parseColour(p.v); return c && { colour: c, from: `${k}, line ${p.line}` }; };
+  const src = i => `${i.target}, line ${i.line}`;
+  const land = prop('map-background-color') || { colour: white, from: 'not in the file: white' };
+  r.land = { c: land.colour, from: land.from };
+  const area = findInk(rules, S('area', 'natural=water', 'waterway=riverbank'), 'fill', land.colour);
+  const river = findInk(rules, S('line', 'waterway=river', 'natural=coastline'), 'line', land.colour);
+  const sea = prop('map-sea-color');
+  if (area || river) r.water = { c: (area || river).colour, from: src(area || river) };
+  else if (sea) r.water = { c: sea.colour, from: sea.from };
+  else r.water = { c: mix(land.colour, lum(land.colour) > .3 ? [70, 120, 160] : [120, 160, 190], .3), from: 'not in the file: chosen by the tool' };
+
+  const dark = lum(land.colour) < .2, tone = t => mix(land.colour, dark ? white : [0, 0, 0], t);
+  const quiet = { motorways: .22, mainRoads: .17, roads: .1, paths: .08, parks: .04, forest: .05, residential: .02, buildings: .07, rail: .2, airport: .1, borders: .3 };
+  PARTS.filter(p => p.what).forEach(p => {
+    const ink = findInk(rules, p.on, p.what, land.colour, p.key === 'rail');
+    if (p.what === 'text') {
+      const bg = p.key === 'waterLabels' ? r.water.c : land.colour;
+      let c = ink ? ink.colour : null, from = ink ? src(ink) : '';
+      if (!c && p.key === 'waterLabels' && r.labels) { c = r.labels.c; from = 'same as Names'; }
+      if (!c) { c = lum(bg) < .2 ? [235, 235, 235] : [60, 55, 50]; from = 'not in the file: chosen by the tool'; }
+      if (readable && contrast(c, bg) < 4) {
+        const to = contrast(white, bg) > contrast([0, 0, 0], bg) ? white : [0, 0, 0];
+        for (let t = .1; t <= 1.001 && contrast(c, bg) < 4; t += .1) c = mix(c, to, t);
+        from += ' (made readable)';
+      }
+      r[p.key] = { c, from };
+    } else if (ink) r[p.key] = { c: ink.colour, from: src(ink) };
+    else if (p.key === 'motorways' && findInk(rules, PARTS.find(q => q.key === 'mainRoads').on, 'line', land.colour)) {
+      r[p.key] = { c: findInk(rules, PARTS.find(q => q.key === 'mainRoads').on, 'line', land.colour).colour, from: 'not drawn by the rules: same as Main roads, so the road network has no holes' };
+    }
+    else if (p.edgeOf) r[p.key] = r[p.edgeOf].hidden ? { ...r[p.edgeOf] } : { c: r[p.edgeOf].c, from: 'no edge: same as the road' };
+    else r[p.key] = { c: tone(quiet[p.key]), hidden: hide, from: hide ? 'not drawn by the rules' : 'not in the file: chosen by the tool' };
+  });
+  Object.keys(r).forEach(k => { r[k] = { hex: hex(r[k].c), hidden: !!r[k].hidden, from: r[k].from }; });
+  return { r, rules };
+}
+
+function noteList(text) {
+  const has = re => re.test(text.replace(/(^|\s)\/\/.*$/gm, ''));
+  const n = [];
+  if (has(/^\s*(line|border)-width\s*:/m)) n.push('Line widths. The web map keeps its own widths for each zoom level.');
+  if (has(/^\s*(line|border)-style\s*:\s*(dash|dot)/m)) n.push('Dashed and dotted lines.');
+  if (has(/^\s*fill-hatch/m)) n.push('Hatch patterns.');
+  if (has(/^\s*draw\s*:\s*(icon|shape|shield)/m)) n.push('Icons, shapes and road shields.');
+  if (has(/^\s*font-/m)) n.push('Fonts and text sizes.');
+  if (has(/^\s*(min|max)-zoom/m)) n.push('The zoom levels at which something appears. The tool uses the colour for zoom 15, or the nearest zoom that has one.');
+  n.push('Separate colours for things that the street map does not have, such as car parks, schools and shops.');
+  n.push('If rules draw the same thing twice, the tool uses the last one. The Maperitive manual page I found does not give this order, so compare the preview with your own map.');
+  return n;
+}
+
+// ══ 5. PREVIEW ═══════════════════════════════════════════════════════════════
+// Keep this function equal to recolourStyle() in citymap.js.
+function recolourStyle(style, c) {
+  const LATER = { 'waterway_line_label': 12.5, 'highway-name-major': 13, 'highway-shield-non-us': 14, 'label_other': 11.5 };
+  (style.layers || []).forEach(l => {
+    const src = l['source-layer'] || '';
+    const paint = l.paint = l.paint || {};
+    const set = (prop, colour) => {
+      if (colour === 'none') { l.layout = { ...l.layout, visibility: 'none' }; return; }   // "none" = do not draw this part
+      if (colour) paint[prop] = colour;
+    };
+    if (l.type === 'background') set('background-color', c.land);
+    else if (l.type === 'fill') {
+      if (src === 'water') set('fill-color', c.water);
+      else if (l.id === 'landcover_wood') set('fill-color', c.forest || c.parks);
+      else if (src === 'park') set('fill-color', c.parks);
+      else if (src === 'building') { set('fill-color', c.buildings); set('fill-outline-color', c.buildings); }
+      else if (src === 'landuse') {
+        set('fill-color', c.residential || c.land);
+        if (c.residential) { paint['fill-opacity'] = 1; delete l.maxzoom; }
+      }
+      else if (src === 'transportation') set('fill-color', c.land);
+      else if (src === 'aeroway') set('fill-color', c.airport || c.parks);
+    } else if (l.type === 'line') {
+      if (src === 'waterway') set('line-color', c.water);
+      else if (src === 'boundary') set('line-color', c.borders);
+      else if (l.id.startsWith('railway')) set('line-color', l.id.endsWith('dashline') && c.rail !== 'none' ? c.land : (c.rail || c.roads));
+      else if (l.id === 'road_pier') set('line-color', c.land);
+      else if (l.id === 'highway_path') set('line-color', c.paths || c.roads);
+      else if (/^(highway|tunnel)_motorway/.test(l.id)) {
+        const road = c.motorways || c.mainRoads || c.roads;
+        set('line-color', l.id.endsWith('casing') ? (road === 'none' ? road : c.motorwayEdges || road) : road);
+      } else if (l.id.startsWith('highway_major')) {
+        const road = c.mainRoads || c.roads;
+        set('line-color', l.id.endsWith('casing') ? (road === 'none' ? road : c.mainRoadEdges || road) : road);
+      }
+      else if (src === 'aeroway') set('line-color', c.airport || c.roads);
+      else if (src === 'transportation') set('line-color', c.roads);
+    } else if (l.type === 'symbol') {
+      const onWater = src === 'waterway' || src === 'water_name';
+      if (paint['text-color'] || l.layout && l.layout['text-field']) {
+        if (!l.id.includes('shield')) {
+          set('text-color', onWater ? (c.waterLabels || c.labels) : c.labels);
+          set('text-halo-color', onWater ? c.water : c.land);
+        }
+      }
+      if (LATER[l.id]) l.minzoom = Math.max(l.minzoom || 0, LATER[l.id]);
+    }
+  });
+}
+
+const cities = Object.entries(window.CITYMAP_CITIES || {}).filter(([k, c]) => k !== '_all' && c.center && c.mapColors && k !== 'cm_lodging');
+if (!cities.length) cities.push(['rome', { name: 'Rome', city: 'Rome', center: [41.9028, 12.4964], zoom: 12 }]);
+cities.forEach(([k, c]) => $('city').add(new Option(c.city || c.name, k)));
+if ([...$('city').options].some(o => o.value === 'chiangmai')) $('city').value = 'chiangmai';
+let map = null, baseStyle = null;
+function showMap() {
+  if (!baseStyle || !Object.keys(result).length) return;
+  const style = JSON.parse(JSON.stringify(baseStyle));
+  recolourStyle(style, colours());
+  if (map) { map.setStyle(style, { diff: true }); return; }
+  const c = cities.find(x => x[0] === $('city').value)[1];
+  map = new maplibregl.Map({ container: 'map', style, center: [c.center[1], c.center[0]], zoom: Math.max(11, (c.zoom || 13) - .3), attributionControl: { compact: true } });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+}
+$('city').addEventListener('change', () => {
+  const c = cities.find(x => x[0] === $('city').value)[1];
+  if (map) map.jumpTo({ center: [c.center[1], c.center[0]], zoom: Math.max(11, (c.zoom || 13) - .3) });
+});
+fetch('https://tiles.openfreemap.org/styles/positron').then(r => { if (!r.ok) throw 0; return r.json(); })
+  .then(s => { baseStyle = s; showMap(); })
+  .catch(() => { $('map').textContent = 'The preview map could not load. The settings below still work.'; $('map').style.padding = '16px'; });
+
+// ══ 6. PAGE ══════════════════════════════════════════════════════════════════
+const colours = () => Object.fromEntries(PARTS.map(p => [p.key, result[p.key].hidden ? 'none' : result[p.key].hex]));
+function output() {
+  const c = colours(), q = k => `${k}: "${c[k]}"`, name = JSON.stringify($('name').value.trim() || 'City colours');
+  if (c.motorwayEdges === c.motorways) delete c.motorwayEdges;
+  if (c.mainRoadEdges === c.mainRoads) delete c.mainRoadEdges;
+  const lines = [['land', 'water'], ['motorways', 'motorwayEdges'], ['mainRoads', 'mainRoadEdges'], ['roads', 'paths', 'rail', 'borders'], ['parks', 'forest'], ['residential', 'buildings', 'airport'], ['labels', 'waterLabels']]
+    .map(g => g.filter(k => c[k]).map(q).join(', '));
+  $('out').value = '    // Street map colours, made from Maperitive rules with citymap/mrules.html\n    mapColors: {\n      label: ' + name + ',\n      ' + lines.join(',\n      ') + '\n    },\n    defaultBasemap: "city",\n    showMapStyle: true,\n';
+  $('copied').textContent = '';
+}
+function table() {
+  $('rows').textContent = '';
+  PARTS.forEach(p => {
+    const v = result[p.key], tr = document.createElement('tr');
+    tr.className = v.hidden ? 'off' : '';
+    const a = tr.insertCell(), b = tr.insertCell(), d = tr.insertCell();
+    a.textContent = p.name;
+    const box = document.createElement('div'); box.className = 'pick';
+    const inp = document.createElement('input'); inp.type = 'color'; inp.value = v.hex; inp.setAttribute('aria-label', p.name + ' colour');
+    const h = document.createElement('span'); h.className = 'hex'; h.textContent = v.hex;
+    box.append(inp, h);
+    let hb = null;
+    if (!['land', 'water', 'labels', 'waterLabels'].includes(p.key)) {
+      const l = document.createElement('label'); l.className = 'hidebox';
+      hb = document.createElement('input'); hb.type = 'checkbox'; hb.checked = v.hidden; hb.setAttribute('aria-label', 'Hide ' + p.name);
+      l.append(hb, 'hide'); box.append(l);
+      hb.addEventListener('change', () => { v.hidden = hb.checked; tr.className = v.hidden ? 'off' : ''; output(); showMap(); });
+    }
+    inp.addEventListener('input', () => { v.hex = inp.value; v.hidden = false; if (hb) hb.checked = false; tr.className = ''; h.textContent = v.hex; d.textContent = 'changed by you'; output(); later(showMap); });
+    b.append(box);
+    d.className = 'from'; d.textContent = v.from;
+    $('rows').append(tr);
+  });
+}
+let timer = 0;
+const later = f => { clearTimeout(timer); timer = setTimeout(f, 180); };
+const say = (t, err) => { $('status').textContent = t; $('status').classList.toggle('err', !!err); };
+function update() {
+  const src = $('src').value;
+  if (!src.trim()) { say('Choose a file or paste your rules.'); return; }
+  try {
+    const { r, rules } = convert(src);
+    result = r; table(); output(); showMap();
+    $('notelist').replaceChildren(...noteList(src).map(t => Object.assign(document.createElement('li'), { textContent: t })));
+    const drawn = PARTS.filter(p => !/not (in the file|drawn)|^no edge|^same as/.test(r[p.key].from)).length, all = PARTS.length;
+    say(`Read ${rules.features.length} features and ${rules.targets.length} rules. ${drawn} of ${all} colours come straight from the file.`);
+  } catch (e) { say('These rules cannot be read. ' + e.message, true); }
+}
+function load(text, file) {
+  const c = cleanSource(text);
+  $('src').value = c.text; $('src').scrollTop = 0;
+  $('name').value = file.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^./, m => m.toUpperCase());
+  update();
+  if (c.page && !$('status').classList.contains('err')) say('This file is a saved web page. The tool took the rules out of it. ' + $('status').textContent);
+}
+$('src').addEventListener('input', () => later(update));
+$('name').addEventListener('input', () => { if (result.land) output(); });
+$('hide').addEventListener('change', update);
+$('readable').addEventListener('change', update);
+$('file').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('repo').value = ''; load(await f.text(), f.name); } e.target.value = ''; });
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('out').value); $('copied').textContent = 'Copied'; }
+  catch (e) { $('out').select(); $('copied').textContent = 'Press Ctrl+C to copy the selected text'; }
+});
+
+const REPO = 'rcsmit/maperitiverules';
+let seq = 0;
+async function fromRepo(name) {
+  if (!name) return;
+  const mine = ++seq;
+  say('Loading ' + name + '…');
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${REPO}/master/${encodeURIComponent(name)}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    if (mine === seq) load(text, name);
+  } catch (e) { if (mine === seq) say('Could not load ' + name + ' (' + e.message + '). Open the file from your computer instead.', true); }
+}
+$('repo').addEventListener('change', () => fromRepo($('repo').value));
+(async () => {
+  let names;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/contents/`);
+    if (!res.ok) throw new Error(res.status);
+    names = (await res.json()).map(f => f.name).filter(n => /\.mrules$/i.test(n));
+  } catch (e) {                                     // GitHub allows 60 list requests per hour: then a fixed list
+    names = ['Default','GoogleMaps','HUMAN','HUMANgreen','Hiking','Wireframe','amsterdam','bw','cityskylines','googlosm','kingrama','kleurplaat','majorminorblack','mapiful','neutralmap','rome','softcolors','urbanight','volkskrant','wijck','woodwork'].map(n => n + '.mrules');
+  }
+  names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  $('repo').replaceChildren(new Option('Choose a file', ''), ...names.map(n => new Option(n.replace(/\.mrules$/i, ''), n)));
+  const want = (new URLSearchParams(location.search).get('rules') || 'Default').toLowerCase().replace(/\.mrules$/, '');
+  const first = names.find(n => n.toLowerCase() === want + '.mrules') || names[0];
+  if (!$('src').value) { $('repo').value = first; fromRepo(first); }
+})();
+window.mrulesConvert = convert;                     // for tests from the console
+})();
+</script>
+</body>
+</html>

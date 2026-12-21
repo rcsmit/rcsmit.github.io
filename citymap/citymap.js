@@ -161,8 +161,10 @@
    # version : 20261221-225037 - config.mapColors: own colours for the street map itself (basemap "city": Positron recoloured,
    #                             street names stay). It is an extra choice next to the existing map styles
    # version : 20261221-234858 - mapColors.mainRoads: separate colour for motorways and main roads
+   # version : 20261222-000722 - mapColors: more keys (motorways, motorwayEdges, mainRoadEdges, paths, forest, residential, airport) and the
+   #                             value "none" hides a part. citymap/mrules.html makes these settings from Maperitive rules
    ========================================================================= */
-const version = "20261221-234858";
+const version = "20261222-000722";
 
 (function () {
   'use strict';
@@ -254,7 +256,8 @@ const version = "20261221-234858";
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
     mapColors: null,            // own colours for the street map = extra basemap "city" (first in the "Map style" list):
-                                // { label, land, water, roads, mainRoads, parks, buildings, rail, borders, labels, waterLabels }
+                                // { label, land, water, roads, mainRoads, parks, buildings, rail, borders, labels, waterLabels,
+                                //   motorways, motorwayEdges, mainRoadEdges, paths, forest, residential, airport }; "none" hides a part
                                 // a colour you leave out keeps its Positron colour. Show it with defaultBasemap: "city"
     showMapStyle: false,        // true = "Map style" dropdown in the sidebar; false = always `defaultBasemap`
     printButton: true,          // "Print map" button in the sidebar (Ctrl+P still prints the numbered map)
@@ -1108,21 +1111,37 @@ const version = "20261221-234858";
     (style.layers || []).forEach(l => {
       const src = l['source-layer'] || '';
       const paint = l.paint = l.paint || {};
-      const set = (prop, colour) => { if (colour) paint[prop] = colour; };
+      const set = (prop, colour) => {
+        if (colour === 'none') { l.layout = { ...l.layout, visibility: 'none' }; return; }   // "none" = do not draw this part
+        if (colour) paint[prop] = colour;
+      };
       if (l.type === 'background') set('background-color', c.land);
       else if (l.type === 'fill') {
         if (src === 'water') set('fill-color', c.water);
-        else if (src === 'park' || l.id === 'landcover_wood') set('fill-color', c.parks);
+        else if (l.id === 'landcover_wood') set('fill-color', c.forest || c.parks);
+        else if (src === 'park') set('fill-color', c.parks);
         else if (src === 'building') { set('fill-color', c.buildings); set('fill-outline-color', c.buildings); }
-        else if (src === 'landuse' || src === 'transportation') set('fill-color', c.land);
-        else if (src === 'aeroway') set('fill-color', c.parks);
+        else if (src === 'landuse') {
+          set('fill-color', c.residential || c.land);
+          if (c.residential) { paint['fill-opacity'] = 1; delete l.maxzoom; }
+        }
+        else if (src === 'transportation') set('fill-color', c.land);
+        else if (src === 'aeroway') set('fill-color', c.airport || c.parks);
       } else if (l.type === 'line') {
         if (src === 'waterway') set('line-color', c.water);
         else if (src === 'boundary') set('line-color', c.borders);
-        else if (l.id.startsWith('railway')) set('line-color', l.id.endsWith('dashline') ? c.land : (c.rail || c.roads));
+        else if (l.id.startsWith('railway')) set('line-color', l.id.endsWith('dashline') && c.rail !== 'none' ? c.land : (c.rail || c.roads));
         else if (l.id === 'road_pier') set('line-color', c.land);
-        else if (/^(highway_(major|motorway)|tunnel_motorway)/.test(l.id)) set('line-color', c.mainRoads || c.roads);
-        else if (src === 'transportation' || src === 'aeroway') set('line-color', c.roads);
+        else if (l.id === 'highway_path') set('line-color', c.paths || c.roads);
+        else if (/^(highway|tunnel)_motorway/.test(l.id)) {
+          const road = c.motorways || c.mainRoads || c.roads;
+          set('line-color', l.id.endsWith('casing') ? (road === 'none' ? road : c.motorwayEdges || road) : road);
+        } else if (l.id.startsWith('highway_major')) {
+          const road = c.mainRoads || c.roads;
+          set('line-color', l.id.endsWith('casing') ? (road === 'none' ? road : c.mainRoadEdges || road) : road);
+        }
+        else if (src === 'aeroway') set('line-color', c.airport || c.roads);
+        else if (src === 'transportation') set('line-color', c.roads);
       } else if (l.type === 'symbol') {
         const onWater = src === 'waterway' || src === 'water_name';
         if (paint['text-color'] || l.layout && l.layout['text-field']) {
