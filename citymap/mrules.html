@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<!-- version = "20261222-001650"
+<!-- version = "20261222-002456"
      Reads Maperitive rules (.mrules) and makes the mapColors block for citymap/config.js, with a live preview.
      Also opens an existing mapColors block, to change it.
      version history
      # version : 20261222-000722 - Initial version
      # version : 20261222-001650 - Also loads existing mapColors settings (your maps, a config.js file or a pasted block)
+     # version : 20261222-002456 - A config.js with one map gets the right name in the list; link to the manual
 -->
 <html lang="en">
 <head>
@@ -110,13 +111,13 @@
       </section>
     </div>
   </div>
-  <footer><a href="https://rcsmit.github.io/legal/">Legal</a></footer>
+  <footer><a href="readme.html#map-colours">Manual</a> · <a href="https://rcsmit.github.io/legal/">Legal</a></footer>
 </main>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script src="config.js"></script>
 <script>
 (() => {
-const version = "20261222-001650";
+const version = "20261222-002456";
 const $ = id => document.getElementById(id);
 
 // ══ 1. COLOURS ═══════════════════════════════════════════════════════════════
@@ -358,13 +359,14 @@ let result = {};                                    // key -> { hex, hidden, fro
 function readConfig(text) {
   text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const plain = text.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, m => ' '.repeat(m.length));  // same length, no comments
+  const many = /CITYMAP_CITIES/.test(plain);        // one map (window.CITYMAP_CONFIG): there is no city name to read
   const found = [], re = /\bmapColors["']?\s*:\s*\{([^{}]*)\}/g;
   let m;
   while ((m = re.exec(plain))) {
     const colors = {}, pair = /["']?(\w+)["']?\s*:\s*(?:"([^"\n]*)"|'([^'\n]*)')/g;
     let p; while ((p = pair.exec(m[1]))) colors[p[1]] = p[2] !== undefined ? p[2] : p[3];
     const heads = [...plain.slice(0, m.index).matchAll(/^ {0,2}["']?(\w+)["']?\s*:\s*\{/gm)];
-    const city = heads.length ? heads[heads.length - 1][1] : '';
+    const city = many && heads.length ? heads[heads.length - 1][1] : '';
     found.push({ city: city === 'mapColors' ? '' : city, label: colors.label || '', colors, block: text.slice(m.index, m.index + m[0].length) });
   }
   return found;

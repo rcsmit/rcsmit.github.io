@@ -1,4 +1,4 @@
-<!-- version = "20261217-134300" -->
+<!-- version = "20261222-002456" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -64,6 +64,8 @@ citymap/          <- publish once (for example rcsmit.github.io/citymap/)
   citymap.js      generic code
   citymap.css     generic styles (colours and fonts are CSS variables)
   template/       ready-made files for a new user: index.html, config.js, favicon.ico
+  mrules.html     page that makes the colours of the street map (mapColors)
+  password.html   page that makes the hash for a password
   config.js       settings of ALL cities: window.CITYMAP_CITIES = { _all: {...}, rome: {...}, berlin: {...} }
 rome/index.html   <- one folder for each city: title, favicon and the three script tags below
 paris/index.html
@@ -100,7 +102,7 @@ The name of the city block in `config.js` must be the same as the folder name.
 
 1. Open `citymap/config.js`. Copy the block of `original` (for example `rome: {…},`).
 2. Change the name of the copied block to `new_place` (for example `paris: {…},`).
-3. In the new block, change these keys: `name`, `city`, `tagline`, `center`, `sheet`, `theme`, `disclaimer`, `popupWarning` and `storageKey`.
+3. In the new block, change these keys: `name`, `city`, `tagline`, `center`, `sheet`, `theme`, `disclaimer`, `popupWarning` and `storageKey`. Also change `mapColors` (refer to [Map colours](#map-colours)). If you do not want own colours, remove `mapColors` and `defaultBasemap`.
 4. Remove `fallbackData` and `fallbackMeta`. As an alternative, replace them with demonstration rows for the new city.
 5. Copy `original/index.html` to `new_place/index.html` (for example `rome/index.html` to `paris/index.html`).
 6. In `new_place/index.html`, change `<title>`, the description and `CITYMAP_CITY` (set it to `"new_place"`).
@@ -223,6 +225,8 @@ window.CITYMAP_CONFIG = {
 ```
 
 **To change a colour:** Search for "color picker" in Google. Select a colour. Copy its code (for example `#2f6fb0`) into `config.js`.
+
+**To change the colours of the street map:** The colours in `theme` change the sidebar, the buttons and the list. For land, water and roads, refer to [Map colours](#map-colours).
 
 To get the start position, right-click the city in Google Maps. Then click the two numbers to copy them.
 
@@ -425,7 +429,7 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `showFilters` | `false` | `true`: adds a **Filters** panel below the layers. Refer to **Filters panel** below. |
 | `storageKey` | `"citymap"` | Prefix for the saved basemap choice. Use a different prefix for each city. |
 | `defaultBasemap` | `"positron"` | `positron, dark, bright, liberty, fiord, positron_nolabels, dark_nolabels`. Use `city` for the colours in `mapColors`. |
-| `mapColors` | `null` | Your own colours for the street map. This adds the map style `city`. The other styles stay available. Keys: `label` (name in the **Map style** list), `land, water, motorways, motorwayEdges, mainRoads, mainRoadEdges, roads, paths, rail, borders, parks, forest, residential, buildings, airport, labels, waterLabels`. A key that you do not set keeps the light grey colour, or the colour of the part that it belongs to. The value `"none"` hides a part. Street names stay on the map. To change these settings, or to make them from a Maperitive rules file, open [`mrules.html`](https://rcsmit.github.io/citymap/mrules.html). The page shows a preview. To open one map directly, use `mrules.html?city=berlin`. |
+| `mapColors` | `null` | Your own colours for the street map. This adds the map style `city`. The other styles stay available. For the keys and the page that makes them, refer to [Map colours](#map-colours). |
 | `clusterMaxRadius`, `clusterDisableAtZoom` | 60 / 13 | Settings for marker clusters. |
 | `scores` | `{quality:false, popularity:false, weight:50}` | Calculated Q and P columns for each layer. Refer to **Data rules** above. |
 | `showNames` | `false` | Start value of the "Show names on map" switch. Refer to **Names on the map** below. |
@@ -439,6 +443,68 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `referencePoints` | `{name:"Reference points", points:[]}` | An extra SVG layer with crosses. Use it to align the export on a base map. Example: `{name:"Moat corners", points:[{name:"NE – Si Phum", lat:18.7952, lon:98.99362}, …]}`. The map does not show these points. |
 | `fallbackData`, `fallbackMeta` | none | Rows and descriptions that the engine uses if it cannot get the sheet. |
 | `strings` | English | All texts of the interface. Example for a Dutch map: `placesCount: "{n} plaatsen"` or `loadingMap: "Kaart laden…"`. |
+
+### Map colours
+
+You can give the street map its own colours: land, water, roads, parks, buildings and names. The page **[Citymap colours](https://rcsmit.github.io/citymap/mrules.html)** makes the settings for you.
+
+1. Open `https://rcsmit.github.io/citymap/mrules.html`.
+2. Select a start in the list **Start from**:
+   - one of the maps in `config.js`, or
+   - a Maperitive rules file from GitHub.
+
+   As an alternative, open your own `config.js` or `.mrules` file. You can also paste a `mapColors` block.
+3. Select a city in **Preview city**. The map shows the result.
+4. Click a colour to change it. Select **hide** to remove a part from the map.
+5. Type a name in **Name in the "Map style" list**.
+6. Click **Copy settings**.
+7. In `config.js`, remove the old `mapColors`, `defaultBasemap` and `showMapStyle` lines of your map.
+8. Paste the new lines in the block of your map.
+9. Publish `config.js`.
+
+The page does not save your work. It does not change `config.js`.
+
+Example:
+
+```js
+mapColors: {
+  label: "Berlin colours",
+  land: "#f0efec", water: "#a9b9c6", roads: "#d9d8d3", mainRoads: "#f3d65c",
+  parks: "#e5e3dc", buildings: "none",
+  labels: "#33373e"
+},
+defaultBasemap: "city",
+showMapStyle: true,
+```
+
+| Key | Part of the map | If you do not set it |
+|---|---|---|
+| `label` | Name in the **Map style** list | `City colours` |
+| `land` | Background | light grey style |
+| `water` | Sea, lakes and rivers | light grey style |
+| `roads` | Small roads | light grey style |
+| `mainRoads` | Main roads | same as `roads` |
+| `mainRoadEdges` | Edges of main roads | same as `mainRoads` |
+| `motorways` | Motorways | same as `mainRoads` |
+| `motorwayEdges` | Edges of motorways | same as `motorways` |
+| `paths` | Footpaths and cycle paths | same as `roads` |
+| `rail` | Railways | same as `roads` |
+| `airport` | Runways and taxiways | runways: same as `roads`; surfaces: same as `parks` |
+| `borders` | Borders | light grey style |
+| `parks` | Parks | light grey style |
+| `forest` | Forests | same as `parks` |
+| `residential` | Residential areas | same as `land` |
+| `buildings` | Buildings | light grey style |
+| `labels` | Names of streets and places | light grey style |
+| `waterLabels` | Names on water | same as `labels` |
+
+- The value `"none"` hides a part.
+- `theme` and `mapColors` are different. `theme` changes the sidebar, the buttons and the list. `mapColors` changes the street map.
+- With `showMapStyle: true`, visitors can also select the other map styles. With `showMapStyle: false`, the map always uses `defaultBasemap`.
+- Small names and road numbers show only when you zoom in.
+- To open one map directly, add its name: `mrules.html?city=berlin`. For a rules file, use `mrules.html?rules=kingrama`.
+
+**Maperitive rules:** The page uses only the colours. It does not use line widths, dashes, hatches, icons, fonts and zoom levels. If the rules draw a part two times, the page uses the last colour.
 
 ### Filters panel
 

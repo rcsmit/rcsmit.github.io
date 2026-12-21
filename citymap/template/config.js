@@ -1,4 +1,4 @@
-/* version = "20261217-134400"
+/* version = "20261222-002456"
    Settings of your map. Change the text between the quotes. Keep the commas and brackets. */
 window.CITYMAP_CONFIG = {
   // Title
@@ -22,6 +22,9 @@ window.CITYMAP_CONFIG = {
     muted:     "#6b5c4a",   // second text
     border:    "#e2d9cc"    // lines
   },
+
+  // Colours of the street map (optional). Make them on https://rcsmit.github.io/citymap/mrules.html
+  // and paste them here. Without them, the street map is light grey.
 
   // Letter types from Google Fonts
   fonts: { heading: "Playfair Display", body: "Lato" },
