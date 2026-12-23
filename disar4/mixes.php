@@ -1,5 +1,5 @@
 <?php
-$version = "20261223-160000";
+$version = "20261223-170600";
 /*
  * mixes.php - keeps the mixes on the website up to date by itself.
  *
@@ -97,6 +97,7 @@ function playlist(string $id): array
 function split_title(string $title, string $name): array
 {
     $nr = preg_match('~\b(20\d\d\.\d\d)\b~', $title, $m) ? $m[1] : '';
+    $title = preg_replace('~[\x{FE00}-\x{FE0F}\x{200D}]~u', '', $title);         // invisible parts of emoji
     $t = preg_replace('~[^\p{L}\p{N}\p{P}\p{Z}\p{M}+&|=]+~u', ' | ', $title);      // no emoji
     $t = preg_replace('~^\s*' . preg_quote($name, '~') . '\s*~iu', '', $t);
     if ($nr !== '') {
@@ -104,7 +105,7 @@ function split_title(string $title, string $name): array
     }
     $t = preg_replace('~\s*(\||//|\s[-–—]+\s)\s*~u', ' | ', $t);
     $t = preg_replace('~[()\[\]]~u', ' | ', $t);
-    $parts = array_filter(array_map(function ($p) { return trim($p, " \t-–—,.:"); }, explode('|', $t)), 'strlen');
+    $parts = array_filter(array_map(function ($p) { return trim($p, " \t-–—,.:"); }, explode('|', $t)), function ($p) { return preg_match('~[\p{L}\p{N}]~u', $p); });
     $text = trim(preg_replace('~\s+~u', ' ', implode('. ', $parts)));
     return [$nr, $text !== '' ? $text : trim($title)];
 }
