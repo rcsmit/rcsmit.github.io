@@ -4,6 +4,8 @@
 <!-- version history
 # version : 20261120-091105 - Previous live site: split portal with two sub pages
 # version : 20261223-122008 - New site: one page, one crossfader. WebGL record-sun, kinetic name, crate, booth, sound
+# version : 20261223-123518 - Mix player: open YouTube directly where embedding gives error 153, link under the player
+# version : 20261223-124412 - Mix player always fits the window, no vertical scrollbar
 -->
 <meta charset="utf-8">
 <title>Disar Marxin, DJ since 1995. House and techno from Veurne, Belgium</title>
@@ -159,8 +161,12 @@ dialog p+p{margin-top:.7em}
 dialog ul{padding-left:1.1rem}
 dialog li{margin:.7rem 0}
 .close{position:absolute;top:1rem;right:1rem;min-height:44px;padding:0 1rem;border-radius:4px;background:var(--paper);color:var(--ink);font-weight:700}
-#player{width:min(1200px,calc(100% - 1.5rem));padding:4.2rem .8rem .8rem}
+#player{width:min(1200px,calc(100% - 1.5rem),calc((100vh - 10rem) * 16 / 9));width:min(1200px,calc(100% - 1.5rem),calc((100dvh - 10rem) * 16 / 9));min-width:min(300px,calc(100% - 1.5rem));padding:4.2rem .8rem .8rem;overflow:hidden}
+/* no page scrollbar behind an open window, no jump in width */
+html{scrollbar-gutter:stable}
+body:has(dialog[open]){overflow:hidden}
 #player iframe{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}
+#player .alt{padding:.8rem .4rem .2rem}
 #player strong{position:absolute;left:1.2rem;top:1.35rem;right:7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 @media (max-width:760px){
@@ -180,7 +186,7 @@ dialog li{margin:.7rem 0}
 </style>
 </head>
 <body data-side="0">
-<script>const current_version = "20261223-122008";</script>
+<script>const current_version = "20261223-124412";</script>
 
 <canvas id="sky" aria-hidden="true"></canvas>
 
@@ -299,7 +305,7 @@ dialog li{margin:.7rem 0}
   </div>
 </div>
 
-<dialog id="player" aria-label="Mix player"><strong id="ptitle"></strong><button class="close">Close</button><div id="pframe"></div></dialog>
+<dialog id="player" aria-label="Mix player"><strong id="ptitle"></strong><button class="close">Close</button><div id="pframe"></div><p class="alt">Does it not play? <a id="ptlink" href="https://www.youtube.com/@DisarMarxin" target="_blank" rel="noopener">Watch it on YouTube</a></p></dialog>
 
 <dialog id="thanks" aria-labelledby="th"><button class="close">Close</button>
   <h2 class="display" id="th">Music is never a solo act</h2>
@@ -654,7 +660,11 @@ addEventListener('pointercancel',()=>{ if(drag){drag=null;sel(Math.round(posT));
 /* ---------- dialogs and player ---------- */
 document.querySelectorAll('dialog').forEach(d=>{ d.querySelector('.close').onclick=()=>d.close(); d.addEventListener('click',e=>{if(e.target===d)d.close();}); });
 document.querySelectorAll('[data-dlg]').forEach(b=>b.onclick=()=>$(b.dataset.dlg).showModal());
-function play(){ const m=MIXES[side].items[cur[side]]; stopSound(); $('ptitle').textContent=MIXES[side].name+' '+m[1];
+/* YouTube refuses to play (error 153) when it gets no website address: local file or sandboxed preview. Open YouTube itself there. */
+const CAN_EMBED=/^https?:$/.test(location.protocol)&&self.origin!=='null'&&self===top;
+function play(){ const m=MIXES[side].items[cur[side]]; stopSound(); const yt='https://www.youtube.com/watch?v='+m[0];
+  if(!CAN_EMBED){ const a=document.createElement('a'); a.href=yt; a.target='_blank'; a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove(); return; }
+  $('ptlink').href=yt; $('ptitle').textContent=MIXES[side].name+' '+m[1];
   $('pframe').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${m[0]}?autoplay=1&rel=0" title="${MIXES[side].name} ${m[1]}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`; $('player').showModal(); }
 $('play').onclick=play; $('player').addEventListener('close',()=>$('pframe').innerHTML='');
 
