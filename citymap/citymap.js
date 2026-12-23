@@ -163,8 +163,10 @@
    # version : 20261221-234858 - mapColors.mainRoads: separate colour for motorways and main roads
    # version : 20261222-000722 - mapColors: more keys (motorways, motorwayEdges, mainRoadEdges, paths, forest, residential, airport) and the
    #                             value "none" hides a part. citymap/mrules.html makes these settings from Maperitive rules
+   # version : 20261223-234030 - Browsers without WebGL: the map uses plain OpenStreetMap image tiles instead of a grey background
+   #                             with "Error loading data". The "Map style" list is then switched off
    ========================================================================= */
-const version = "20261222-000722";
+const version = "20261223-234030";
 
 (function () {
   'use strict';
@@ -1158,7 +1160,41 @@ const version = "20261222-000722";
   // Remembered "Map style" choice. A map with its own colours has a separate key, so a choice from before does not hide them.
   const BASEMAP_STORE = cfg.storageKey + (cfg.mapColors ? '-mapstyle' : '-basemap');
 
+  // The street map (MapLibre) needs WebGL. Some browsers do not have it (old devices, hardware acceleration switched
+  // off, remote browsers). A MapLibre layer that failed to start also breaks every later zoom or pan, so test it first.
+  function webglAvailable() {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return false;
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();   // give the test context back
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Street map without WebGL: ordinary OpenStreetMap image tiles in one fixed style.
+  let rasterLayer = null;
+  function useRasterBasemap(reason) {
+    if (rasterLayer) return;
+    console.warn('citymap: no WebGL street map, using OpenStreetMap image tiles.', reason || '');
+    rasterLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxNativeZoom: 19, maxZoom: cfg.maxZoom || 22, crossOrigin: true,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const select = document.getElementById('basemap-select');
+    if (select) { select.disabled = true; select.title = 'Map styles need WebGL, which is not available in this browser'; }
+  }
+
+  // Takes a MapLibre layer that failed to start off the map, including its zoom/pan handlers.
+  function discardLayer(layer) {
+    try { map.off(layer.getEvents(), layer); } catch (e) { /* ignore */ }
+    try { map.removeLayer(layer); } catch (e) { delete map._layers[L.stamp(layer)]; }
+  }
+
   async function setBasemap(key) {
+    if (rasterLayer) return;
+    if (!basemapLayer && !webglAvailable()) { useRasterBasemap(); return; }
     if (!BASEMAPS[key]) key = cfg.defaultBasemap in BASEMAPS ? cfg.defaultBasemap : 'positron';
     const seq = ++basemapSeq;
     let style;
@@ -1174,7 +1210,16 @@ const version = "20261222-000722";
     if (glMap) {
       glMap.setStyle(style);          // reuse the WebGL context instead of recreating the layer
     } else {
-      basemapLayer = L.maplibreGL({ style, preserveDrawingBuffer: true }).addTo(map);  // buffer kept so the canvas is printable
+      const layer = L.maplibreGL({ style, preserveDrawingBuffer: true });   // buffer kept so the canvas is printable
+      try {
+        layer.addTo(map);
+        if (!layer.getMaplibreMap()) throw new Error('MapLibre did not start');
+        basemapLayer = layer;
+      } catch (e) {
+        discardLayer(layer);
+        useRasterBasemap(e);
+        return;
+      }
     }
     if (cfg.showMapStyle) { try { localStorage.setItem(BASEMAP_STORE, key); } catch (e) {} }
   }
