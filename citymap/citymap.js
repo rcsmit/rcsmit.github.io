@@ -165,8 +165,10 @@
    #                             value "none" hides a part. citymap/mrules.html makes these settings from Maperitive rules
    # version : 20261223-234030 - Browsers without WebGL: the map uses plain OpenStreetMap image tiles instead of a grey background
    #                             with "Error loading data". The "Map style" list is then switched off
+   # version : 20261225-015951 - Second SVG button "SVG + street map": the export with the street map under the places, as vector
+   #                             shapes in nested groups (Street_map > Water, Roads, Buildings, Names…). Code: basemap-svg.js
    ========================================================================= */
-const version = "20261223-234030";
+const version = "20261225-015951";
 
 (function () {
   'use strict';
@@ -254,6 +256,7 @@ const version = "20261223-234030";
     },
     allMapsLink: { url: 'https://rcsmit.github.io/citymap/', text: 'ALL CITYMAPS' },   // banner in the sidebar; url '' hides it
     svgExport: true,            // "SVG export" button (points and names per layer, for Illustrator/Inkscape)
+    svgStreetMap: true,         // second button: the same export with the street map as vector shapes under the places
     referencePoints: { name: 'Reference points', points: [] },   // extra SVG layer, e.g. moat corners: [{ name, lat, lon }]
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
@@ -286,6 +289,12 @@ const version = "20261223-234030";
       printTitle: 'Print the map with a numbered legend',
       svgButton: '⬇ SVG export',
       svgTitle: 'Download the places of the active layers as an SVG file with separate layers for points and names',
+      svgMapButton: '⬇ SVG + street map',
+      svgMapTitle: 'The same SVG file, with the street map under it as vector shapes in separate groups',
+      svgMapLoading: 'Street map: {done} / {total} tiles…',
+      svgMapDrawing: 'Making the SVG file…',
+      svgMapScreenOnly: 'Large area: the file has only the part on your screen. Zoom out for all places.',
+      svgMapError: 'The street map could not be loaded. Please try again.',
       svgPoints: 'points',
       svgSmall: 'small',
       svgMedium: 'medium',
@@ -741,6 +750,7 @@ const version = "20261223-234030";
           <div id="loading-msg">${escH(S.loading)}</div>
           ${cfg.printButton ? `<button id="print-btn" type="button" title="${escH(S.printTitle)}">${escH(S.printButton)}</button>` : ''}
           ${cfg.svgExport ? `<button id="svg-btn" class="side-btn" type="button" title="${escH(S.svgTitle)}">${escH(S.svgButton)}</button>` : ''}
+          ${cfg.svgExport && cfg.svgStreetMap ? `<button id="svg-map-btn" class="side-btn" type="button" title="${escH(S.svgMapTitle)}">${escH(S.svgMapButton)}</button>` : ''}
           ${cfg.qr.enabled ? `<button id="qr-btn" class="side-btn" type="button">${escH(S.qrButton)}</button>` : ''}
           ${infoOn() ? `<button id="info-btn" class="side-btn" type="button" aria-haspopup="dialog">${escH(cfg.info.button || 'ⓘ Info')}</button>` : ''}
           ${allMapsUrl() ? `<a id="all-maps-link" href="${escH(allMapsUrl())}">${escH(cfg.allMapsLink.text || 'ALL CITYMAPS')}</a>` : ''}
@@ -862,6 +872,7 @@ const version = "20261223-234030";
   let favOnly = false;             // "Favourites only" checkbox (?fav=1)
   let favAvailable = false;        // the data has at least one favourite: favourites only is the opening state
   let labelMarkers = [];           // markers with a permanent label, in priority order (layer order, then sheet order)
+  let basemapKey = 'positron';     // style on the screen now (also used by the SVG export)
   let basemapSeq = 0;              // guards against out-of-order async style loads
   const sidebarCtl = {};           // filled by initSidebar()
   let myPos = null;                // { lat, lon } from the "My location" button; the km column measures from here
@@ -1194,8 +1205,9 @@ const version = "20261223-234030";
 
   async function setBasemap(key) {
     if (rasterLayer) return;
-    if (!basemapLayer && !webglAvailable()) { useRasterBasemap(); return; }
     if (!BASEMAPS[key]) key = cfg.defaultBasemap in BASEMAPS ? cfg.defaultBasemap : 'positron';
+    basemapKey = key;
+    if (!basemapLayer && !webglAvailable()) { useRasterBasemap(); return; }
     const seq = ++basemapSeq;
     let style;
     try {
@@ -2195,7 +2207,21 @@ const version = "20261223-234030";
   // Layer structure (bottom to top): every "<layer> – points", "– numbers", "– names", "– list", then the reference layer.
   // Numbers follow the printed map: 1, 2, 3… in layer order, then sheet order.
   // Every layer is a top-level <g> whose id is the layer name (Illustrator, Affinity, Gravit and Figma show it).
-  function exportSvg() {
+  // With `withMap` the street map goes under it as one more top-level group, "Street_map" (see basemap-svg.js).
+  const SVG_MAX_TILES = 64;     // more than this: only the part on the screen
+  async function exportSvgWithMap() {
+    const btn = document.getElementById('svg-map-btn');
+    btn.disabled = true;
+    try {
+      if (!window.CitymapBasemapSvg) await loadScript(BASE_URL + 'basemap-svg.js?v=' + version);
+      await exportSvg(true);
+    } catch (e) {
+      console.error('citymap: SVG export with street map failed.', e);
+      toast(S.svgMapError);
+    }
+    btn.disabled = false;
+  }
+  async function exportSvg(withMap) {
     const zoom = map.getZoom();
     const PAD = 40, FONT_SIZE = 11, LIST_GAP = 60, LIST_LINE = 1.4;
     // Three dot sizes, each its own layer (all visible: hide the two you don't need in the design program).
@@ -2210,16 +2236,30 @@ const version = "20261223-234030";
     const fontFamily = (cfg.fonts && cfg.fonts.body) || 'sans-serif';
 
     const layers = layerNamesOf(filteredData).filter(l => activeLayers.has(l));
-    const places = [];
+    let places = [];
     let number = 1;
     layers.forEach(layer => filteredData.filter(r => r._lk === layer).forEach(row => {
       const lat = toFloat(row[F.lat]), lon = toFloat(row[F.lon]);
       if (!isNaN(lat) && !isNaN(lon)) places.push({ layer, number: number++, name: String(row[F.name] || ''), pt: map.project([lat, lon], zoom) });
     }));
     const ref = cfg.referencePoints || {};
-    const refPoints = (ref.points || []).map(p => ({ name: String(p.name || ''), lat: toFloat(p.lat), lon: toFloat(p.lon) }))
+    let refPoints = (ref.points || []).map(p => ({ name: String(p.name || ''), lat: toFloat(p.lat), lon: toFloat(p.lon) }))
       .filter(p => !isNaN(p.lat) && !isNaN(p.lon))
       .map(p => Object.assign(p, { pt: map.project([p.lat, p.lon], zoom) }));
+    // With the street map: when all places together need too many tiles (one far-away place is enough), the file gets
+    // only what is on the screen, places and street map alike. The numbers stay those of the full list.
+    let screenOnly = null;
+    if (withMap && places.length) {
+      const xs = places.concat(refPoints).map(p => p.pt.x), ys = places.concat(refPoints).map(p => p.pt.y);
+      const full = { x1: Math.min(...xs) - PAD, y1: Math.min(...ys) - PAD, x2: Math.max(...xs) + PAD, y2: Math.max(...ys) + PAD };
+      if (CitymapBasemapSvg.tileCount(full, zoom) > SVG_MAX_TILES) {
+        const b = map.getPixelBounds();
+        screenOnly = { x1: b.min.x, y1: b.min.y, x2: b.max.x, y2: b.max.y };
+        const onScreen = p => p.pt.x >= b.min.x && p.pt.x <= b.max.x && p.pt.y >= b.min.y && p.pt.y <= b.max.y;
+        places = places.filter(onScreen);
+        refPoints = refPoints.filter(onScreen);
+      }
+    }
     if (!places.length && !refPoints.length) { toast(S.noLayers); return; }
 
     // Text widths, measured with the map's own font, for placing the names.
@@ -2256,11 +2296,25 @@ const version = "20261223-234030";
         { anchor: 'middle', tx: x,           ty: y - GAP - h * 0.25,    x1: x - w / 2,       y1: y - GAP - h },
         { anchor: 'middle', tx: x,           ty: y + GAP + FONT_SIZE,   x1: x - w / 2,       y1: y + GAP }
       ].map(s => Object.assign(s, { x2: s.x1 + w, y2: s.y1 + h }));
-      p.label = spots.find(s => !hits(s, placed) && !hits(s, dots)) || spots[0];
+      const fits = s => !screenOnly || (s.x1 >= screenOnly.x1 && s.x2 <= screenOnly.x2 && s.y1 >= screenOnly.y1 && s.y2 <= screenOnly.y2);
+      p.label = spots.find(s => fits(s) && !hits(s, placed) && !hits(s, dots)) || spots.find(fits) || spots[0];
       placed.push(p.label);
       minX = Math.min(minX, p.label.x1); maxX = Math.max(maxX, p.label.x2);
       minY = Math.min(minY, p.label.y1); maxY = Math.max(maxY, p.label.y2);
     });
+
+    // Street map: the same area as the places.
+    let area = null, style = null;
+    if (withMap) {
+      area = screenOnly || { x1: minX - PAD, y1: minY - PAD, x2: maxX + PAD, y2: maxY + PAD };
+      if (screenOnly) { minX = area.x1 + PAD; minY = area.y1 + PAD; maxX = area.x2 - PAD; maxY = area.y2 - PAD; }
+      style = await resolveBasemapStyle(basemapKey);
+      if (typeof style === 'string') {
+        const res = await fetch(style);
+        if (!res.ok) throw new Error('Style fetch failed: HTTP ' + res.status);
+        style = await res.json();
+      }
+    }
 
     // Lists: one block per layer, stacked in a column to the right of the map area.
     const listX = maxX + LIST_GAP, lineH = FONT_SIZE * LIST_LINE;
@@ -2292,6 +2346,10 @@ const version = "20261223-234030";
     // only <g>, <circle>, <path>, <text>/<tspan>; every style as a presentation attribute; no CSS, no foreign
     // namespaces, no <title>/<desc>, no hidden layers. The layer name is the group id.
     const group = (label, body) => `  <g id="${esc(layerId(label))}">\n${body}  </g>\n`;
+    const mapLayer = withMap ? await CitymapBasemapSvg.build({
+      style, zoom, area, ox, oy, layerId, esc,
+      onProgress: (done, total) => toast(done < total ? S.svgMapLoading.replace('{done}', done).replace('{total}', total) : S.svgMapDrawing)
+    }) : '';
     const FONT = esc(`${fontFamily}, Arial, Helvetica, sans-serif`.replace(/["']/g, ''));
     const TEXT = `font-family="${FONT}" font-weight="bold" fill="#1a1208"`;
 
@@ -2326,16 +2384,20 @@ const version = "20261223-234030";
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- ${esc(cfg.documentTitle || cfg.name).replace(/-{2,}/g, '-')}. Web Mercator, zoom ${zoom}, 1 unit = 1 screen pixel; top-left = world pixel ${n(ox)}, ${n(oy)} at this zoom. -->
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
+${mapLayer}${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
 `;
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = (cfg.storageKey || 'citymap') + '-map.svg';
+    a.download = (cfg.storageKey || 'citymap') + (withMap ? '-streetmap.svg' : '-map.svg');
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    if (withMap) {
+      if (screenOnly) toast(S.svgMapScreenOnly);
+      else document.getElementById('map-toast').style.display = 'none';
+    }
   }
 
   // ── PRINT ───────────────────────────────────────────────────────────────────
@@ -2853,7 +2915,8 @@ ${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
     // Clamped remarks (place list and popups): a click shows the whole text, a second click folds it again.
     // (Leaflet 1.9 popups let clicks bubble to the document, so this one listener covers them too.)
     document.addEventListener('click', toggleClamp);
-    if (cfg.svgExport) document.getElementById('svg-btn').addEventListener('click', exportSvg);
+    if (cfg.svgExport) document.getElementById('svg-btn').addEventListener('click', () => exportSvg());
+    if (cfg.svgExport && cfg.svgStreetMap) document.getElementById('svg-map-btn').addEventListener('click', exportSvgWithMap);
     initQr();
     initInfo();
     initNamesToggle();

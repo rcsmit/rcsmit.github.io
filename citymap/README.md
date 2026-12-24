@@ -62,6 +62,7 @@ citymap is the shared engine for maps such as `rcsmit.github.io/rome/`. All citi
 ```
 citymap/          <- publish once (for example rcsmit.github.io/citymap/)
   citymap.js      generic code
+  basemap-svg.js  street map as vector shapes, for the SVG export
   citymap.css     generic styles (colours and fonts are CSS variables)
   template/       ready-made files for a new user: index.html, config.js, favicon.ico
   mrules.html     page that makes the colours of the street map (mapColors)
@@ -440,6 +441,7 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `listPosition` | `"bottom"` | `"bottom"`: the place list is below the map. `"right"`: the place list is a third column. Each place shows its name, the 🔍 and 📍 icons and the description on a separate line. Telephones always show the list at the bottom. |
 | `allMapsLink` | `{url:"https://rcsmit.github.io/citymap/", text:"ALL CITYMAPS"}` | Banner link below the QR button and the print button. `url:""`: removes the link. |
 | `svgExport` | `true` | Shows the "⬇ SVG export" button. Refer to **SVG export** below. |
+| `svgStreetMap` | `true` | Shows the "⬇ SVG + street map" button. It operates only if `svgExport` is also `true`. |
 | `referencePoints` | `{name:"Reference points", points:[]}` | An extra SVG layer with crosses. Use it to align the export on a base map. Example: `{name:"Moat corners", points:[{name:"NE – Si Phum", lat:18.7952, lon:98.99362}, …]}`. The map does not show these points. |
 | `fallbackData`, `fallbackMeta` | none | Rows and descriptions that the engine uses if it cannot get the sheet. |
 | `strings` | English | All texts of the interface. Example for a Dutch map: `placesCount: "{n} plaatsen"` or `loadingMap: "Kaart laden…"`. |
@@ -539,6 +541,23 @@ showMapStyle: true,
   - `names`
   - `list`: one text block, with `1. Name` on each line, to the right of the map
 - The file is plain SVG 1.1. Each layer is a top-level group with its id as name. Thus, you can open the file in Gravit/Corel Vector, Illustrator, Affinity, Figma and Inkscape.
+
+#### SVG + street map
+
+- This button downloads the same file, with the street map below the places.
+- The street map has vector shapes, not an image. The colours are those of the map style on the screen.
+- All parts are in one top-level group, `Street_map`. Hide this group to get the places only.
+- `Street_map` contains these groups:
+  - `Land`, `Areas` (residential areas, forest, parks), `Water`, `Buildings` and `Airport`
+  - `Roads`, with a group for each type: `Main_roads`, `Main_road_edges`, `Streets`, `Paths` and motorways
+  - `Railways` and `Borders`
+  - `Names`, with `Street_names`, `Water_names`, `Place_names` and `Road_numbers`. Each group has a `text` group and a `halo` group (the light edge around the letters).
+  - `Credits`: the source of the map data
+- The zoom level sets the detail. Zoom in to get more street names and buildings.
+- The street map covers all places. If the area is too large (more than 64 map tiles), the file contains only the places and the street map on the screen.
+- Street names are straight text. A street that is too short or too curved gets no name.
+- CAUTION: Keep the text in `Credits` on all maps that you publish. The licence of OpenStreetMap makes this necessary.
+- The code is in `citymap/basemap-svg.js`. The browser loads it only when you click the button.
 
 ### Password
 
