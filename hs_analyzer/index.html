@@ -1,957 +1,893 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>const version = "20261225-011943";</script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <title>Handstand Analyzer</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&display=swap" rel="stylesheet">
-<!-- version history
-# version : 20260608-214357 - Initial version with draggable landmarks for photo mode
-# version : 20260608-215500 - Fix: suppress skeleton dot at old position while dragging
-# version : 20260608-220000 - Fix: limit drag handles and hit-test to active draw side only
-# version : 20260608-220500 - Fix: coordinaten-mapping herschreven, canvas heeft geen object-fit letterboxing
--->
-<script>const current_version = "20260608-220500";</script>
+<meta name="description" content="Analyse your handstand line in the browser: joint angles, score, hold time and video export. Your video never leaves your device.">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg:      #f4f2ee;
-    --panel:   #ffffff;
-    --border:  #ddd;
-    --accent:  #1a1a1a;
-    --text:    #1a1a1a;
-    --muted:   #999;
-    --good:    #2d7a3a;
-    --warn:    #b06a00;
-    --bad:     #c0392b;
-    --good-bg: #eaf5ec;
-    --warn-bg: #fdf3e3;
-    --bad-bg:  #fdecea;
-    --drag-ring: rgba(255,200,0,0.9);
-    --drag-active: rgba(255,140,0,0.95);
+    --bg:#f4f2ee; --panel:#fff; --line:#d9d5cd; --ink:#1a1a1a; --muted:#6a665f;
+    --good:#1f5fbf; --warn:#9a5b00; --bad:#b93226; --stage:#15161a;
   }
   * { margin:0; padding:0; box-sizing:border-box; }
-  body {
-    background:var(--bg); color:var(--text);
-    font-family:'DM Mono',monospace;
-    display:grid; grid-template-rows:auto 1fr; height:100vh; height:100dvh; overflow:hidden;
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.5 'DM Mono',ui-monospace,monospace; min-height:100dvh; }
+  header { height:54px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; align-items:center; }
+  h1 { font:400 28px/1 'Bebas Neue',sans-serif; letter-spacing:2px; }
+  h2 { font:400 20px/1 'Bebas Neue',sans-serif; letter-spacing:1px; margin-bottom:12px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 360px; height:calc(100dvh - 54px); }
+  .left { display:flex; flex-direction:column; min-height:0; min-width:0; }
+  #stage { flex:1; min-height:0; position:relative; background:var(--stage); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #frame { position:relative; }
+  #frame > * { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #frame video.mirror { transform:scaleX(-1); }
+  #view.edit { cursor:crosshair; touch-action:none; }
+  #drop { color:#f1eee8; text-align:center; padding:28px; max-width:440px; }
+  #drop strong { display:block; font:400 32px/1.1 'Bebas Neue',sans-serif; letter-spacing:1.5px; margin-bottom:8px; }
+  #drop p { color:#bdb8ae; margin-bottom:20px; }
+  #stage.over { outline:3px dashed #7db4ff; outline-offset:-12px; }
+  #busy { position:absolute; left:16px; right:16px; bottom:16px; margin:auto; max-width:460px; background:var(--panel); padding:14px 16px; border-radius:6px; z-index:4; }
+  #busy .row { justify-content:space-between; margin-bottom:8px; flex-wrap:nowrap; }
+  progress { width:100%; height:6px; accent-color:var(--good); display:block; }
+  #busySub { color:var(--muted); font-size:12px; margin-top:6px; min-height:18px; }
+  #transport { background:var(--panel); border-top:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; gap:12px; }
+  #seek { flex:1; min-width:60px; accent-color:var(--ink); height:28px; }
+  #time { font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  button, .btn, select { font:500 13px/1.2 'DM Mono',monospace; color:var(--ink); background:var(--panel); border:1px solid #aaa59b; border-radius:5px; padding:10px 14px; min-height:42px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--ink); border-color:var(--ink); color:#fff; }
+  #drop button { border-color:#77746d; }
+  :focus-visible { outline:3px solid #7db4ff; outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  aside { background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; }
+  section { padding:18px 20px; border-bottom:1px solid var(--line); }
+  .nums { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .nums b { display:block; font:400 42px/1 'Bebas Neue',sans-serif; font-variant-numeric:tabular-nums; }
+  .nums span, .hint, label.small { font-size:12px; color:var(--muted); }
+  .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th { font-weight:400; font-size:12px; color:var(--muted); text-align:right; padding-bottom:4px; }
+  td { padding:6px 0; border-top:1px solid #ebe8e2; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  #coach { list-style:none; display:grid; gap:10px; }
+  #coach small { display:block; color:var(--muted); font-size:12px; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
+  .seg button { border-radius:0; margin-left:-1px; padding:10px 6px; }
+  .seg button:first-child { border-radius:5px 0 0 5px; margin-left:0; }
+  .seg button:last-child { border-radius:0 5px 5px 0; }
+  .seg button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .checks { display:grid; grid-template-columns:1fr 1fr; gap:2px 12px; margin:12px 0; }
+  .checks label { display:flex; align-items:center; gap:8px; min-height:36px; cursor:pointer; }
+  input[type=checkbox] { width:18px; height:18px; accent-color:var(--ink); }
+  .field { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; }
+  .hint { margin-top:10px; }
+  #error { color:var(--bad); background:#fcebe9; padding:12px 20px; }
+  footer { padding:18px 20px; font-size:12px; color:var(--muted); }
+  footer a { color:inherit; }
+  @media (max-width:820px) {
+    header { height:48px; padding:0 14px; }
+    h1 { font-size:24px; }
+    main { display:block; height:auto; }
+    #stage { flex:none; height:66dvh; }
+    .left { position:static; }
+    aside { border-left:0; overflow:visible; }
+    #transport { padding:8px 12px; gap:8px; position:sticky; bottom:0; }
+    section { padding:18px 14px; }
   }
-  header {
-    padding:14px 28px; border-bottom:1px solid var(--border);
-    background:var(--panel); display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
-  }
-  header h1 { font-family:'Bebas Neue'; font-size:1.9rem; letter-spacing:3px; color:var(--accent); }
-  header span { font-size:0.62rem; color:var(--muted); letter-spacing:2px; }
-  .header-url {
-    margin-left:auto; font-size:0.55rem; color:var(--muted); letter-spacing:1.5px;
-    text-decoration:none; opacity:0.6; transition:opacity .2s; white-space:nowrap; align-self:center;
-  }
-  .header-url:hover { opacity:1; color:var(--accent); }
-
-  .main { display:grid; grid-template-columns:1fr 290px; height:calc(100vh - 55px); height:calc(100dvh - 55px); overflow:hidden; }
-
-  .video-area {
-    position:relative; background:#e8e5e0;
-    display:flex; align-items:center; justify-content:center; overflow:hidden;
-  }
-  #uploadZone {
-    display:flex; flex-direction:column; align-items:center; gap:14px;
-    cursor:pointer; opacity:0.65; transition:opacity .2s;
-  }
-  #uploadZone:hover { opacity:1; }
-  .upload-icon {
-    width:68px; height:68px; border:1.5px solid var(--accent);
-    border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.6rem;
-  }
-  #uploadZone strong { font-family:'Bebas Neue'; font-size:1rem; color:var(--accent); letter-spacing:3px; }
-  #uploadZone p { font-size:0.65rem; color:var(--muted); text-align:center; line-height:1.6; }
-  #fileInput { display:none; }
-
-  #videoContainer { position:relative; display:none; width:100%; height:100%; }
-  #inputVideo, #inputImage { position:absolute; width:100%; height:100%; object-fit:contain; }
-  #inputImage { display:none; }
-  /* Canvas sits on top of image for drawing & drag interaction */
-  #poseCanvas {
-    position:absolute; width:100%; height:100%; object-fit:contain;
-    cursor:default;
-  }
-  #poseCanvas.drag-mode   { cursor:crosshair; }
-  #poseCanvas.dragging    { cursor:grabbing; }
-  #webcamVideo { position:absolute; width:100%; height:100%; object-fit:contain; display:none; transform:scaleX(-1); }
-
-  /* Drag-edit toolbar (image mode only) */
-  #editToolbar {
-    position:absolute; top:0; left:0; right:0;
-    padding:8px 16px; background:linear-gradient(rgba(244,242,238,.97),transparent);
-    display:none; align-items:center; gap:8px; z-index:55; flex-wrap:wrap;
-  }
-  #editToolbar .edit-title { font-size:0.58rem; letter-spacing:2px; color:var(--muted); text-transform:uppercase; }
-  #editToolbar .edit-hint  { font-size:0.52rem; color:var(--warn); letter-spacing:1px; }
-  .btn {
-    background:transparent; border:1px solid var(--border); color:var(--text);
-    font-family:'DM Mono',monospace; font-size:0.62rem; letter-spacing:2px;
-    padding:5px 12px; cursor:pointer; transition:all .15s; text-transform:uppercase;
-  }
-  .btn:hover { border-color:var(--accent); }
-  .btn.active { border-color:var(--accent); background:var(--accent); color:#fff; }
-
-  .controls {
-    position:absolute; top:0; left:0; right:0;
-    padding:10px 16px; background:linear-gradient(rgba(244,242,238,.95),transparent);
-    display:none; align-items:center; gap:8px; z-index:50; flex-wrap:wrap;
-  }
-  #seekBar {
-    flex:1; -webkit-appearance:none; height:2px; background:var(--border); outline:none; cursor:pointer; min-width:40px;
-  }
-  #seekBar::-webkit-slider-thumb { -webkit-appearance:none; width:11px; height:11px; background:var(--accent); border-radius:50%; }
-  #timeDisplay { font-size:0.58rem; color:var(--muted); min-width:80px; text-align:right; }
-
-  #notHandstandBanner {
-    position:absolute; top:55px; left:50%; transform:translateX(-50%);
-    background:var(--bad-bg); border:1px solid #e8b4b0; color:var(--bad);
-    font-size:0.6rem; letter-spacing:2px; padding:5px 14px; display:none; white-space:nowrap; z-index:5;
-  }
-  #debugInfo { position:absolute; bottom:12px; left:12px; font-size:0.52rem; color:rgba(0,0,0,.35); pointer-events:none; letter-spacing:1px; }
-
-  #loadingOverlay {
-    position:absolute; inset:0; background:rgba(244,242,238,.9);
-    display:none; align-items:center; justify-content:center;
-    flex-direction:column; gap:10px; z-index:10;
-  }
-  .spinner { width:28px; height:28px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
-  @keyframes spin { to{transform:rotate(360deg)} }
-  #loadingText { font-size:0.62rem; letter-spacing:3px; color:var(--accent); }
-  #loadingSub  { font-size:0.5rem; color:var(--muted); letter-spacing:1px; }
-
-  /* ── Panel ── */
-  .panel { border-left:1px solid var(--border); background:var(--panel); overflow-y:auto; display:flex; flex-direction:column; }
-  .panel::-webkit-scrollbar { width:3px; }
-  .panel::-webkit-scrollbar-thumb { background:var(--border); }
-  .panel-section { padding:14px 16px; border-bottom:1px solid var(--border); }
-  .section-title { font-size:0.52rem; letter-spacing:3px; color:var(--muted); text-transform:uppercase; margin-bottom:10px; }
-
-  .source-btns { display:flex; flex-direction:column; gap:6px; }
-  .source-btns .btn { text-align:left; padding:8px 12px; }
-
-  .score-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .score-box { padding:10px 12px; background:var(--bg); border:1px solid var(--border); }
-  .score-box-label { font-size:0.52rem; letter-spacing:2px; color:var(--muted); margin-bottom:3px; }
-  .score-num { font-family:'Bebas Neue'; font-size:2.2rem; line-height:1; color:var(--accent); }
-  .score-num.warn { color:var(--warn); }
-  .score-num.bad  { color:var(--bad); }
-  .score-bar-wrap { height:3px; background:var(--border); margin-top:8px; border-radius:2px; overflow:hidden; }
-  .score-bar { height:100%; background:var(--good); border-radius:2px; width:0%; transition:width .3s; }
-
-  .feedback-list { display:flex; flex-direction:column; gap:5px; }
-  .feedback-item { font-size:0.6rem; line-height:1.55; padding:7px 10px; background:var(--bg); border-left:2px solid var(--border); color:var(--muted); }
-  .feedback-item.good { border-left-color:var(--good); color:var(--good); background:var(--good-bg); }
-  .feedback-item.warn { border-left-color:var(--warn); color:var(--warn); background:var(--warn-bg); }
-  .feedback-item.bad  { border-left-color:var(--bad);  color:var(--bad);  background:var(--bad-bg); }
-
-  .orient-pill { display:inline-flex; align-items:center; gap:8px; padding:5px 11px; border:1px solid var(--border); font-size:0.6rem; letter-spacing:2px; color:var(--muted); }
-  .orient-dot  { width:7px; height:7px; border-radius:50%; background:var(--border); }
-  .orient-pill.inverted { border-color:var(--good); color:var(--good); }
-  .orient-pill.inverted .orient-dot { background:var(--good); }
-  .empty-state { font-size:0.6rem; color:var(--muted); text-align:center; padding:16px 0; }
-
-  /* toggle */
-  .toggle-row { display:flex; align-items:center; gap:8px; padding:0 0 6px 0; }
-  .toggle-label { font-size:0.56rem; letter-spacing:1px; color:var(--muted); text-transform:uppercase; cursor:pointer; }
-  .toggle-switch { position:relative; width:32px; height:16px; cursor:pointer; }
-  .toggle-switch input { opacity:0; width:0; height:0; }
-  .toggle-track { position:absolute; inset:0; background:var(--border); border-radius:8px; transition:background .2s; }
-  .toggle-switch input:checked ~ .toggle-track { background:var(--accent); }
-  .toggle-thumb { position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#fff; transition:transform .2s; pointer-events:none; }
-  .toggle-switch input:checked ~ .toggle-thumb { transform:translateX(16px); }
-
-  /* angle overlay */
-  #angleOverlay { position:absolute; top:50px; right:12px; display:none; flex-direction:column; gap:4px; z-index:10; pointer-events:none; }
-  .ov-row { display:flex; align-items:center; justify-content:flex-end; gap:6px; background:rgba(255,255,255,0.82); backdrop-filter:blur(3px); padding:4px 8px; border-right:3px solid var(--border); }
-  .ov-row.good { border-right-color:var(--good); }
-  .ov-row.warn { border-right-color:var(--warn); }
-  .ov-row.bad  { border-right-color:var(--bad); }
-  .ov-label { font-size:0.5rem; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; }
-  .ov-val   { font-family:'Bebas Neue'; font-size:1.1rem; line-height:1; color:var(--accent); min-width:36px; text-align:right; }
-  .ov-val.good { color:var(--good); }
-  .ov-val.warn { color:var(--warn); }
-  .ov-val.bad  { color:var(--bad); }
-
-  /* torque overlay */
-  #torqueOverlay { position:absolute; right:12px; display:none; flex-direction:column; gap:4px; z-index:10; pointer-events:none; }
-  .ov-divider { height:1px; background:rgba(0,0,0,0.1); margin:2px 0; }
-  .ov-row.torque-row { background:rgba(245,243,240,0.88); }
-
-  /* Drag-mode landmark highlight when hoverable */
-  .drag-hint-badge {
-    position:absolute; bottom:12px; right:12px; z-index:20; pointer-events:none;
-    background:rgba(255,200,0,0.92); color:#1a1a1a;
-    font-size:0.52rem; letter-spacing:2px; text-transform:uppercase;
-    padding:4px 10px; border-radius:2px; display:none;
-  }
-
-  /* ── Mobile ── */
-  @media (max-width:680px) {
-    .main { display:block; position:relative; height:calc(100vh - 55px); height:calc(100dvh - 55px); overflow:hidden; }
-    .video-area { position:absolute; inset:0; width:100%; height:100dvh; }
-    .panel {
-      position:absolute; top:0; left:0; bottom:0; width:172px;
-      border-right:1px solid rgba(221,221,221,0.5); border-left:none;
-      background:rgba(255,255,255,0.55); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
-      z-index:80; overflow-y:auto; transform:translateX(-100%); transition:transform .25s ease;
-    }
-    .panel.open { transform:translateX(0); }
-    #panelToggle {
-      display:flex; position:absolute; top:10px; left:10px; z-index:100;
-      background:rgba(255,255,255,0.82); border:1px solid rgba(0,0,0,0.18);
-      font-family:'DM Mono',monospace; font-size:0.6rem; letter-spacing:2px;
-      padding:5px 10px; cursor:pointer; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
-    }
-    .controls { z-index:55; padding-left:90px; }
-    .panel-section { padding:10px 12px; border-bottom:1px solid rgba(221,221,221,0.4); }
-    .score-num { font-size:1.8rem; }
-    #uploadZone { margin-top:60px; }
-    #notHandstandBanner { top:55px; }
-    .header-url { display:none; }
-    #angleOverlay  { right:10px; }
-    #torqueOverlay { right:10px; }
-  }
-  @media (min-width:681px) { #panelToggle { display:none; } }
 </style>
 </head>
 <body>
-
-<header>
-  <h1>Handstand Analyzer</h1>
-  <span>MediaPipe Pose · modelComplexity 2</span>
-  <a class="header-url" href="https://rcsmit.github.io/hs_analyzer" target="_blank">rcsmit.github.io/hs_analyzer</a>
-</header>
-
-<div class="main">
-  <div class="video-area">
-    <div id="uploadZone" onclick="document.getElementById('fileInput').click()">
-      <div class="upload-icon">▲</div>
-      <strong>Upload Video or Photo</strong>
-      <p>MP4 · MOV · WEBM · JPG · PNG<br>
-        <span style="font-size:.6rem;opacity:.5">or use Source buttons →</span></p>
-      <div style="font-size:0.72rem;color:var(--text);letter-spacing:1px;display:flex;align-items:center;gap:6px">
-        <div style="width:6px;height:6px;border-radius:50%;background:var(--good);flex-shrink:0"></div>
-        100% local · no upload · no server
-      </div>
-    </div>
-
-    <input type="file" id="fileInput" accept="video/*,image/*" onchange="loadFile(event)">
-    <video id="webcamVideo" autoplay playsinline muted></video>
-
-    <div id="videoContainer">
-      <video id="inputVideo" playsinline></video>
-      <img    id="inputImage">
-      <canvas id="poseCanvas"></canvas>
-    </div>
-
-    <!-- Edit toolbar for photo drag mode -->
-    <div id="editToolbar">
-      <span class="edit-title">Edit Points</span>
-      <button class="btn active" id="dragToggleBtn" onclick="toggleDragMode()">✦ DRAG ON</button>
-      <button class="btn" onclick="resetLandmarks()">↺ RESET</button>
-      <button class="btn" onclick="reRunPose()">⟳ RE-RUN AI</button>
-      <span class="edit-hint" id="dragHint">Click a joint to select, then drag</span>
-    </div>
-
-    <!-- Video controls -->
-    <div class="controls" id="controls">
-      <button class="btn" onclick="togglePlay()">⏯</button>
-      <input type="range" id="seekBar" min="0" max="100" step="0.1" value="0" oninput="seek(this.value)">
-      <span id="timeDisplay">0:00 / 0:00</span>
-      <button class="btn" id="bestBtn" style="display:none" onclick="jumpToBest()">★ BEST</button>
-    </div>
-
-    <div id="notHandstandBanner">⚠ NOT INVERTED — get upside down for scoring</div>
-    <div id="debugInfo"></div>
-
-    <div id="loadingOverlay">
-      <div class="spinner"></div>
-      <div id="loadingText">LOADING MEDIAPIPE...</div>
-      <div id="loadingSub">First load ~25 MB · cached after that</div>
-    </div>
-
-    <div id="angleOverlay"></div>
-    <div id="torqueOverlay"></div>
-    <div class="drag-hint-badge" id="dragHintBadge">DRAG JOINTS</div>
-  </div>
-
-  <button id="panelToggle" onclick="togglePanel()">☰ INFO</button>
-
-  <div class="panel" id="sidePanel">
-    <div class="panel-section">
-      <div class="section-title">Source</div>
-      <div class="source-btns">
-        <button class="btn" onclick="document.getElementById('fileInput').click()">📁 &nbsp;Upload video or photo</button>
-        <button class="btn" onclick="startWebcam()">📷 &nbsp;Open webcam</button>
-      </div>
-    </div>
-
-    <div class="panel-section">
-      <div class="section-title">Draw Side</div>
-      <div class="source-btns">
-        <button class="btn" id="leftSideBtn"  onclick="setSideToDraw('left')">← &nbsp;Left (blue)</button>
-        <button class="btn" id="rightSideBtn" onclick="setSideToDraw('right')">→ &nbsp;Right (red)</button>
-      </div>
-    </div>
-
-    <div class="panel-section">
-      <div class="section-title">Angle Labels</div>
-      <div class="toggle-row">
-        <label class="toggle-switch">
-          <input type="checkbox" id="whiteLabelsToggle" onchange="whiteLabels = this.checked; if(activeSource==='image') redrawImage();">
-          <div class="toggle-track"></div>
-          <div class="toggle-thumb"></div>
-        </label>
-        <span class="toggle-label" onclick="document.getElementById('whiteLabelsToggle').click()">White on video</span>
-      </div>
-    </div>
-
-    <!-- Photo drag-edit section (shown only for images) -->
-    <div class="panel-section" id="photoEditSection" style="display:none">
-      <div class="section-title">Photo Editing</div>
-      <div style="font-size:0.56rem;color:var(--muted);line-height:1.75;margin-bottom:8px;">
-        After AI detection, enable drag mode to fine-tune any joint position. Angles recalculate live.
-      </div>
-      <div class="source-btns">
-        <button class="btn" id="dragToggleBtn2" onclick="toggleDragMode()">✦ DRAG MODE ON</button>
-        <button class="btn" onclick="resetLandmarks()">↺ Reset to AI</button>
-        <button class="btn" onclick="reRunPose()">⟳ Re-run AI</button>
-      </div>
-      <div id="selectedJointInfo" style="margin-top:8px;font-size:0.54rem;color:var(--muted);line-height:1.6;"></div>
-    </div>
-
-    <div class="panel-section">
-      <div class="section-title">Score</div>
-      <div class="score-row">
-        <div class="score-box">
-          <div class="score-box-label">CURRENT</div>
-          <div class="score-num" id="scoreNow">—</div>
-        </div>
-        <div class="score-box">
-          <div class="score-box-label">BEST FRAME</div>
-          <div class="score-num" id="scoreBest">—</div>
+<header><h1>Handstand Analyzer</h1></header>
+<main>
+  <div class="left">
+    <div id="stage">
+      <div id="drop">
+        <strong>See what your line is doing</strong>
+        <p>Film from the side with your whole body in view. The video stays on your device.</p>
+        <div class="row" style="justify-content:center">
+          <button id="openBtn">Open video or photo</button>
+          <button id="camBtn">Use camera</button>
         </div>
       </div>
-      <div class="score-bar-wrap"><div class="score-bar" id="scoreBar"></div></div>
-    </div>
-
-    <div class="panel-section">
-      <div class="section-title">Orientation</div>
-      <div class="orient-pill" id="orientPill">
-        <div class="orient-dot"></div>
-        <span id="orientText">—</span>
+      <div id="frame" hidden>
+        <video id="video" playsinline preload="auto"></video>
+        <img id="photo" alt="Your handstand photo" hidden>
+        <canvas id="view"></canvas>
+      </div>
+      <div id="busy" role="status" hidden>
+        <div class="row"><b id="busyTitle"></b><button id="cancelBtn">Cancel</button></div>
+        <progress id="busyBar" max="1"></progress>
+        <div id="busySub"></div>
       </div>
     </div>
-
-    <div class="panel-section" style="flex:1">
-      <div class="section-title">Coaching</div>
-      <div class="feedback-list" id="feedbackList">
-        <div class="empty-state">No data yet</div>
-      </div>
-    </div>
-
-    <div class="panel-section" style="text-align:center;padding:12px 16px;">
-      <div style="font-size:0.5rem;color:var(--muted);letter-spacing:1.5px;line-height:1.8;">
-        made by<br>
-        <a href="https://www.rene-smit.com" target="_blank" style="color:var(--accent);text-decoration:none;letter-spacing:2px;font-size:0.55rem;">René Smit</a><br>
-        <a href="https://rcsmit.github.io/hs_analyzer" target="_blank" style="color:var(--muted);text-decoration:none;font-size:0.48rem;opacity:0.7;">rcsmit.github.io/hs_analyzer</a>
-      </div>
+    <div id="transport" hidden>
+      <button id="playBtn" aria-label="Play">Play</button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in video">
+      <span id="time"></span>
     </div>
   </div>
-</div>
 
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
-<script>
-// ─── DOM ──────────────────────────────────────────────────────────────────────
-const inputVideo  = document.getElementById('inputVideo');
-const inputImage  = document.getElementById('inputImage');
-const webcamVideo = document.getElementById('webcamVideo');
-const poseCanvas  = document.getElementById('poseCanvas');
-const ctx         = poseCanvas.getContext('2d');
-const controls    = document.getElementById('controls');
-const seekBar     = document.getElementById('seekBar');
-const timeDisplay = document.getElementById('timeDisplay');
-const loading     = document.getElementById('loadingOverlay');
-const loadingText = document.getElementById('loadingText');
-const banner      = document.getElementById('notHandstandBanner');
-const debugInfo   = document.getElementById('debugInfo');
-const editToolbar = document.getElementById('editToolbar');
+  <aside>
+    <input id="file" type="file" accept="video/*,image/*" hidden>
+    <div id="error" role="alert" hidden></div>
 
-// ─── State ────────────────────────────────────────────────────────────────────
-let pose=null, poseReady=false;
-let activeSource=null, webcamCamera=null, animFrame=null;
-let isInverted=false, objURL=null, bestScore=0, bestTime=0;
-let sideToDraw='left', whiteLabels=false, hasBeenInverted=false;
+    <section id="secScore" hidden>
+      <h2 id="scoreTitle">Score</h2>
+      <div class="nums">
+        <div><b id="nNow">–</b><span>now</span></div>
+        <div><b id="nAvg">–</b><span id="lAvg">average in hold</span></div>
+        <div><b id="nHold">–</b><span id="lHold">longest hold (s)</span></div>
+      </div>
+      <div class="row" style="margin-top:14px" id="jumpRow">
+        <button id="bestBtn">Go to best frame</button>
+        <button id="holdBtn">Go to hold</button>
+      </div>
+    </section>
 
-// Image / drag state
-let originalLandmarks=null;   // landmarks as returned by MediaPipe (normalized 0-1)
-let editedLandmarks=null;     // current working copy (normalized 0-1)
-let dragModeEnabled=false;
-let selectedLmIdx=null;       // currently selected landmark index
-let isDragging=false;
+    <section id="secCoach" hidden>
+      <h2 id="coachTitle">Where you lose points</h2>
+      <ul id="coach"></ul>
+    </section>
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-const VIS=0.5;
-const G=9.81;
-const DRAG_RADIUS_PX = 16;   // hit-test radius in canvas pixels
-const DRAG_DISPLAY_PX = 9;   // visual dot radius when drag mode enabled
+    <section id="secTable" hidden>
+      <h2>This frame</h2>
+      <table><thead><tr><th>Part</th><th>Measured</th><th>Score</th><th>Weight</th></tr></thead><tbody id="tbody"></tbody></table>
+      <p class="hint" id="torque"></p>
+    </section>
 
-// Landmark names (subset we care about)
-const LM_NAMES = {
-  11:'L-Shoulder', 12:'R-Shoulder', 13:'L-Elbow', 14:'R-Elbow',
-  15:'L-Wrist', 16:'R-Wrist', 23:'L-Hip', 24:'R-Hip',
-  25:'L-Knee', 26:'R-Knee', 27:'L-Ankle', 28:'R-Ankle',
-  31:'L-Foot', 32:'R-Foot'
+    <section id="secEdit" hidden>
+      <h2>Correct the points</h2>
+      <p class="hint" style="margin:0 0 10px">Drag a joint in the photo. Angles and score update while you move it.</p>
+      <button id="resetBtn">Undo my changes</button>
+    </section>
+
+    <section id="secSave" hidden>
+      <h2>Save</h2>
+      <div id="videoSave">
+        <div class="field" style="margin-top:0"><label for="range">Part</label>
+          <select id="range"><option value="all">Whole video</option><option value="hold">Longest hold only</option></select></div>
+        <div class="checks" style="grid-template-columns:1fr;margin:8px 0"><label><input type="checkbox" id="sound" checked> Keep sound</label></div>
+        <button class="primary" id="saveVideo" style="width:100%">Save video with overlay</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="saveImage">Save this frame</button>
+        <button id="saveCsv">Save data (CSV)</button>
+      </div>
+      <div id="saved" hidden>
+        <p class="hint" id="savedTxt"></p>
+        <div class="row" style="margin-top:8px"><button id="again">Download again</button><button id="share" hidden>Share</button></div>
+      </div>
+    </section>
+
+    <section id="secView" hidden>
+      <h2>Overlay</h2>
+      <div class="seg" id="side" role="group" aria-label="Body side">
+        <button data-side="auto">Auto side</button><button data-side="left">Left</button><button data-side="right">Right</button>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" data-opt="lines" checked> Lines</label>
+        <label><input type="checkbox" data-opt="angles" checked> Angles</label>
+        <label><input type="checkbox" data-opt="score" checked> Score</label>
+        <label><input type="checkbox" data-opt="plumb" checked> Plumb line</label>
+        <label><input type="checkbox" data-opt="gScore" checked> Score graph</label>
+        <label><input type="checkbox" data-opt="gShoulder" checked> Shoulder graph</label>
+      </div>
+      <div class="field"><label for="graphPos">Graphs</label><select id="graphPos"><option value="bottom">At the bottom</option><option value="top">At the top</option></select></div>
+      <div class="field" id="fpsField"><label for="fps">Measurements per second</label><select id="fps"><option>10</option><option selected>15</option><option>30</option></select></div>
+      <p class="hint">What you see here is also what gets saved in the video. Tap a graph to jump to that moment.</p>
+    </section>
+
+    <section id="secOpen" hidden>
+      <div class="row"><button id="openBtn2">Open another file</button><button id="camBtn2">Use camera</button></div>
+    </section>
+
+    <footer>
+      The score is this tool's own scale, not a medical or competition measurement. Keep the camera level and square to your side.<br><br>
+      Made by <a href="https://www.rene-smit.com" target="_blank" rel="noopener">René Smit</a>
+    </footer>
+  </aside>
+</main>
+
+<script type="module">
+/* ───────────────────────── Settings ───────────────────────── */
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
+const MUXER = "https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs";
+const EXPORT_FPS = 30, MAX_EXPORT = 1920, DETECT_SIZE = 960, MEDIAN = 5;
+
+// Landmarks per body side: ear, shoulder, elbow, wrist, hip, knee, ankle, toe
+const SIDES = {
+  left:  { ear:7, shoulder:11, elbow:13, wrist:15, hip:23, knee:25, ankle:27, toe:31 },
+  right: { ear:8, shoulder:12, elbow:14, wrist:16, hip:24, knee:26, ankle:28, toe:32 }
 };
-const DRAGGABLE_INDICES = new Set(Object.keys(LM_NAMES).map(Number));
-
-const SEGMENT_MASSES={hand:.6,forearm:2.2,upperArm:4,torso:24,head:7,hips:8.2,thigh:14,shin:6,foot:2};
-
-const ANGLE_DEFS=[
-  {key:'elbow',    label:'Elbow',    weight:20,ideal:180,tol:15, ptsR:[15,13,11],ptsL:[16,14,12],labelLm:13, coach:{bad:'Lock out elbows fully',warn:'Elbows slightly bent'}},
-  {key:'shoulder', label:'Shoulder', weight:30,ideal:180,tol:20, ptsR:[13,11,23],ptsL:[14,12,24],labelLm:11, coach:{bad:'Open shoulders — push floor away',warn:'Shoulders slightly closed'}},
-  {key:'hip',      label:'Hip',      weight:30,ideal:180,tol:15, ptsR:[11,23,25],ptsL:[12,24,26],labelLm:23, coach:{bad:'Hips piked — squeeze glutes',warn:'Slight hip pike'}},
-  {key:'knee',     label:'Knee',     weight:15,ideal:180,tol:10, ptsR:[23,25,27],ptsL:[24,26,28],labelLm:25, coach:{bad:'Straighten knees',warn:'Knees slightly bent'}},
-  {key:'ankle',    label:'Ankle',    weight:5, ideal:160,tol:30, ptsR:[25,27,31],ptsL:[26,28,32],labelLm:27, coach:{bad:'Point toes',warn:'Toes can be more pointed'}},
+const CHAIN = ["wrist","elbow","shoulder","hip","knee","ankle","toe"];
+// Each part scores 100 at `full` and falls in a straight line to 0 at `zero`. Weights add up to 100.
+const PARTS = [
+  { key:"shoulder", name:"Shoulder",  pts:["elbow","shoulder","hip"], full:175, zero:120, weight:30, tip:"Push the floor away and open your shoulders." },
+  { key:"lean",     name:"Body lean", pts:null,                       full:2,   zero:25,  weight:20, tip:"Bring your ankles over your wrists." },
+  { key:"elbow",    name:"Elbow",     pts:["wrist","elbow","shoulder"],full:175, zero:130, weight:15, tip:"Lock your elbows." },
+  { key:"hip",      name:"Hip",       pts:["shoulder","hip","knee"],  full:177, zero:130, weight:15, tip:"Flatten the hip angle: ribs in, glutes on." },
+  { key:"knee",     name:"Knee",      pts:["hip","knee","ankle"],     full:177, zero:140, weight:10, tip:"Straighten your knees." },
+  { key:"ankle",    name:"Ankle",     pts:["knee","ankle","toe"],     full:155, zero:90,  weight:10, tip:"Point your toes." }
 ];
+const COL = { good:"#5aa9ff", warn:"#ffc53d", bad:"#ff625a", none:"#c9c9c9" };
+const quality = s => s == null ? "none" : s >= 85 ? "good" : s >= 60 ? "warn" : "bad";
 
-// ─── Canvas coordinate helpers ────────────────────────────────────────────────
-// poseCanvas vult altijd 100%×100% van videoContainer (geen object-fit letterboxing op canvas).
-// De interne resolutie (width/height) == de afbeeldingsresolutie.
-// De CSS weergavegrootte == getBoundingClientRect().
-// Dus: clientX → normX = (clientX - canvasLeft) / canvasClientWidth
+/* ───────────────────────── State ───────────────────────── */
+const $ = id => document.getElementById(id);
+const video = $("video"), photo = $("photo"), view = $("view"), vctx = view.getContext("2d");
+const opts = { lines:true, angles:true, score:true, plumb:true, gScore:true, gShoulder:true, graphPos:"bottom" };
+let mode = null;            // "video" | "photo" | "camera"
+let W = 0, H = 0;           // media size in pixels
+let raw = [];               // [{t, lm}] as detected
+let data = null;            // computed series for the chosen side
+let sideChoice = "auto", step = 1/15;
+let busy = false, stopReq = false, jobId = 0;
+let fileObj = null, fileName = "handstand", objURL = null, camStream = null;
+let originalLm = null, dragKey = null, savedFile = null, graphBoxes = [];
 
-function clientToNorm(clientX, clientY) {
-  const r = poseCanvas.getBoundingClientRect();
-  return {
-    nx: (clientX - r.left)  / r.width,
-    ny: (clientY - r.top)   / r.height
-  };
+/* ───────────────────────── Small helpers ───────────────────────── */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmtT = t => `${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,"0")}`;
+const median = a => { const s = [...a].sort((x,y) => x-y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1]+s[m])/2; };
+function showError(msg){ $("error").textContent = msg || ""; $("error").hidden = !msg; if (msg) $("error").scrollIntoView({ block:"nearest" }); }
+function setBusy(title, frac, sub){
+  $("busy").hidden = !title; if (!title) return;
+  $("busyTitle").textContent = title;
+  if (frac == null) $("busyBar").removeAttribute("value"); else $("busyBar").value = frac;
+  $("busySub").textContent = sub || "";
+}
+let wake = null;
+async function keepAwake(on){
+  try { if (on) wake = await navigator.wakeLock?.request("screen"); else { await wake?.release(); wake = null; } } catch { wake = null; }
+}
+function lock(on){
+  busy = on;
+  document.querySelectorAll("aside button, aside select, aside input, #transport button, #transport input").forEach(e => e.disabled = on);
 }
 
-function findClosestLandmark_cssPos(idx) {
-  // Geeft CSS-pixelpositie van een landmark terug (voor hit-test afstand)
-  const lm = editedLandmarks[idx];
-  const r = poseCanvas.getBoundingClientRect();
-  return {
-    cx: r.left + lm.x * r.width,
-    cy: r.top  + lm.y * r.height
-  };
+/* ───────────────────────── Pose detection ───────────────────────── */
+// The model is trained on people who stand upright. For a handstand we therefore show it
+// the picture turned by 180°, and fall back to the normal picture when that gives nothing usable.
+let detectors = null, detectorsLoading = null, lastFlip = true, stamp = 0;
+const dcv = document.createElement("canvas"), dctx = dcv.getContext("2d", { willReadFrequently:false });
+
+async function fetchModel(){
+  const res = await fetch(MODEL);
+  if (!res.ok) throw new Error(`The pose model could not be downloaded (HTTP ${res.status}).`);
+  const total = +res.headers.get("Content-Length") || 0, reader = res.body.getReader(), parts = [];
+  let got = 0;
+  for (;;){
+    const { done, value } = await reader.read(); if (done) break;
+    parts.push(value); got += value.length;
+    setBusy("Loading pose model", total ? got/total : null, `${(got/1048576).toFixed(1)} MB, only needed once per visit`);
+  }
+  const buf = new Uint8Array(got); let o = 0;
+  for (const p of parts){ buf.set(p, o); o += p.length; }
+  return buf;
+}
+async function loadDetectors(){
+  if (detectors) return;
+  detectorsLoading ??= (async () => {
+    setBusy("Loading pose model", null, "");
+    const { FilesetResolver, PoseLandmarker } = await import(`${MP}/vision_bundle.mjs`);
+    const [vision, buf] = await Promise.all([FilesetResolver.forVisionTasks(`${MP}/wasm`), fetchModel()]);
+    setBusy("Starting pose detection", null, "");
+    const make = delegate => PoseLandmarker.createFromOptions(vision, { baseOptions:{ modelAssetBuffer:buf.slice(), delegate }, runningMode:"VIDEO", numPoses:1 });
+    const pair = async d => { const a = await make(d); try { return { flip:a, normal:await make(d) }; } catch (e){ a.close(); throw e; } };
+    try { detectors = await pair("GPU"); } catch { detectors = await pair("CPU"); }
+  })();
+  try { await detectorsLoading; } finally { detectorsLoading = null; }
+}
+function runOnce(src, flip){
+  const k = Math.min(1, DETECT_SIZE / Math.max(W, H)), w = Math.round(W*k), h = Math.round(H*k);
+  if (dcv.width !== w || dcv.height !== h){ dcv.width = w; dcv.height = h; }
+  dctx.setTransform(flip ? -1 : 1, 0, 0, flip ? -1 : 1, flip ? w : 0, flip ? h : 0);
+  dctx.drawImage(src, 0, 0, w, h);
+  const r = (flip ? detectors.flip : detectors.normal).detectForVideo(dcv, ++stamp * 34);
+  const lm = r.landmarks?.[0]; if (!lm) return null;
+  return lm.map(p => ({ x: flip ? 1-p.x : p.x, y: flip ? 1-p.y : p.y, v: p.visibility ?? 1 }));
+}
+// The detectors follow a person from frame to frame. Empty frames make them forget the previous file.
+function forget(){
+  lastFlip = true;
+  dcv.width = dcv.height = 256; dctx.fillStyle = "#888"; dctx.fillRect(0, 0, 256, 256);
+  for (const d of [detectors.flip, detectors.normal]) for (let i = 0; i < 2; i++) d.detectForVideo(dcv, ++stamp * 34);
+}
+const sideVis = (lm, s) => CHAIN.reduce((a, k) => a + lm[SIDES[s][k]].v, 0) / CHAIN.length;
+function trust(lm){ // 0..1.5: visibility, plus a bonus when torso and arms point in a sensible direction
+  if (!lm) return -1;
+  const y = k => (lm[SIDES.left[k]].y + lm[SIDES.right[k]].y)/2;
+  const sensible = y("hip") < y("shoulder") ? y("wrist") > y("shoulder") : true;
+  return Math.max(sideVis(lm,"left"), sideVis(lm,"right")) + (sensible ? .5 : 0);
+}
+function detect(src){
+  let a = runOnce(src, lastFlip), qa = trust(a);
+  if (qa < 1.05){
+    const b = runOnce(src, !lastFlip), qb = trust(b);
+    if (qb > qa + .05){ lastFlip = !lastFlip; a = b; qa = qb; }
+  }
+  return qa < .3 ? null : a;
 }
 
-// ─── MediaPipe ────────────────────────────────────────────────────────────────
-function initPose() {
-  return new Promise(resolve=>{
-    pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}`});
-    pose.setOptions({modelComplexity:2,smoothLandmarks:true,enableSegmentation:false,minDetectionConfidence:.5,minTrackingConfidence:.5});
-    pose.onResults(onResults);
-    pose.initialize().then(resolve);
+/* ───────────────────────── Measuring and scoring ───────────────────────── */
+// All angles use real pixels. Normalised 0..1 coordinates would distort every angle in a portrait video.
+const px = p => ({ x:p.x*W, y:p.y*H });
+function angle(a, b, c){
+  a = px(a); b = px(b); c = px(c);
+  const ux = a.x-b.x, uy = a.y-b.y, vx = c.x-b.x, vy = c.y-b.y, m = Math.hypot(ux,uy)*Math.hypot(vx,vy);
+  return m ? Math.acos(clamp((ux*vx+uy*vy)/m, -1, 1))*180/Math.PI : null;
+}
+function measure(lm, side){
+  const s = SIDES[side], P = k => lm[s[k]], seen = k => P(k).v >= .3, y2 = k => (lm[SIDES.left[k]].y + lm[SIDES.right[k]].y)/2;
+  const m = {};
+  for (const p of PARTS) m[p.key] = p.pts && p.pts.every(seen) ? angle(...p.pts.map(P)) : null;
+  const w = px(P("wrist")), a = px(P("ankle"));
+  m.lean = seen("wrist") && seen("ankle") ? Math.abs(Math.atan2(a.x-w.x, w.y-a.y))*180/Math.PI : null;
+  m.inverted = y2("hip") < y2("shoulder") && y2("shoulder") < y2("wrist");
+  m.up = m.inverted && Math.max(lm[27].y, lm[28].y) < y2("hip") && m.lean != null && m.lean <= 30;
+  return m;
+}
+const partScore = (p, v) => v == null ? null : clamp((v-p.zero)/(p.full-p.zero), 0, 1)*100;
+function addScore(m){
+  m.parts = {}; let sum = 0, weight = 0;
+  for (const p of PARTS){
+    const s = m.inverted ? partScore(p, m[p.key]) : null;
+    m.parts[p.key] = s;
+    if (s != null){ sum += s*p.weight; weight += p.weight; }
+  }
+  m.score = weight >= 60 ? sum/weight : null;
+  return m;
+}
+function pickSide(frames){
+  if (sideChoice !== "auto") return sideChoice;
+  let l = 0, r = 0;
+  for (const f of frames) if (f.lm){ l += sideVis(f.lm,"left"); r += sideVis(f.lm,"right"); }
+  return l >= r ? "left" : "right";
+}
+function compute(live){
+  const side = pickSide(raw), base = raw.map(f => f.lm ? measure(f.lm, side) : null), half = MEDIAN >> 1;
+  const rows = base.map((m, i) => {
+    if (!m) return { t:raw[i].t, lm:null, score:null, parts:{} };
+    const o = { t:raw[i].t, lm:raw[i].lm, inverted:m.inverted, up:m.up };
+    const near = base.slice(Math.max(0, i-(live ? MEDIAN-1 : half)), live ? i+1 : i+half+1).filter(n => n && n.inverted === m.inverted);
+    for (const p of PARTS){
+      const v = near.map(n => n[p.key]).filter(x => x != null);
+      o[p.key] = m[p.key] == null || !v.length ? null : median(v);
+    }
+    return addScore(o);
+  });
+  // Holds: both feet up and lean under 30°. Gaps up to 0.3 s are bridged, holds under 0.5 s are ignored.
+  const holds = []; let cur = null;
+  for (const r of rows) if (r.up){
+    if (cur && r.t - cur.b <= .3 + step) cur.b = r.t; else holds.push(cur = { a:r.t, b:r.t });
+  }
+  const good = holds.filter(h => h.b-h.a >= .5), hold = good.reduce((x, h) => !x || h.b-h.a > x.b-x.a ? h : x, null);
+  const inHold = hold ? rows.filter(r => r.t >= hold.a && r.t <= hold.b && r.score != null) : [];
+  const pool = inHold.length ? inHold : rows.filter(r => r.score != null);
+  data = { side, rows, holds:good, hold, avg: pool.length ? pool.reduce((s, r) => s+r.score, 0)/pool.length : null,
+           best: pool.reduce((x, r) => !x || r.score > x.score ? r : x, null), pool };
+}
+// Row at time t, with landmarks interpolated so the lines move smoothly between measurements
+function rowAt(t){
+  const R = data?.rows; if (!R?.length) return null;
+  let lo = 0, hi = R.length-1;
+  while (lo < hi){ const m = (lo+hi+1) >> 1; if (R[m].t <= t+1e-4) lo = m; else hi = m-1; }
+  const a = R[lo], b = R[lo+1];
+  if (!b || t <= a.t) return a;
+  const f = clamp((t-a.t)/(b.t-a.t), 0, 1), n = f < .5 ? a : b;
+  if (!a.lm || !b.lm || b.t-a.t > step*3) return n;
+  return { ...n, lm:a.lm.map((p, i) => { const q = b.lm[i]; return { x:p.x+(q.x-p.x)*f, y:p.y+(q.y-p.y)*f, v:Math.min(p.v,q.v) }; }) };
+}
+// Rough static torque for a 68 kg person with 0.6 m from wrist to shoulder
+function torques(lm, side){
+  const s = SIDES[side], p = k => px(lm[s[k]]), mid = (a, b) => (p(a).x+p(b).x)/2;
+  const wr = p("wrist"), sh = p("shoulder"), arm = Math.hypot(sh.x-wr.x, sh.y-wr.y);
+  if (arm < 10) return null;
+  const above = [[24,mid("shoulder","hip")],[7,p("ear").x],[8.2,p("hip").x],[14,mid("hip","knee")],[6,mid("knee","ankle")],[2,mid("ankle","toe")]];
+  const all = [...above, [2.2,mid("wrist","elbow")], [4,mid("elbow","shoulder")]];
+  const sum = (list, x0) => list.reduce((a, [m, x]) => a + m*9.81*(x-x0)*.6/arm, 0);
+  return { wrist:sum(all, wr.x), shoulder:sum(above, sh.x) };
+}
+
+/* ───────────────────────── Drawing (screen and export share this) ───────────────────────── */
+function box(c, x, y, w, h, r){ c.beginPath(); c.roundRect ? c.roundRect(x,y,w,h,r) : c.rect(x,y,w,h); }
+function drawOverlay(c, w, h, t, row, { edit = false, boxes = null } = {}){
+  const u = Math.min(w, h)/1080, live = mode === "camera", graphs = mode !== "photo" && data?.rows.length > 1;
+  const list = graphs ? [opts.gScore && "score", opts.gShoulder && "shoulder"].filter(Boolean) : [];
+  const m = 24*u, gh = 190*u, gy = opts.graphPos === "top" ? m : h-gh-m;
+  if (boxes) boxes.length = 0;
+  c.save(); c.lineJoin = c.lineCap = "round";
+  if (row?.lm){
+    const s = SIDES[data.side], P = k => ({ x:row.lm[s[k]].x*w, y:row.lm[s[k]].y*h, v:row.lm[s[k]].v });
+    if (opts.plumb && row.inverted){
+      const x = P("wrist").x;
+      c.setLineDash([16*u, 14*u]); c.lineWidth = 3*u; c.strokeStyle = "rgba(255,255,255,.7)";
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, P("wrist").y); c.stroke(); c.setLineDash([]);
+    }
+    if (opts.lines){
+      for (const [width, color] of [[11*u,"rgba(0,0,0,.45)"],[6*u,"rgba(255,255,255,.95)"]]){
+        c.lineWidth = width; c.strokeStyle = color;
+        for (let i = 1; i < CHAIN.length; i++){
+          const a = P(CHAIN[i-1]), b = P(CHAIN[i]); if (a.v < .3 || b.v < .3) continue;
+          c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke();
+        }
+      }
+      for (const k of CHAIN){
+        const p = P(k); if (p.v < .3 && !edit) continue;
+        c.beginPath(); c.arc(p.x, p.y, (edit ? 18 : 13)*u, 0, 7);
+        c.fillStyle = COL[quality(row.parts[k])]; c.fill();
+        c.lineWidth = 4*u; c.strokeStyle = edit && dragKey === k ? "#000" : "#fff"; c.stroke();
+      }
+    }
+    if (opts.angles){
+      c.font = `500 ${30*u}px 'DM Mono',monospace`; c.textBaseline = "middle"; c.textAlign = "left";
+      for (const p of PARTS) if (p.pts && row[p.key] != null){
+        const q = P(p.key), txt = Math.round(row[p.key])+"°", tw = c.measureText(txt).width+20*u;
+        const x = q.x+34*u+tw > w ? q.x-34*u-tw : q.x+34*u;
+        c.fillStyle = "rgba(14,15,19,.72)"; box(c, x, q.y-22*u, tw, 44*u, 8*u); c.fill();
+        c.fillStyle = COL[quality(row.parts[p.key])]; c.fillText(txt, x+10*u, q.y+2*u);
+      }
+    }
+  }
+  if (opts.score){
+    const y = list.length && opts.graphPos === "top" ? gy+gh+m : m, bw = 210*u, bh = 176*u;
+    c.fillStyle = "rgba(14,15,19,.72)"; box(c, m, y, bw, bh, 12*u); c.fill();
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+    c.fillStyle = COL[quality(row?.score)]; c.font = `400 ${118*u}px 'Bebas Neue',sans-serif`;
+    c.fillText(row?.score == null ? "–" : Math.round(row.score), m+18*u, y+106*u);
+    c.fillStyle = "#fff"; c.font = `500 ${26*u}px 'DM Mono',monospace`;
+    const h0 = mode === "photo" ? null : data?.holds.find(k => t >= k.a-.02 && t <= k.b+.02);
+    c.fillText(h0 ? `hold ${Math.max(0, t-h0.a).toFixed(1)}s` : "score", m+18*u, y+150*u);
+  }
+  const gw = list.length ? (w-m*(list.length+1))/list.length : 0;
+  list.forEach((key, i) => {
+    const x = m+i*(gw+m);
+    drawGraph(c, x, gy, gw, gh, u, key, t, row, live);
+    boxes?.push({ x:x/w, y:gy/h, w:gw/w, h:gh/h, u:16*u/w });
+  });
+  c.restore();
+}
+function graphRange(live, t){ return live ? [Math.max(0, t-20), Math.max(20, t)] : [0, video.duration || data.rows.at(-1).t]; }
+function drawGraph(c, x, y, w, h, u, key, t, row, live){
+  const sc = key === "score", min = sc ? 0 : 120, max = sc ? 100 : 180, target = sc ? null : 175;
+  const [t0, t1] = graphRange(live, t), pad = 16*u, gx = x+pad, gw = w-2*pad, gt = y+58*u, gb = y+h-pad;
+  const X = v => gx+(v-t0)/(t1-t0)*gw, Y = v => gb-(clamp(v,min,max)-min)/(max-min)*(gb-gt);
+  const part = PARTS[0], q = r => quality(sc ? r.score : r.parts.shoulder), val = r => sc ? r.score : r.inverted ? r.shoulder : null;
+  c.save();
+  c.fillStyle = "rgba(14,15,19,.72)"; box(c, x, y, w, h, 12*u); c.fill();
+  c.textBaseline = "alphabetic"; c.fillStyle = "#fff"; c.textAlign = "left"; c.font = `500 ${26*u}px 'DM Mono',monospace`;
+  c.fillText(sc ? "Score" : "Shoulder", gx, y+38*u);
+  const now = row ? val(row) : null;
+  c.textAlign = "right"; c.fillStyle = row && now != null ? COL[q(row)] : "#fff";
+  c.fillText(now == null ? "–" : Math.round(now)+(sc ? "" : "°"), gx+gw, y+38*u);
+  c.beginPath(); c.rect(gx-6*u, gt-6*u, gw+12*u, gb-gt+12*u); c.clip();
+  c.fillStyle = "rgba(255,255,255,.12)";
+  for (const k of data.holds){ const a = Math.max(X(k.a), gx), b = Math.min(X(k.b), gx+gw); if (b > a) c.fillRect(a, gt, b-a, gb-gt); }
+  c.lineWidth = 1.5*u; c.strokeStyle = "rgba(255,255,255,.28)";
+  for (const v of [min, max]){ c.beginPath(); c.moveTo(gx, Y(v)); c.lineTo(gx+gw, Y(v)); c.stroke(); }
+  if (target){ c.setLineDash([8*u,8*u]); c.strokeStyle = "rgba(255,255,255,.6)"; c.beginPath(); c.moveTo(gx,Y(target)); c.lineTo(gx+gw,Y(target)); c.stroke(); c.setLineDash([]); }
+  c.lineWidth = 4.5*u;
+  const R = data.rows;
+  for (let i = 1; i < R.length; i++){
+    const a = R[i-1], b = R[i], va = val(a), vb = val(b);
+    if (va == null || vb == null || b.t < t0 || a.t > t1 || b.t-a.t > .5) continue;
+    c.globalAlpha = b.t <= t+step ? 1 : .38;
+    c.strokeStyle = COL[q(b)]; c.beginPath(); c.moveTo(X(a.t),Y(va)); c.lineTo(X(b.t),Y(vb)); c.stroke();
+  }
+  c.globalAlpha = 1;
+  const xt = clamp(X(t), gx, gx+gw);
+  c.lineWidth = 2.5*u; c.strokeStyle = "#fff"; c.beginPath(); c.moveTo(xt, gt); c.lineTo(xt, gb); c.stroke();
+  if (now != null){ c.fillStyle = "#fff"; c.beginPath(); c.arc(xt, Y(now), 7*u, 0, 7); c.fill(); }
+  c.restore();
+}
+
+/* ───────────────────────── Screen ───────────────────────── */
+function fit(){
+  if (!W) return;
+  const r = $("stage").getBoundingClientRect(), k = Math.min(r.width/W, r.height/H);
+  $("frame").style.width = W*k+"px"; $("frame").style.height = H*k+"px";
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  view.width = Math.round(W*k*dpr); view.height = Math.round(H*k*dpr);
+}
+function currentRow(){ return mode === "video" ? rowAt(video.currentTime) : data?.rows.at(-1) ?? null; }
+function render(){
+  vctx.clearRect(0, 0, view.width, view.height);
+  if (!data) return;
+  const row = currentRow(), t = mode === "video" ? video.currentTime : row?.t ?? 0;
+  drawOverlay(vctx, view.width, view.height, t, row, { edit:mode === "photo", boxes:graphBoxes });
+  renderPanel(row);
+}
+function setNum(el, s){ el.textContent = s == null ? "–" : Math.round(s); el.className = s == null ? "" : quality(s); }
+function renderPanel(row){
+  setNum($("nNow"), row?.score);
+  $("tbody").innerHTML = PARTS.map(p => {
+    const v = row?.[p.key], s = row?.parts[p.key];
+    return `<tr><td>${p.name}</td><td>${v == null ? "–" : Math.round(v)+"°"}</td><td class="${s == null ? "" : quality(s)}">${s == null ? "–" : Math.round(s)}</td><td>${p.weight}%</td></tr>`;
+  }).join("");
+  const tq = row?.lm && row.inverted ? torques(row.lm, data.side) : null, f = v => `${Math.abs(Math.round(v))} Nm ${v >= 0 ? "to the right" : "to the left"}`;
+  $("torque").textContent = tq ? `Estimated load: wrist ${f(tq.wrist)}, shoulder ${f(tq.shoulder)} (68 kg person).` : row?.lm && !row.inverted ? "Not upside down, so there is no score here." : "";
+}
+function renderSummary(){
+  const vid = mode === "video", h = data.hold;
+  setNum($("nAvg"), data.avg);
+  $("lAvg").textContent = h ? "average in hold" : "average";
+  $("nHold").textContent = h ? (h.b-h.a).toFixed(1) : "–";
+  $("nAvg").parentElement.hidden = $("nHold").parentElement.hidden = mode === "photo";
+  $("jumpRow").hidden = !vid; $("bestBtn").disabled = !data.best; $("holdBtn").disabled = !h;
+  $("range").options[1].disabled = !h; if (!h) $("range").value = "all";
+  const lost = PARTS.map(p => {
+    const v = data.pool.filter(r => r.parts[p.key] != null);
+    return { p, n: v.length ? v.reduce((s, r) => s+100-r.parts[p.key], 0)/v.length*p.weight/100 : 0 };
+  }).filter(x => x.n >= .5).sort((a, b) => b.n-a.n).slice(0, 3);
+  $("coach").innerHTML = !data.pool.length ? "<li>No handstand found. Check that your whole body is in view, from the side.</li>"
+    : lost.length ? lost.map(x => `<li>${x.p.tip}<small>${x.p.name}: ${x.n.toFixed(1)} points lost${mode === "photo" ? "" : h ? " on average in the hold" : " on average"}</small></li>`).join("")
+    : "<li>Hardly any points lost. Beautiful line.</li>";
+  document.querySelectorAll("#side button").forEach(b => {
+    b.setAttribute("aria-pressed", b.dataset.side === sideChoice);
+    if (b.dataset.side === "auto") b.textContent = sideChoice === "auto" ? `Auto (${data.side})` : "Auto side";
   });
 }
-
-// ─── UI helpers ───────────────────────────────────────────────────────────────
-function togglePanel(){
-  const p=document.getElementById('sidePanel'),b=document.getElementById('panelToggle');
-  b.textContent=p.classList.toggle('open')?'✕ CLOSE':'☰ INFO';
+function showSections(){
+  const has = !!data;
+  for (const id of ["secScore","secCoach","secTable","secView"]) $(id).hidden = !has;
+  $("secSave").hidden = !has || mode === "camera";
+  $("secEdit").hidden = !has || mode !== "photo";
+  $("videoSave").hidden = $("saveCsv").hidden = mode !== "video";
+  $("fpsField").hidden = mode !== "video";
+  $("secOpen").hidden = !mode;
+  $("transport").hidden = mode !== "video";
+  view.classList.toggle("edit", mode === "photo");
 }
-function setSideToDraw(s){sideToDraw=s;updateSideButtons();if(activeSource==='image')redrawImage();}
-function updateSideButtons(){
-  document.getElementById('leftSideBtn').style.borderColor  = sideToDraw==='left'  ?'var(--accent)':'var(--border)';
-  document.getElementById('rightSideBtn').style.borderColor = sideToDraw==='right' ?'var(--accent)':'var(--border)';
-}
-
-// ─── Drag mode ────────────────────────────────────────────────────────────────
-function toggleDragMode() {
-  dragModeEnabled = !dragModeEnabled;
-  selectedLmIdx = null;
-  isDragging = false;
-  updateDragUI();
-  redrawImage();
-}
-
-function updateDragUI() {
-  const on = dragModeEnabled;
-  // Toolbar buttons
-  const btn1 = document.getElementById('dragToggleBtn');
-  const btn2 = document.getElementById('dragToggleBtn2');
-  if (btn1) { btn1.textContent = on ? '✦ DRAG ON' : '✦ DRAG OFF'; btn1.classList.toggle('active', on); }
-  if (btn2) { btn2.textContent = on ? '✦ DRAG MODE ON' : '✦ DRAG MODE OFF'; btn2.classList.toggle('active', on); }
-  // Canvas cursor
-  poseCanvas.classList.toggle('drag-mode', on && !isDragging);
-  poseCanvas.classList.toggle('dragging', isDragging);
-  // Hint badge
-  document.getElementById('dragHintBadge').style.display = on ? 'block' : 'none';
-  // Drag hint text
-  const hint = document.getElementById('dragHint');
-  if (hint) hint.textContent = on ? 'Click a joint • drag to move • angles update live' : '';
-  // Selected joint info
-  updateSelectedJointInfo();
-}
-
-function updateSelectedJointInfo() {
-  const el = document.getElementById('selectedJointInfo');
-  if (!el) return;
-  if (selectedLmIdx !== null && LM_NAMES[selectedLmIdx]) {
-    const lm = editedLandmarks[selectedLmIdx];
-    el.innerHTML = `<span style="color:var(--accent)">▸ ${LM_NAMES[selectedLmIdx]}</span><br>x: ${lm.x.toFixed(3)}&nbsp; y: ${lm.y.toFixed(3)}`;
-  } else {
-    el.innerHTML = dragModeEnabled ? '<span style="color:var(--warn)">Click a yellow joint to select</span>' : '';
+function refresh(){ if (!raw.length) return; compute(mode === "camera"); renderSummary(); showSections(); render(); }
+function tick(){
+  if (mode !== "video") return;
+  if (!busy){
+    render();
+    if (video.duration) $("seek").value = video.currentTime/video.duration*1000;
+    $("time").textContent = `${fmtT(video.currentTime)} / ${fmtT(video.duration || 0)}`;
   }
+  if (!video.paused && !video.ended) requestAnimationFrame(tick);
 }
+video.addEventListener("play", () => { $("playBtn").textContent = "Pause"; requestAnimationFrame(tick); });
+video.addEventListener("pause", () => { $("playBtn").textContent = "Play"; });
+video.addEventListener("seeked", () => { if (!busy) tick(); });
+window.addEventListener("resize", () => { fit(); if (!busy) render(); });
 
-function resetLandmarks() {
-  if (!originalLandmarks) return;
-  editedLandmarks = originalLandmarks.map(lm => ({...lm}));
-  selectedLmIdx = null;
-  recomputeAndRedraw();
-}
-
-async function reRunPose() {
-  if (!poseReady || !inputImage.src) return;
-  loading.style.display = 'flex'; loadingText.textContent = 'RE-RUNNING POSE...';
-  editedLandmarks = null; originalLandmarks = null; selectedLmIdx = null;
-  await pose.send({image: inputImage});
-  loading.style.display = 'none';
-}
-
-// ─── Hit testing for drag ──────────────────────────────────────────────────────
-function findClosestLandmark(clientX, clientY) {
-  if (!editedLandmarks) return null;
-  const activeDots = sideToDraw === 'left' ? LEFT_DOTS : RIGHT_DOTS;
-  let best = null, bestDist = DRAG_RADIUS_PX * 1.8;
-  for (const idx of DRAGGABLE_INDICES) {
-    if (!activeDots.has(idx)) continue;
-    const lm = editedLandmarks[idx];
-    if (!lm || (lm.visibility ?? 1) < 0.1) continue;
-    const pos = findClosestLandmark_cssPos(idx);
-    const dist = Math.hypot(clientX - pos.cx, clientY - pos.cy);
-    if (dist < bestDist) { bestDist = dist; best = idx; }
-  }
-  return best;
-}
-
-// ─── Canvas pointer events ────────────────────────────────────────────────────
-poseCanvas.addEventListener('pointerdown', e => {
-  if (!dragModeEnabled || activeSource !== 'image') return;
-  const idx = findClosestLandmark(e.clientX, e.clientY);
-  if (idx !== null) {
-    selectedLmIdx = idx;
-    isDragging = true;
-    poseCanvas.setPointerCapture(e.pointerId);
-    poseCanvas.classList.remove('drag-mode');
-    poseCanvas.classList.add('dragging');
-    updateSelectedJointInfo();
-    redrawImage();
-  } else {
-    selectedLmIdx = null;
-    updateSelectedJointInfo();
-    redrawImage();
-  }
-  e.preventDefault();
-});
-
-poseCanvas.addEventListener('pointermove', e => {
-  if (!dragModeEnabled || activeSource !== 'image') return;
-  // Hover highlight (when not dragging)
-  if (!isDragging) {
-    const hoverIdx = findClosestLandmark(e.clientX, e.clientY);
-    poseCanvas.style.cursor = (hoverIdx !== null) ? 'grab' : 'crosshair';
-    return;
-  }
-  // Move selected landmark
-  if (selectedLmIdx === null) return;
-  const { nx, ny } = clientToNorm(e.clientX, e.clientY);
-  const clamped_nx = Math.max(0, Math.min(1, nx));
-  const clamped_ny = Math.max(0, Math.min(1, ny));
-  editedLandmarks[selectedLmIdx] = {
-    ...editedLandmarks[selectedLmIdx],
-    x: clamped_nx,
-    y: clamped_ny,
-    visibility: 1
-  };
-  recomputeAndRedraw();
-  updateSelectedJointInfo();
-  e.preventDefault();
-});
-
-poseCanvas.addEventListener('pointerup', e => {
-  if (!isDragging) return;
-  isDragging = false;
-  poseCanvas.releasePointerCapture(e.pointerId);
-  poseCanvas.classList.remove('dragging');
-  poseCanvas.classList.add('drag-mode');
-  e.preventDefault();
-});
-
-poseCanvas.addEventListener('pointercancel', () => {
-  isDragging = false;
-  poseCanvas.classList.remove('dragging');
-  if (dragModeEnabled) poseCanvas.classList.add('drag-mode');
-});
-
-// ─── File / video loading ─────────────────────────────────────────────────────
-async function loadFile(e){
-  const file=e.target.files[0]; if(!file) return;
-  stopWebcam(); if(objURL){URL.revokeObjectURL(objURL);objURL=null;}
-  loading.style.display='flex'; loadingText.textContent='LOADING MODEL...';
-  pose=null; poseReady=false;
-  await initPose(); poseReady=true;
-  if(file.type.startsWith('image/')) await loadImage(file); else await loadVideo(file);
-}
-
-async function loadImage(file){
-  activeSource='image'; objURL=URL.createObjectURL(file);
-  inputVideo.style.display='none'; inputImage.style.display='block'; inputImage.src=objURL;
-  await new Promise(r=>{inputImage.onload=r;});
-  poseCanvas.width=inputImage.naturalWidth; poseCanvas.height=inputImage.naturalHeight;
-  showVideoContainer(); controls.style.display='none';
-  editToolbar.style.display='flex';
-  document.getElementById('photoEditSection').style.display='block';
-  loading.style.display='none';
-  loading.style.display='flex'; loadingText.textContent='DETECTING POSE...';
-  bestScore=0; hasBeenInverted=false;
-  dragModeEnabled=false; selectedLmIdx=null; isDragging=false;
-  updateDragUI();
-  originalLandmarks=null; editedLandmarks=null;
-  await pose.send({image:inputImage});
-  loading.style.display='none';
-}
-
-async function loadVideo(file){
-  activeSource='video'; objURL=URL.createObjectURL(file);
-  inputImage.style.display='none'; inputVideo.style.display='block';
-  inputVideo.src=objURL; inputVideo.load();
-  await new Promise(r=>{inputVideo.onloadedmetadata=r;});
-  syncCanvas(); showVideoContainer(); controls.style.display='flex';
-  editToolbar.style.display='none';
-  document.getElementById('photoEditSection').style.display='none';
-  loading.style.display='none';
-  bestScore=0; hasBeenInverted=false;
-  document.getElementById('bestBtn').style.display='none';
-  document.getElementById('scoreBest').textContent='—';
-  startVideoLoop();
-  await pose.send({image:inputVideo});
-}
-
-function showVideoContainer(){
-  document.getElementById('uploadZone').style.display='none';
-  document.getElementById('videoContainer').style.display='block';
-}
-function syncCanvas(){
-  if(activeSource==='image'){poseCanvas.width=inputImage.naturalWidth;poseCanvas.height=inputImage.naturalHeight;return;}
-  const src=activeSource==='webcam'?webcamVideo:inputVideo;
-  poseCanvas.width=src.videoWidth||640; poseCanvas.height=src.videoHeight||480;
-}
-
-// ─── Video loop ───────────────────────────────────────────────────────────────
-let lastSend=0;
-function startVideoLoop(){
-  cancelAnimationFrame(animFrame);
-  async function loop(ts){
-    if(activeSource==='video'&&ts-lastSend>66){lastSend=ts;await pose.send({image:inputVideo});}
-    updateSeekBar();
-    animFrame=requestAnimationFrame(loop);
-  }
-  animFrame=requestAnimationFrame(loop);
-}
-function togglePlay(){inputVideo.paused?inputVideo.play():inputVideo.pause();}
-function seek(v){if(inputVideo.duration)inputVideo.currentTime=(v/100)*inputVideo.duration;}
-function jumpToBest(){if(inputVideo.duration)inputVideo.currentTime=bestTime;}
-function updateSeekBar(){
-  if(!inputVideo.duration)return;
-  seekBar.value=(inputVideo.currentTime/inputVideo.duration)*100;
-  timeDisplay.textContent=fmt(inputVideo.currentTime)+' / '+fmt(inputVideo.duration);
-}
-function fmt(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');}
-
-// ─── Webcam ───────────────────────────────────────────────────────────────────
-async function startWebcam(){
-  activeSource='webcam'; showVideoContainer();
-  webcamVideo.style.display='block'; inputVideo.style.display='none'; inputImage.style.display='none';
-  controls.style.display='none'; editToolbar.style.display='none';
-  document.getElementById('photoEditSection').style.display='none';
-  loading.style.display='flex'; loadingText.textContent='LOADING MODEL...';
-  if(!poseReady){await initPose();poseReady=true;}
-  loadingText.textContent='STARTING CAMERA...';
-  webcamCamera=new Camera(webcamVideo,{
-    onFrame:async()=>{syncCanvas();await pose.send({image:webcamVideo});},
-    width:1280,height:720
+/* ───────────────────────── Reading video frames ───────────────────────── */
+function seekTo(t){
+  return new Promise(res => {
+    if (Math.abs(video.currentTime-t) < 1e-4 && video.readyState >= 2) return res();
+    const fin = () => { clearTimeout(id); video.removeEventListener("seeked", fin); res(); };
+    const id = setTimeout(fin, 2500);
+    video.addEventListener("seeked", fin); video.currentTime = t;
   });
-  webcamCamera.start()
-    .then(()=>{loading.style.display='none';})
-    .catch(e=>{loadingText.textContent='CAMERA ERROR: '+e.message;});
 }
-function stopWebcam(){if(webcamCamera){webcamCamera.stop();webcamCamera=null;}webcamVideo.style.display='none';}
-
-// ─── Angle math ───────────────────────────────────────────────────────────────
-function angle3(A,B,C){
-  const ax=A.x-B.x,ay=A.y-B.y,cx=C.x-B.x,cy=C.y-B.y;
-  const dot=ax*cx+ay*cy,mag=Math.sqrt((ax*ax+ay*ay)*(cx*cx+cy*cy));
-  if(!mag)return null;
-  return Math.round(Math.acos(Math.max(-1,Math.min(1,dot/mag)))*180/Math.PI);
-}
-function calcAngles(lm){
-  const ok=(...i)=>i.every(j=>(lm[j].visibility??1)>=VIS);
-  const a={};
-  for(const d of ANGLE_DEFS){
-    const [ar,br,cr]=d.ptsR,[al,bl,cl]=d.ptsL;
-    const vR=ok(ar,br,cr)?angle3(lm[ar],lm[br],lm[cr]):null;
-    const vL=ok(al,bl,cl)?angle3(lm[al],lm[bl],lm[cl]):null;
-    if(vR!==null&&vL!==null)a[d.key]=Math.round((vR+vL)/2);
-    else if(vR!==null)a[d.key]=vR;
-    else if(vL!==null)a[d.key]=vL;
-    else a[d.key]=null;
-  }
-  return a;
-}
-function getQuality(def,val){
-  if(val==null)return 'neutral';
-  const d=Math.abs(val-def.ideal);
-  if(d<=def.tol*.4)return 'good';
-  if(d<=def.tol)   return 'warn';
-  return 'bad';
-}
-function weightedScore(angles){
-  let s=0,u=0;
-  for(const d of ANGLE_DEFS){
-    if(!d.weight)continue;
-    const v=angles[d.key];if(v==null)continue;
-    s+=Math.max(0,100-(Math.abs(v-d.ideal)/d.tol)*100)*d.weight;u+=d.weight;
-  }
-  return u>0?Math.round(s/u):0;
-}
-
-// ─── Torque ───────────────────────────────────────────────────────────────────
-function calcTorques(lm){
-  const W=poseCanvas.width,H=poseCanvas.height;
-  const px=i=>({x:lm[i].x*W,y:lm[i].y*H});
-  const iL=sideToDraw==='left';
-  const wrist=iL?px(15):px(16),elbow=iL?px(13):px(14),shoulder=iL?px(11):px(12);
-  const hip=iL?px(23):px(24),knee=iL?px(25):px(26),ankle=iL?px(27):px(28),foot=iL?px(31):px(32);
-  const side=iL?[15,13,11,23,25,27,31]:[16,14,12,24,26,28,32];
-  if(side.some(i=>(lm[i].visibility??1)<VIS))return null;
-  const segs=[
-    {mass:SEGMENT_MASSES.forearm,  com:{x:(wrist.x+elbow.x)/2,    y:(wrist.y+elbow.y)/2}},
-    {mass:SEGMENT_MASSES.upperArm, com:{x:(elbow.x+shoulder.x)/2, y:(elbow.y+shoulder.y)/2}},
-    {mass:SEGMENT_MASSES.torso,    com:{x:(shoulder.x+hip.x)/2,   y:(shoulder.y+hip.y)/2}},
-    {mass:SEGMENT_MASSES.head,     com:{x:shoulder.x,             y:shoulder.y-(shoulder.y-wrist.y)*.12}},
-    {mass:SEGMENT_MASSES.hips,     com:{x:(hip.x+knee.x)/2,       y:(hip.y+knee.y)/2}},
-    {mass:SEGMENT_MASSES.thigh,    com:{x:(hip.x+knee.x)/2,       y:(hip.y+knee.y)/2}},
-    {mass:SEGMENT_MASSES.shin,     com:{x:(knee.x+ankle.x)/2,     y:(knee.y+ankle.y)/2}},
-    {mass:SEGMENT_MASSES.foot,     com:{x:(ankle.x+foot.x)/2,     y:(ankle.y+foot.y)/2}},
-  ];
-  const armLen=Math.sqrt((shoulder.x-wrist.x)**2+(shoulder.y-wrist.y)**2);
-  const scale=armLen>10?0.6/armLen:.002;
-  let wt=0,st=0;
-  for(const seg of segs){wt+=seg.mass*G*(seg.com.x-wrist.x)*scale;st+=seg.mass*G*(seg.com.x-shoulder.x)*scale;}
-  return{wrist:Math.round(wt),shoulder:Math.round(st)};
-}
-function torqueQuality(v){const a=Math.abs(v);return a<20?'good':a<60?'warn':'bad';}
-
-// ─── Inversion detection ──────────────────────────────────────────────────────
-function detectInversion(lm){
-  const wY=(lm[15].y+lm[16].y)/2,aY=(lm[27].y+lm[28].y)/2,inv=aY<wY;
-  debugInfo.textContent=`wrist_y=${wY.toFixed(2)}  ankle_y=${aY.toFixed(2)}  →  ${inv?'HANDSTAND':'UPRIGHT'}`;
-  return inv;
-}
-
-// ─── Image: recompute angles from edited landmarks & redraw ──────────────────
-function recomputeAndRedraw() {
-  if (!editedLandmarks) return;
-  const lm = editedLandmarks;
-  isInverted = detectInversion(lm);
-  if (isInverted) hasBeenInverted = true;
-  const angles = calcAngles(lm);
-  const score  = isInverted ? weightedScore(angles) : null;
-  const torques= isInverted ? calcTorques(lm) : null;
-  ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
-  // While dragging, suppress the skeleton dot for the moving joint so the old position doesn't ghost
-  const skipDot = (dragModeEnabled && isDragging) ? selectedLmIdx : null;
-  drawSkeleton(lm, sideToDraw, ctx, poseCanvas, skipDot);
-  drawAnglesOnCanvas(lm, angles, ctx, poseCanvas);
-  if (dragModeEnabled) drawDragHandles(lm);
-  renderPanel(angles, score, torques);
-}
-
-function redrawImage() {
-  if (activeSource !== 'image' || !editedLandmarks) return;
-  recomputeAndRedraw();
-}
-
-// ─── Drag handle drawing ─────────────────────────────────────────────────────
-function drawDragHandles(lm) {
-  const W = poseCanvas.width, H = poseCanvas.height;
-  // Only show handles on the active draw side so the other side's dots don't ghost
-  const activeDots = sideToDraw === 'left' ? LEFT_DOTS : RIGHT_DOTS;
-  for (const idx of DRAGGABLE_INDICES) {
-    if (!activeDots.has(idx)) continue;
-    const m = lm[idx];
-    if (!m || (m.visibility ?? 1) < 0.1) continue;
-    const px = m.x * W, py = m.y * H;
-    const isSelected = (idx === selectedLmIdx);
-    // Outer ring
-    ctx.beginPath();
-    ctx.arc(px, py, isSelected ? DRAG_DISPLAY_PX + 5 : DRAG_DISPLAY_PX, 0, Math.PI * 2);
-    ctx.strokeStyle = isSelected ? 'rgba(255,140,0,1)' : 'rgba(255,200,0,0.85)';
-    ctx.lineWidth = isSelected ? 3 : 2;
-    ctx.setLineDash(isSelected ? [] : [4, 2]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // Inner fill
-    ctx.beginPath();
-    ctx.arc(px, py, isSelected ? 5 : 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = isSelected ? 'rgba(255,140,0,1)' : 'rgba(255,220,0,0.8)';
-    ctx.fill();
-    // Label for selected
-    if (isSelected && LM_NAMES[idx]) {
-      ctx.save();
-      ctx.font = 'bold 12px DM Mono,monospace';
-      ctx.textAlign = 'left';
-      const label = LM_NAMES[idx];
-      const tx = px + DRAG_DISPLAY_PX + 7, ty = py + 4;
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      const tw = ctx.measureText(label).width;
-      ctx.fillRect(tx - 2, ty - 12, tw + 6, 16);
-      ctx.fillStyle = '#b06a00';
-      ctx.fillText(label, tx, ty);
-      ctx.restore();
+// Playing decodes every frame once; seeking to each frame decodes from the last keyframe every time.
+// So we play, slow down to what the device can handle, and seek back only when a needed frame was skipped.
+// handle(t) returns the next time needed (or a promise of it, or Infinity to stop).
+async function pump({ start, end, tol, maxLag, gap, handle }){
+  let need = start, cost = 0, n = 0, cap = 4;
+  const timed = async t => { const c0 = performance.now(); let r = handle(t); if (r instanceof Promise) r = await r;
+    const d = (performance.now()-c0)/1000; n++; if (n === 2) cost = d; else if (n > 2) cost = .9*cost+.1*d; return r; };
+  const rate = () => n < 3 ? .5 : clamp(gap/(1.4*cost+.002), .1, cap);
+  const muted = video.muted; video.muted = true;
+  const visible = () => { if (document.hidden) video.pause(); };
+  document.addEventListener("visibilitychange", visible);
+  try {
+    while (need < end && !stopReq){
+      await seekTo(Math.min(need, video.duration-.001));
+      const before = need; need = await timed(video.currentTime);
+      if (need <= before) need = before+gap;
+      if (!(need < end) || stopReq) break;
+      if (!video.requestVideoFrameCallback) continue;     // older browsers: seek every time
+      while (document.hidden && !stopReq) await sleep(200);
+      const behind = await new Promise((resolve, reject) => {
+        let over = false;
+        const done = v => { if (over) return; over = true; clearInterval(id); video.pause(); video.removeEventListener("ended", ended); resolve(v); };
+        const ended = () => { need = Infinity; done(false); };
+        let seen = performance.now();
+        const id = setInterval(() => { if (stopReq || document.hidden || performance.now()-seen > 4000) done(false); }, 150);
+        const cb = async (_, meta) => {
+          if (over) return; seen = performance.now();
+          const t = meta.mediaTime;
+          if (t > need+maxLag) return done(true);
+          if (t >= need-tol){
+            try { need = await timed(t); } catch (e){ over = true; clearInterval(id); video.pause(); return reject(e); }
+            if (!(need < end)) return done(false);
+          }
+          video.playbackRate = rate(); video.requestVideoFrameCallback(cb);
+        };
+        video.addEventListener("ended", ended); video.requestVideoFrameCallback(cb);
+        video.playbackRate = rate(); video.play().catch(() => done(false));
+      });
+      if (behind) cap = Math.max(.1, cap*.7);
     }
+  } finally {
+    document.removeEventListener("visibilitychange", visible);
+    video.pause(); video.playbackRate = 1; video.muted = muted;
   }
 }
 
-// ─── Pose results ─────────────────────────────────────────────────────────────
-function onResults(results){
-  ctx.clearRect(0,0,poseCanvas.width,poseCanvas.height);
-  if(!results.poseLandmarks){
-    if (activeSource === 'image') { editedLandmarks = null; originalLandmarks = null; }
-    renderPanel(null,null,null); return;
-  }
-  const lm=results.poseLandmarks;
-
-  // For images: store landmarks and enter edit mode
-  if (activeSource === 'image') {
-    originalLandmarks = lm.map(m => ({...m}));
-    editedLandmarks   = lm.map(m => ({...m}));
-    recomputeAndRedraw();
-    return;
-  }
-
-  // Video / webcam
-  isInverted=detectInversion(lm);
-  if(isInverted)hasBeenInverted=true;
-  drawSkeleton(lm,sideToDraw,ctx,poseCanvas);
-  const angles=calcAngles(lm);
-  const score=isInverted?weightedScore(angles):null;
-  const torques=isInverted?calcTorques(lm):null;
-  if(activeSource==='video'&&isInverted&&score!==null&&score>bestScore){
-    bestScore=score;bestTime=inputVideo.currentTime;
-    const el=document.getElementById('scoreBest');el.textContent=bestScore;colorScore(el,bestScore);
-    document.getElementById('bestBtn').style.display='inline-block';
-  }
-  drawAnglesOnCanvas(lm,angles,ctx,poseCanvas);
-  renderPanel(angles,score,torques);
+/* ───────────────────────── Opening files ───────────────────────── */
+function reset(){
+  jobId++; stopCamera(); video.pause(); showError("");
+  if (objURL) URL.revokeObjectURL(objURL);
+  objURL = null; raw = []; data = null; originalLm = null; savedFile = null; graphBoxes = []; $("saved").hidden = true;
+  vctx.clearRect(0,0,view.width,view.height);
 }
-
-// ─── Skeleton draw ────────────────────────────────────────────────────────────
-const CONNECTIONS_LEFT  =[[11,13],[13,15],[11,23],[23,25],[25,27],[27,31]];
-const CONNECTIONS_RIGHT =[[12,14],[14,16],[12,24],[24,26],[26,28],[28,32]];
-const LEFT_DOTS  =new Set([11,13,15,23,25,27,31]);
-const RIGHT_DOTS =new Set([12,14,16,24,26,28,32]);
-
-function lmPx(lm,i,canvas){return{x:lm[i].x*canvas.width,y:lm[i].y*canvas.height};}
-
-function drawSkeleton(lm,side,c,canvas,skipDotIdx=null){
-  c.lineWidth=2.5;c.lineCap='round';c.setLineDash([]);
-  const drawDots=(set,stroke)=>{
-    for(const i of set){
-      if(i===skipDotIdx)continue; // hidden — replaced by drag handle
-      if((lm[i].visibility??1)<.3)continue;
-      const p=lmPx(lm,i,canvas);
-      c.beginPath();c.arc(p.x,p.y,6,0,Math.PI*2);
-      c.fillStyle='#fff';c.strokeStyle=stroke;c.lineWidth=2;c.fill();c.stroke();
+async function openFile(f){
+  if (!f || busy) return;
+  reset(); fileObj = f; fileName = f.name.replace(/\.[^.]+$/, "") || "handstand"; objURL = URL.createObjectURL(f);
+  const isImg = f.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(f.name);
+  $("drop").hidden = true; $("frame").hidden = false; video.hidden = isImg; photo.hidden = !isImg;
+  try {
+    if (isImg){
+      mode = "photo"; photo.src = objURL;
+      await photo.decode().catch(() => { throw new Error("This photo format can't be opened here. Try JPG or PNG."); });
+      W = photo.naturalWidth; H = photo.naturalHeight; fit(); showSections();
+      await analysePhoto();
+    } else {
+      mode = "video"; video.classList.remove("mirror"); video.srcObject = null; video.muted = false; video.src = objURL;
+      await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error("This video can't be played in this browser. Try an MP4 (H.264) file.")); });
+      video.onerror = null;
+      if (!isFinite(video.duration)){ await seekTo(1e7); await sleep(100); await seekTo(0); }
+      W = video.videoWidth; H = video.videoHeight;
+      if (!W || !isFinite(video.duration)) throw new Error("No picture found in this file.");
+      fit(); showSections(); await analyseVideo();
     }
-  };
-  const drawConns=(conns,color)=>{
-    c.strokeStyle=color;c.lineWidth=2.5;
-    for(const[a,b]of conns){
-      if((lm[a].visibility??1)<.3||(lm[b].visibility??1)<.3)continue;
-      const pa=lmPx(lm,a,canvas),pb=lmPx(lm,b,canvas);
-      c.beginPath();c.moveTo(pa.x,pa.y);c.lineTo(pb.x,pb.y);c.stroke();
-    }
-  };
-  if(side==='left'){drawConns(CONNECTIONS_LEFT,'rgba(26,26,255,0.65)');drawDots(LEFT_DOTS,'rgba(0,26,26,0.8)');}
-  else             {drawConns(CONNECTIONS_RIGHT,'rgba(255,26,26,0.65)');drawDots(RIGHT_DOTS,'rgba(26,0,26,0.8)');}
+  } catch (e){ console.warn(e); showError(e.message || String(e)); setBusy(null); lock(false); showSections(); }
+}
+async function analysePhoto(){
+  lock(true); $("cancelBtn").hidden = true;
+  try {
+    await loadDetectors(); setBusy("Finding your joints", null, ""); await sleep(30);
+    forget(); let lm = null;
+    for (let i = 0; i < 3; i++) lm = detect(photo) || lm;
+    if (!lm) throw new Error("No person found in this photo. Your whole body must be in view.");
+    originalLm = lm.map(p => ({ ...p })); raw = [{ t:0, lm }];
+  } finally { setBusy(null); lock(false); $("cancelBtn").hidden = false; }
+  refresh(); fit(); render();
+}
+async function analyseVideo(){
+  lock(true); stopReq = false; raw = []; data = null; keepAwake(true);
+  try {
+    await loadDetectors();
+    step = 1/+$("fps").value; forget();
+    const dur = video.duration, c0 = performance.now();
+    await pump({ start:0, end:dur, tol:Math.min(step/2,.02), maxLag:step*.9, gap:step, handle:t => {
+      if (raw.length && t <= raw.at(-1).t) return raw.at(-1).t+step;
+      const lm = detect(video); raw.push({ t, lm });
+      if (raw.length % 3 === 1){
+        compute(true); vctx.clearRect(0,0,view.width,view.height);
+        drawOverlay(vctx, view.width, view.height, t, data.rows.at(-1));
+        const el = (performance.now()-c0)/1000, left = t > .5 ? el*(dur-t)/t : null;
+        setBusy("Analysing your video", t/dur, `${fmtT(t)} of ${fmtT(dur)}${left == null ? "" : `, about ${Math.ceil(left)} s left`}`);
+      }
+      return (Math.floor((t+Math.min(step/2,.02))/step)+1)*step;
+    }});
+    if (!raw.some(f => f.lm)) throw new Error("No person found in this video. Your whole body must be in view.");
+    compute(false);
+    if (stopReq) showError("Analysis stopped early. The results cover only the first part.");
+  } finally { setBusy(null); lock(false); keepAwake(false); }
+  renderSummary(); showSections(); fit();
+  await seekTo(data.best ? data.best.t : 0); tick();
 }
 
-function drawAnglesOnCanvas(lm,angles,c,canvas){
-  c.textAlign='center';c.font='bold 14px DM Mono,monospace';
-  for(const def of ANGLE_DEFS){
-    const val=angles[def.key];if(val==null)continue;
-    const q=getQuality(def,val),p=lmPx(lm,def.labelLm,canvas);
-    if(whiteLabels){
-      c.shadowColor='rgba(0,0,0,.75)';c.shadowBlur=4;c.shadowOffsetX=1;c.shadowOffsetY=1;
-      c.fillStyle='#fff';c.fillText(val+'°',p.x,p.y-13);
-      c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetX=0;c.shadowOffsetY=0;
-    }else{
-      const col=q==='good'?'#2d7a3a':q==='warn'?'#b06a00':'#c0392b';
-      c.fillStyle='rgba(255,255,255,.85)';c.fillText(val+'°',p.x+1,p.y-12);
-      c.fillStyle=col;c.fillText(val+'°',p.x,p.y-13);
-    }
+/* ───────────────────────── Camera ───────────────────────── */
+async function startCamera(){
+  if (busy) return;
+  reset(); const job = jobId; mode = "camera"; step = 1/15;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser gives no access to the camera.");
+    $("drop").hidden = true; $("frame").hidden = false; photo.hidden = true; video.hidden = false;
+    lock(true); $("cancelBtn").hidden = true; setBusy("Starting camera", null, "");
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ ideal:1280 }, height:{ ideal:720 }, facingMode:"user" } });
+    camStream = stream; video.removeAttribute("src"); video.srcObject = stream; video.muted = true; video.classList.add("mirror"); await video.play();
+    await loadDetectors(); setBusy(null); lock(false); $("cancelBtn").hidden = false; showSections(); keepAwake(true);
+    const t0 = performance.now(); let last = -1;
+    const loop = () => {
+      if (job !== jobId || mode !== "camera") return;
+      const t = (performance.now()-t0)/1000;
+      if (t-last >= .06 && video.videoWidth){
+        last = t;
+        if (W !== video.videoWidth || H !== video.videoHeight || !view.width){ W = video.videoWidth; H = video.videoHeight; fit(); }
+        const lm = detect(video)?.map(p => ({ ...p, x:1-p.x })) ?? null;
+        raw.push({ t, lm }); if (raw.length > 1800) raw.splice(0, 300);
+        compute(true); renderSummary(); if ($("secScore").hidden) showSections(); render();
+      }
+      requestAnimationFrame(loop);
+    };
+    W = 0; loop();
+  } catch (e){
+    stopCamera(); mode = null; setBusy(null); lock(false); $("cancelBtn").hidden = false; $("frame").hidden = true; $("drop").hidden = false; showSections();
+    showError(e.name === "NotAllowedError" ? "Camera access was refused. Allow it in your browser settings and try again." : e.message || String(e));
   }
 }
+function stopCamera(){ camStream?.getTracks().forEach(t => t.stop()); if (camStream){ video.srcObject = null; keepAwake(false); } camStream = null; }
 
-// ─── Panel rendering ──────────────────────────────────────────────────────────
-function colorScore(el,s){el.className='score-num'+(s>=75?'':s>=50?' warn':' bad');}
-
-function renderPanel(angles,score,torques){
-  const pill=document.getElementById('orientPill'),oTxt=document.getElementById('orientText');
-  const overlay=document.getElementById('angleOverlay'),torqueOverlay=document.getElementById('torqueOverlay');
-  if(!angles){
-    pill.className='orient-pill';oTxt.textContent='NO POSE DETECTED';
-    banner.style.display='none';overlay.style.display='none';torqueOverlay.style.display='none';
-    document.getElementById('feedbackList').innerHTML='<div class="empty-state">No data yet</div>';
-    document.getElementById('scoreNow').textContent='—';document.getElementById('scoreBar').style.width='0%';return;
+/* ───────────────────────── Dragging joints and tapping graphs ───────────────────────── */
+const at = e => { const r = view.getBoundingClientRect(); return { x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height, r }; };
+view.addEventListener("pointerdown", e => {
+  if (busy || !data) return;
+  const p = at(e);
+  if (mode === "photo"){
+    const lm = raw[0].lm, s = SIDES[data.side]; let best = 30;
+    for (const k of CHAIN){ const q = lm[s[k]], d = Math.hypot((q.x-p.x)*p.r.width, (q.y-p.y)*p.r.height); if (d < best){ best = d; dragKey = k; } }
+    if (dragKey){ view.setPointerCapture(e.pointerId); e.preventDefault(); render(); }
+  } else if (mode === "video"){
+    const g = graphBoxes.find(b => p.x >= b.x && p.x <= b.x+b.w && p.y >= b.y && p.y <= b.y+b.h);
+    if (g) video.currentTime = clamp((p.x-g.x-g.u)/(g.w-2*g.u), 0, 1)*video.duration; else $("playBtn").click();
   }
-  pill.className='orient-pill'+(isInverted?' inverted':'');
-  oTxt.textContent=isInverted?'INVERTED · HANDSTAND ✓':'UPRIGHT · NOT SCORED';
-  banner.style.display=(hasBeenInverted&&!isInverted)?'block':'none';
-  const nowEl=document.getElementById('scoreNow'),bar=document.getElementById('scoreBar');
-  if(score!==null){nowEl.textContent=score;colorScore(nowEl,score);bar.style.width=score+'%';}
-  else{nowEl.textContent='—';bar.style.width='0%';}
-  const hasAny=ANGLE_DEFS.some(d=>angles[d.key]!==null);
-  overlay.style.display=hasAny?'flex':'none';overlay.innerHTML='';
-  const feedback=[];
-  for(const def of ANGLE_DEFS){
-    const val=angles[def.key],q=getQuality(def,val);
-    if(val!==null){
-      const row=document.createElement('div');row.className=`ov-row ${q}`;
-      row.innerHTML=`<span class="ov-label">${def.label}</span><span class="ov-val ${q}">${val}°</span>`;
-      overlay.appendChild(row);
+});
+view.addEventListener("pointermove", e => {
+  if (!dragKey) return;
+  const p = at(e); sideChoice = data.side;   // keep the side fixed while editing
+  Object.assign(raw[0].lm[SIDES[data.side][dragKey]], { x:clamp(p.x,0,1), y:clamp(p.y,0,1), v:1 });
+  refresh();
+});
+for (const ev of ["pointerup","pointercancel"]) view.addEventListener(ev, () => { if (dragKey){ dragKey = null; render(); } });
+
+/* ───────────────────────── Saving ───────────────────────── */
+function download(file){
+  const a = document.createElement("a"), u = URL.createObjectURL(file);
+  a.href = u; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+function deliver(blob, name){
+  savedFile = new File([blob], name, { type:blob.type }); download(savedFile);
+  $("saved").hidden = false; $("savedTxt").textContent = `Saved ${name} (${(blob.size/1048576).toFixed(1)} MB).`;
+  let can = false; try { can = !!navigator.canShare?.({ files:[savedFile] }); } catch {}
+  $("share").hidden = !can;
+}
+function exportSize(){ const k = Math.min(1, MAX_EXPORT/Math.max(W,H)); return [Math.round(W*k/2)*2, Math.round(H*k/2)*2]; }
+async function videoConfig(width, height){
+  if (!window.VideoEncoder) return null;
+  const list = [...["avc1.640033","avc1.640032","avc1.640028","avc1.4d0028","avc1.42003e","avc1.42001f"].map(k => ["avc",k]), ["vp9","vp09.00.41.08"], ["vp9","vp09.00.31.08"]];
+  for (const [mux, codec] of list){
+    const cfg = { codec, width, height, bitrate:9e6, framerate:EXPORT_FPS, ...(mux === "avc" ? { avc:{ format:"avc" } } : {}) };
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { mux, cfg }; } catch {}
+  }
+  return null;
+}
+async function readAudio(a, b){
+  if (!$("sound").checked || !window.AudioEncoder || fileObj.size > 400e6) return null;
+  try {
+    const ac = new OfflineAudioContext(2, 48000, 48000), buf = await ac.decodeAudioData(await fileObj.arrayBuffer());
+    const from = Math.floor(a*buf.sampleRate), to = Math.min(buf.length, Math.ceil(b*buf.sampleRate)), ch = Math.min(2, buf.numberOfChannels);
+    if (to <= from) return null;
+    for (const [mux, codec] of [["aac","mp4a.40.2"],["opus","opus"]]){
+      const cfg = { codec, sampleRate:buf.sampleRate, numberOfChannels:ch, bitrate:128000 };
+      try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return { mux, cfg, buf, from, to, ch }; } catch {}
     }
-    if(isInverted&&val!==null&&q!=='good'&&def.coach[q])feedback.push({text:def.coach[q],cls:q});
+  } catch { /* no sound track, or a format the browser can't decode */ }
+  return null;
+}
+async function encodeAudio(au, muxer){
+  let err = null;
+  const enc = new AudioEncoder({ output:(k, m) => muxer.addAudioChunk(k, m), error:e => err = e });
+  enc.configure(au.cfg);
+  const N = 4800, sr = au.buf.sampleRate;
+  for (let i = au.from; i < au.to && !err && !stopReq; i += N){
+    const n = Math.min(N, au.to-i), d = new Float32Array(n*au.ch);
+    for (let c = 0; c < au.ch; c++) d.set(au.buf.getChannelData(c).subarray(i, i+n), c*n);
+    const ad = new AudioData({ format:"f32-planar", sampleRate:sr, numberOfFrames:n, numberOfChannels:au.ch, timestamp:Math.round((i-au.from)/sr*1e6), data:d });
+    enc.encode(ad); ad.close();
+    while (enc.encodeQueueSize > 20 && !err) await sleep(4);
   }
-  if(torques&&isInverted){
-    const ab=overlay.getBoundingClientRect().bottom,vt=overlay.parentElement.getBoundingClientRect().top;
-    torqueOverlay.style.display='flex';torqueOverlay.style.top=(ab-vt+8)+'px';
-    const sign=v=>v>=0?'+':'';
-    const wq=torqueQuality(torques.wrist),sq=torqueQuality(torques.shoulder);
-    torqueOverlay.innerHTML=`<div class="ov-divider"></div>
-      <div class="ov-row torque-row ${wq}"><span class="ov-label">Wrist τ</span><span class="ov-val ${wq}">${sign(torques.wrist)}${torques.wrist}<small style="font-size:.55rem;opacity:.7"> Nm</small></span></div>
-      <div class="ov-row torque-row ${sq}"><span class="ov-label">Shoulder τ</span><span class="ov-val ${sq}">${sign(torques.shoulder)}${torques.shoulder}<small style="font-size:.55rem;opacity:.7"> Nm</small></span></div>`;
-  }else{torqueOverlay.style.display='none';}
-  const fl=document.getElementById('feedbackList');
-  if(!isInverted)fl.innerHTML='<div class="feedback-item warn">Get inverted to receive coaching</div>';
-  else if(!feedback.length)fl.innerHTML='<div class="feedback-item good">✓ Perfect alignment — hold it!</div>';
-  else fl.innerHTML=feedback.map(f=>`<div class="feedback-item ${f.cls}">${f.text}</div>`).join('');
+  if (err) throw err;
+  await enc.flush(); enc.close();
+}
+async function saveVideo(){
+  if (busy || !data) return;
+  const back = video.currentTime; showError(""); video.pause(); lock(true); stopReq = false; keepAwake(true); $("saved").hidden = true;
+  const onlyHold = $("range").value === "hold" && data.hold;
+  const a = onlyHold ? Math.max(0, data.hold.a-.5) : 0, b = onlyHold ? Math.min(video.duration, data.hold.b+.5) : video.duration;
+  try {
+    setBusy("Saving video", 0, "Preparing"); await document.fonts.ready;
+    const [w, h] = exportSize(), pick = await videoConfig(w, h);
+    const blob = pick ? await exportMp4(pick, w, h, a, b) : await exportRealtime(w, h, a, b);
+    if (blob) deliver(blob, `${fileName}_analysed.${blob.type.includes("mp4") ? "mp4" : "webm"}`);
+  } catch (e){ console.warn(e); showError("Saving failed: "+(e.message || e)); }
+  finally { setBusy(null); lock(false); renderSummary(); keepAwake(false); await seekTo(back); tick(); }
+}
+function exportCanvas(w, h){
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const c = cv.getContext("2d", { alpha:false });
+  return { cv, draw:t => { c.drawImage(video, 0, 0, w, h); drawOverlay(c, w, h, t, rowAt(t)); } };
+}
+async function exportMp4({ mux, cfg }, w, h, a, b){
+  const { Muxer, ArrayBufferTarget } = await import(MUXER);
+  const { cv, draw } = exportCanvas(w, h), au = await readAudio(a, b);
+  const muxer = new Muxer({ target:new ArrayBufferTarget(), fastStart:"in-memory", firstTimestampBehavior:"offset",
+    video:{ codec:mux, width:w, height:h }, ...(au ? { audio:{ codec:au.mux, numberOfChannels:au.ch, sampleRate:au.cfg.sampleRate } } : {}) });
+  let err = null, last = -1, key = -9, n = 0;
+  const enc = new VideoEncoder({ output:(k, m) => muxer.addVideoChunk(k, m), error:e => err = e });
+  enc.configure(cfg);
+  const gap = 1/EXPORT_FPS, c0 = performance.now();
+  await pump({ start:a, end:b, tol:.004, maxLag:.02, gap, handle:async t => {
+    if (err) throw err;
+    if (t <= last) return last+gap;
+    draw(t);
+    const isKey = t-key >= 2; if (isKey) key = t;
+    const f = new VideoFrame(cv, { timestamp:Math.max(0, Math.round((t-a)*1e6)), duration:Math.round(gap*1e6) });
+    enc.encode(f, { keyFrame:isKey }); f.close(); last = t; n++;
+    if (n % 5 === 0){ const p = (t-a)/(b-a), el = (performance.now()-c0)/1000; setBusy("Saving video", p, `${Math.round(p*100)}%${p > .05 ? `, about ${Math.ceil(el*(1-p)/p)} s left` : ""}`); }
+    while (enc.encodeQueueSize > 6 && !err) await sleep(4);
+    return t+gap-.004;
+  }});
+  if (err) throw err;
+  if (stopReq || !n){ enc.close(); return null; }
+  await enc.flush(); enc.close();
+  if (au){ setBusy("Saving video", 1, "Adding sound"); await encodeAudio(au, muxer); }
+  if (stopReq) return null;
+  muxer.finalize();
+  return new Blob([muxer.target.buffer], { type:"video/mp4" });
+}
+async function exportRealtime(w, h, a, b){   // browsers without WebCodecs: record while playing
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error("this browser can't create video files. Try a recent Chrome, Edge or Safari.");
+  const { cv, draw } = exportCanvas(w, h);
+  await seekTo(a); draw(a);
+  const type = ["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const stream = cv.captureStream(EXPORT_FPS), rec = new MediaRecorder(stream, { ...(type ? { mimeType:type } : {}), videoBitsPerSecond:9e6 }), parts = [];
+  rec.ondataavailable = e => e.data.size && parts.push(e.data);
+  const stopped = new Promise(r => rec.onstop = r); rec.start(500);
+  const muted = video.muted; video.muted = true;
+  try {
+    await video.play();
+    while (video.currentTime < b && !video.ended && !stopReq){
+      const t = video.currentTime; draw(t);
+      setBusy("Saving video", (t-a)/(b-a), "Keep this page open. This browser saves without sound.");
+      await new Promise(requestAnimationFrame);
+    }
+  } finally { video.pause(); video.muted = muted; rec.stop(); await stopped; stream.getTracks().forEach(t => t.stop()); }
+  return stopReq ? null : new Blob(parts, { type:(rec.mimeType || type || "video/webm").split(";")[0] });
+}
+async function saveImage(){
+  await document.fonts.ready;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), t = mode === "video" ? video.currentTime : 0;
+  c.drawImage(mode === "photo" ? photo : video, 0, 0, W, H); drawOverlay(c, W, H, t, currentRow());
+  cv.toBlob(b => b ? deliver(b, `${fileName}${mode === "video" ? "_"+t.toFixed(1)+"s" : ""}_analysed.jpg`) : showError("The image could not be saved."), "image/jpeg", .93);
+}
+function saveCsv(){
+  const n = v => v == null ? "" : v.toFixed(1);
+  const lines = [["time_s","in_hold","score",...PARTS.map(p => p.key+"_deg"),...PARTS.map(p => p.key+"_score")].join(",")];
+  for (const r of data.rows) lines.push([r.t.toFixed(3), data.holds.some(h => r.t >= h.a && r.t <= h.b) ? 1 : 0, n(r.score), ...PARTS.map(p => n(r[p.key])), ...PARTS.map(p => n(r.parts[p.key]))].join(","));
+  deliver(new Blob([lines.join("\n")], { type:"text/csv" }), `${fileName}_data.csv`);
 }
 
-// ─── Init ─────────────────────────────────────────────────────────────────────
-updateSideButtons();
+/* ───────────────────────── Controls ───────────────────────── */
+for (const id of ["openBtn","openBtn2"]) $(id).onclick = () => $("file").click();
+for (const id of ["camBtn","camBtn2"]) $(id).onclick = startCamera;
+$("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; openFile(f); };
+$("cancelBtn").onclick = () => { stopReq = true; };
+$("playBtn").onclick = () => { if (busy) return; video.paused ? video.play().catch(() => {}) : video.pause(); };
+$("seek").oninput = e => { video.currentTime = e.target.value/1000*video.duration; };
+$("bestBtn").onclick = () => { video.pause(); video.currentTime = data.best.t; };
+$("holdBtn").onclick = () => { video.pause(); video.currentTime = data.hold.a; };
+$("resetBtn").onclick = () => { raw = [{ t:0, lm:originalLm.map(p => ({ ...p })) }]; refresh(); };
+$("side").onclick = e => { const s = e.target.dataset.side; if (s){ sideChoice = s; refresh(); } };
+document.querySelectorAll("[data-opt]").forEach(i => i.onchange = () => { opts[i.dataset.opt] = i.checked; render(); });
+$("graphPos").onchange = e => { opts.graphPos = e.target.value; render(); };
+$("fps").onchange = () => { if (mode === "video") analyseVideo().catch(e => showError(e.message)); };
+$("saveVideo").onclick = saveVideo; $("saveImage").onclick = saveImage; $("saveCsv").onclick = saveCsv;
+$("again").onclick = () => download(savedFile);
+$("share").onclick = () => navigator.share({ files:[savedFile] }).catch(() => {});
+const stage = $("stage");
+stage.addEventListener("dragover", e => { e.preventDefault(); stage.classList.add("over"); });
+stage.addEventListener("dragleave", () => stage.classList.remove("over"));
+stage.addEventListener("drop", e => { e.preventDefault(); stage.classList.remove("over"); openFile(e.dataTransfer.files[0]); });
+document.addEventListener("keydown", e => {
+  if (mode !== "video" || busy || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (e.key === " "){ e.preventDefault(); $("playBtn").click(); }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight"){ e.preventDefault(); video.pause(); video.currentTime = clamp(video.currentTime+(e.key === "ArrowRight" ? step : -step), 0, video.duration); }
+});
 </script>
 </body>
 </html>
