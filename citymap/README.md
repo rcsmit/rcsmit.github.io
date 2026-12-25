@@ -1,4 +1,4 @@
-<!-- version = "20261222-002456" -->
+<!-- version = "20261225-130435" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -419,7 +419,7 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `favourite` | `null` | `{ field: "favourite", match: "", mark: "💛", title: "Favourite" }`: a mark after the name (in the list, the popup and the map label). `match: ""`: the cell must be TRUE, 1, yes or x (checkbox column). Other values: the cell must contain the `match` text. |
 | `logo` | `''` | An image in the sidebar header, in place of the title. Use `"logo.jpg"` or `{ src, alt, height: 150, round: true, inset: 0, href }`. |
 | `startBounds` | `null` | `[[south, west], [north, east]]`: the map opens on this area, not on all places. The "Show all" button also goes back to this area. A `?layer=` link continues to show all its places. |
-| `edgeHints` | `false` | `true`: the map shows small arrows with a number at its edges (↑ ↗ → … ↖). The arrows show places of the active layers that are outside the view. Click an arrow to zoom out until these places show. |
+| `edgeHints` | `false` | `true`: the map shows small arrows with a number at its edges (↑ ↗ → … ↖). The arrows show places of the active layers that are outside the view. Click an arrow to zoom out until these places show. In `config.js`, the block `_all` sets this to `true` for all maps. |
 | `fields.instagram`, `instagramEmbed` | `instagram_url`, `'desktop'` | Column with the link to the reel or post. The popup shows the reel with `'desktop'`, `'always'` or `'never'`. Telephones always show the link. |
 | `remarksLines` | `0` | More than 0: the place list shows this maximum number of lines of the remarks. Click to show all lines. |
 | `printButton` | `true` | Shows the "Print map" button. |

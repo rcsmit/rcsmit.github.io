@@ -1,4 +1,4 @@
-/* version = "20261225-130000"
+/* version = "20261225-130435"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -30,6 +30,7 @@
   # version : 20261225-122810 - New city block "mallorca" (own sheet CityMap_Mallorca, tabs M_MALLORCA / L_MALLORCA)
   # version : 20261225-124618 - mallorca: commented "home" example (marks a home on the map)
   # version : 20261225-125543 - mallorca: home switched on (Ca na Palova de baix)
+  # version : 20261225-130435 - _all: edgeHints on for every city map (was only chiangmai)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -41,6 +42,7 @@ window.CITYMAP_CITIES = {
       mark: "💛",
       title: "Favourite"
     },
+    edgeHints: true,                            // arrows with a count at the map edges for places outside the view (false in a city block = off)
   },
 
   // ══ rome ═══════════════════════════════════════════════════════════════════
