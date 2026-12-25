@@ -1,4 +1,4 @@
-/* version = "20261225-124618"
+/* version = "20261225-125543"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -29,6 +29,7 @@
   # version : 20261221-234858 - rome, berlin, hamburg, danang, pai, kohphangan, cm_lodging: own street map colours and the "Map style" list
   # version : 20261225-122810 - New city block "mallorca" (own sheet CityMap_Mallorca, tabs M_MALLORCA / L_MALLORCA)
   # version : 20261225-124618 - mallorca: commented "home" example (marks a home on the map)
+  # version : 20261225-125543 - mallorca: home switched on (Ca na Palova de baix)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -659,9 +660,9 @@ window.CITYMAP_CITIES = {
     // ── Map ─────────────────────────────────────────────────────────────────────
     center: [39.7551, 2.9013],                 // [lat, lon] – the church square of Selva (also the start of the km column)
     zoom: 11,
-    // Home on the map: remove the // and fill in the position. icon "" = built-in house pin,
+    // Home on the map (position from Google Places). icon "" = built-in house pin,
     // or a file in the folder /mallorca/: "home.svg" or "home.png". ⚠ Everybody can see this position.
-    // home: { lat: 39.7551, lon: 2.9013, name: "Home", text: "", icon: "", size: 44 },
+    home: { lat: 39.7585675, lon: 2.8897942, name: "Ca na Palova de baix", text: "", icon: "", size: 44 },
     listPosition: "right",
     // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
     sheet: {
