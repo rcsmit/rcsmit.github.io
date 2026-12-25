@@ -1,4 +1,4 @@
-/* version = "20261225-125543"
+/* version = "20261225-130000"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -658,7 +658,7 @@ window.CITYMAP_CITIES = {
     city:"Mallorca",
 
     // ── Map ─────────────────────────────────────────────────────────────────────
-    center: [39.7551, 2.9013],                 // [lat, lon] – the church square of Selva (also the start of the km column)
+    center: [39.7551, 2.9013],                 // [lat, lon] – the church square of Selva (the km column measures from `home`)
     zoom: 11,
     // Home on the map (position from Google Places). icon "" = built-in house pin,
     // or a file in the folder /mallorca/: "home.svg" or "home.png". ⚠ Everybody can see this position.

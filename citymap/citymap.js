@@ -170,8 +170,9 @@
    # version : 20261225-123653 - citymap.css: style for the button "SVG + street map"
    # version : 20261225-124618 - config.home: marks a home on the map with the built-in house pin or an own SVG/PNG. Always visible
    #                             (no layer, no cluster), also on the printed map and in the SVG export
+   # version : 20261225-130000 - The km column measures from the home when a map has one (config.distanceCenter still overrules it)
    ========================================================================= */
-const version = "20261225-124618";
+const version = "20261225-130000";
 
 (function () {
   'use strict';
@@ -266,7 +267,8 @@ const version = "20261225-124618";
                                 // { lat, lon, name: 'Home', text: '', icon: '', size: 44, color: '', anchor: 'bottom', link: true }
                                 // icon '' = built-in house pin (in `color`, default the accent colour); or an image next to the
                                 // page: "home.svg" / "home.png". anchor = the part of the icon on the spot: 'bottom' or 'center'
-    distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
+    distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used;
+                                // null = the home (config.home) if there is one, otherwise `center`
     mapColors: null,            // own colours for the street map = extra basemap "city" (first in the "Map style" list):
                                 // { label, land, water, roads, mainRoads, parks, buildings, rail, borders, labels, waterLabels,
                                 //   motorways, motorwayEdges, mainRoadEdges, paths, forest, residential, airport }; "none" hides a part
@@ -330,6 +332,7 @@ const version = "20261225-124618";
       colDistance: 'km',
       distFromMe: 'Distance from your location (km)',
       distFromCenter: 'Distance from the city centre (km)',
+      distFromHome: 'Distance from {name} (km)',
       colRating: '★',
       colRatingTitle: 'Google rating',
       colReviews: '#',
@@ -1681,10 +1684,11 @@ const version = "20261225-124618";
 
   // ── DISTANCE, RATING, REVIEWS, SORTING ──────────────────────────────────────
   // Distances are measured from the visitor's position once "My location" has found it, otherwise from the
-  // city centre (config.distanceCenter, falling back to config.center).
+  // config.distanceCenter, the home (config.home) or the city centre (config.center): the first one that is set.
   function distanceOrigin() {
     if (myPos) return myPos;
-    const c = Array.isArray(cfg.distanceCenter) && cfg.distanceCenter.length === 2 ? cfg.distanceCenter : cfg.center;
+    const home = distanceHome();
+    const c = hasDistanceCenter() ? cfg.distanceCenter : home ? [home.lat, home.lon] : cfg.center;
     return { lat: Number(c[0]), lon: Number(c[1]) };
   }
   // Great-circle distance (haversine, earth radius 6371 km) — the same formula as the sheet version.
@@ -1847,7 +1851,7 @@ const version = "20261225-124618";
     return '<tr>' +
       (tableCols.id ? sortTh('id', S.colId, S.colIdTitle, true) : '') +
       sortTh('name', S.colName, S.colName, false) +
-      sortTh('dist', S.colDistance, myPos ? S.distFromMe : S.distFromCenter, true) +
+      sortTh('dist', S.colDistance, distanceTitle(), true) +
       (tableCols.rating ? sortTh('rating', S.colRating, S.colRatingTitle, true) : '') +
       (tableCols.reviews ? sortTh('reviews', S.colReviews, S.colReviewsTitle, true) : '') +
       (tableCols.quality ? sortTh('quality', S.colQuality, S.colQualityTitle, true) : '') +
@@ -1871,7 +1875,7 @@ const version = "20261225-124618";
   function poiMetaHtml(r) {
     const parts = [];
     const d = fmtKm(distanceKm(r));
-    if (d) parts.push(`<span title="${escH(myPos ? S.distFromMe : S.distFromCenter)}">${d} km</span>`);
+    if (d) parts.push(`<span title="${escH(distanceTitle())}">${d} km</span>`);
     const v = ratingOf(r);
     if (tableCols.rating && !isNaN(v)) parts.push(`<span title="${escH(withDate(S.colRatingTitle + ' ' + fmtRating(v), r))}">★ ${fmtRating(v)}</span>`);
     const n = reviewsOf(r);
@@ -2012,6 +2016,12 @@ const version = "20261225-124618";
     if (isNaN(lat) || isNaN(lon)) return null;
     const size = Number(cfg.home.size) > 0 ? Number(cfg.home.size) : 44;
     return { lat, lon, size, name: String(cfg.home.name || S.homeName), color: String(cfg.home.color || (cfg.theme && cfg.theme.accent) || '#c0533a') };
+  }
+  function hasDistanceCenter() { return Array.isArray(cfg.distanceCenter) && cfg.distanceCenter.length === 2; }
+  function distanceHome() { return hasDistanceCenter() ? null : homePoint(); }   // the home, when the km column measures from it
+  function distanceTitle() {
+    const home = distanceHome();
+    return myPos ? S.distFromMe : home ? S.distFromHome.replace('{name}', () => home.name) : S.distFromCenter;
   }
   function homePinShapes(color) {
     return `<path d="${HOME_PIN}" fill="${escH(color)}" stroke="#ffffff" stroke-width="2.5"/><path d="${HOME_HOUSE}" fill="#ffffff"/>`;

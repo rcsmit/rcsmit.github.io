@@ -364,7 +364,7 @@ sheet: { proxy: "https://abc123xyz.lambda-url.eu-central-1.on.aws/", dataTab: "M
   The engine cannot read short `maps.app.goo.gl` links.
 - **`address` and `website`:** These columns are not necessary. The marker popup shows them. The bottom table shows the name, the distance and the action icons. The remarks are on a full-width line below the name. If no row has an address, the printed legend does not show the address column.
 - **`Id`:** This column is not necessary. Click a place name (or 📍) in the bottom table to zoom to the marker and open its popup. This operates for all rows with coordinates, also rows without an `Id`. If one or more rows have an `Id`, the table shows a narrow `#` column.
-- **Distance:** The table has a narrow **km** column. The browser calculates the distance (haversine formula). If the visitor used the "My location" button, the distance is from the position of the visitor. If not, the distance is from the city centre (`distanceCenter` or `center`). You do not add a column to the sheet for this.
+- **Distance:** The table has a narrow **km** column. The browser calculates the distance (haversine formula). If the visitor used the "My location" button, the distance is from the position of the visitor. If not, the distance is from `distanceCenter`, the home (`home`) or the city centre (`center`). The engine uses the first one that has a value. You do not add a column to the sheet for this.
 - **`rating` and `reviews`:** These columns are not necessary. You can change their names with `fields.rating` and `fields.reviews`.
   - The engine also knows headers such as `Google rating`, `rating_count`, `Number of reviews` and `Reviews count`. Upper case, lower case, spaces and underscores are the same.
   - The table shows a narrow **★** column and **Rev.** column only if the sheet has data in them.
@@ -438,7 +438,7 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `resetView` | `true` | Shows the "Show all" button below the location button. The button zooms back to the start view (all places of the active layers). `false`: removes the button. |
 | `qr` | `{enabled:false, url:""}` | `enabled:true`: adds a "QR code" button (window with SVG download) and a QR code on the printed map. The QR code contains `url` (or the current page address) and the active `?layer=` selection. |
 | `home` | `null` | Marks a home, guesthouse or hotel on the map. Refer to **Home on the map** below. |
-| `distanceCenter` | `center` | `[lat, lon]`: the point for the km column, if the visitor did not use "My location". |
+| `distanceCenter` | the home, or `center` | `[lat, lon]`: the point for the km column, if the visitor did not use "My location". |
 | `listPosition` | `"bottom"` | `"bottom"`: the place list is below the map. `"right"`: the place list is a third column. Each place shows its name, the 🔍 and 📍 icons and the description on a separate line. Telephones always show the list at the bottom. |
 | `allMapsLink` | `{url:"https://rcsmit.github.io/citymap/", text:"ALL CITYMAPS"}` | Banner link below the QR button and the print button. `url:""`: removes the link. |
 | `svgExport` | `true` | Shows the "⬇ SVG export" button. Refer to **SVG export** below. |
@@ -559,7 +559,7 @@ home: { lat: 39.7551, lon: 2.9013, name: "Home", text: "Ring the bell", icon: "h
 | `anchor` | `"bottom"` | The part of your icon that is on the position: `"bottom"` (pin) or `"center"` (round icon). |
 | `link` | `true` | Shows a Google Maps link in the popup. `false`: no link. |
 
-The start view always includes the home. The SVG export shows the built-in house pin in its own layer, also if you use your own icon.
+The start view always includes the home. The km column measures from the home, unless you set `distanceCenter`. The SVG export shows the built-in house pin in its own layer, also if you use your own icon.
 
 ### SVG export
 
