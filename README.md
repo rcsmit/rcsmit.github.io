@@ -96,6 +96,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [midi2fake](https://rcsmit.github.io/midi2fake) | midi2fake: MIDI or karaoke file to leadsheet with melody, chords and lyrics; repeats removed |
 | [keys2midi](https://rcsmit.github.io/keys2midi) | Play a song on your computer keyboard, download it as MIDI and ABC notation |
 | [yehudastoy](https://rcsmit.github.io/yehudastoy) | Yehuda's Toy: show solfège hand signs to your camera and a choir sings do re mi fa sol la si |
+| [tablepiano](https://rcsmit.github.io/tablepiano) | Table Piano: point your webcam at the table and play piano on the tabletop or a paper keyboard |
 
 ---
 

@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>const version = "20261225-142337";</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Table Piano · play a piano that isn't there</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<meta name="description" content="Point your webcam at the table and play piano on the bare tabletop or on a paper keyboard.">
+<meta name="theme-color" content="#121113">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#121113;--lacquer:#1c1a1d;--line:#39353a;--ivory:#f4efe3;--muted:#b3aaa5;--brass:#d9b36c;--felt:#a3222b;--hit:#ff6a3d}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ivory);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header{text-align:center;padding:18px 0 14px}
+h1{margin:0;font:500 clamp(28px,5vw,40px)/1.1 "Libre Bodoni",Didot,"Bodoni MT",Georgia,serif;color:var(--brass)}
+#stage{position:relative;width:100%;aspect-ratio:4/3;max-height:74vh;margin:0 auto;background:#0a090a;overflow:hidden;border-radius:8px 8px 0 0}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+.corner{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;cursor:grab;touch-action:none}
+.corner::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--brass);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--brass)}
+.corner:active{cursor:grabbing}
+#gate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;background:var(--lacquer)}
+#gate p{margin:0;max-width:44ch;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--lacquer);border-radius:6px;padding:9px 16px;min-height:44px;cursor:pointer}
+.btn:hover{border-color:var(--brass)}
+.btn.main{background:var(--brass);border-color:var(--brass);color:#1a1408;font-weight:650;padding:12px 24px}
+.btn.main:hover{background:#e6c484}
+.btn:disabled{opacity:.6;cursor:wait}
+.felt{height:7px;background:var(--felt)}
+#keys{position:relative;height:clamp(90px,15vw,140px);touch-action:none;user-select:none;-webkit-user-select:none;background:#000;border-radius:0 0 6px 6px;overflow:hidden}
+.k{position:absolute;top:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;font-size:12px;padding-bottom:6px}
+.k.w{height:100%;background:var(--ivory);color:#5b534c;border-right:1px solid #8f877d;border-radius:0 0 5px 5px}
+.k.b{height:62%;background:#171517;border-radius:0 0 4px 4px;z-index:1}
+.k.on{background:var(--hit);color:#2a0d02}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0}
+#msg{flex:1 1 260px;margin:0;color:var(--muted);min-height:1.5em}
+#msg.warn{color:#ffb48f}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px 20px;padding:18px 0;border-top:1px solid var(--line)}
+.set label{display:block;font-size:14px;color:var(--muted)}
+.set select,.set input[type=range]{display:block;width:100%;margin-top:5px}
+.set select{background:var(--lacquer);color:var(--ivory);border:1px solid var(--line);border-radius:6px;padding:9px;min-height:44px}
+.set input[type=range]{accent-color:var(--brass);height:44px}
+.set .chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ivory)}
+.chk input{width:20px;height:20px;accent-color:var(--brass);flex:none}
+.how{border-top:1px solid var(--line);padding:22px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:28px;align-items:center}
+.how h2{font-size:18px;margin:0 0 8px}
+.how ol{margin:0;padding-left:1.3em}.how li{margin:7px 0;max-width:62ch}
+.how svg{width:100%;max-width:340px;height:auto;display:block;margin:auto}
+footer{border-top:1px solid var(--line);padding:14px 0 28px;font-size:13px;color:var(--muted);display:flex;gap:18px;flex-wrap:wrap}
+footer a{color:inherit}
+@media(max-width:700px){.how{grid-template-columns:1fr}}
+#sheet{display:none}
+@page{size:A4 landscape;margin:8mm}
+@media print{
+  body{background:#fff}body>*:not(#sheet){display:none!important}
+  #sheet{display:block}#sheet svg{display:block;width:281mm;height:150mm;break-after:page}#sheet svg:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Table Piano</h1></header>
+<main>
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="view" width="1280" height="960" aria-label="Camera view with the keyboard drawn over your table"></canvas>
+    <div id="corners" hidden>
+      <button class="corner" aria-label="Far left corner, move with arrow keys"></button>
+      <button class="corner" aria-label="Far right corner, move with arrow keys"></button>
+      <button class="corner" aria-label="Near right corner, move with arrow keys"></button>
+      <button class="corner" aria-label="Near left corner, move with arrow keys"></button>
+    </div>
+    <div id="gate">
+      <p>Tilt your webcam down so it sees your hands on the table. Then tap the table to play.</p>
+      <button class="btn main" id="start">Start camera</button>
+      <p id="gateMsg" role="status">The video stays on your device.</p>
+    </div>
+  </div>
+  <div class="felt"></div>
+  <div id="keys" aria-label="Piano keys, click to hear them"></div>
+
+  <div class="bar">
+    <p id="msg" role="status">Click the keys to test the sound.</p>
+    <button class="btn" id="lock" hidden>Lock keyboard</button>
+    <button class="btn" id="stop" hidden>Stop camera</button>
+    <button class="btn" id="print">Print paper keyboard</button>
+  </div>
+
+  <div class="set">
+    <label>Camera stands
+      <select id="side"><option value="front">Opposite me (laptop, monitor)</option><option value="mine">On my side, looking over my hands</option></select></label>
+    <label id="camLabel" hidden>Camera <select id="cam"></select></label>
+    <label>How to play
+      <select id="mode"><option value="tap">Tap the keys</option><option value="reach">Reach onto a key (steadier)</option></select></label>
+    <label id="sensLabel">Tap sensitivity <input type="range" id="sens" min="1" max="10" step="1"></label>
+    <label>Keys
+      <select id="count"><option value="8">1 octave, C to C</option><option value="10">10 white keys, C to E</option><option value="15">2 octaves, C to C</option></select></label>
+    <label>Lowest key
+      <select id="low"><option value="36">C2</option><option value="48">C3</option><option value="60">C4 (middle C)</option><option value="72">C5</option></select></label>
+    <label>Sound
+      <select id="sound"><option value="piano">Grand piano</option><option value="ep">Electric piano</option><option value="organ">Organ</option></select></label>
+    <label>Paper size
+      <select id="pages"><option value="1">1 sheet A4</option><option value="2">2 sheets A4, side by side</option></select></label>
+    <label class="chk"><input type="checkbox" id="thumbs">Thumbs play too</label>
+    <label class="chk"><input type="checkbox" id="ring">Let notes ring</label>
+  </div>
+
+  <section class="how">
+    <svg viewBox="0 0 340 210" role="img" aria-label="Side view: camera above the table, looking down at about 45 degrees at the hand">
+      <path d="M66 60 L250 178 L128 178 Z" fill="#d9b36c" opacity=".16"/>
+      <path d="M10 180H330" stroke="#f4efe3" stroke-width="4"/>
+      <path d="M130 176H246" stroke="#a3222b" stroke-width="5"/>
+      <path d="M52 178V62" stroke="#b3aaa5" stroke-width="4"/>
+      <g transform="rotate(38 58 54)"><rect x="38" y="42" width="36" height="24" rx="5" fill="#d9b36c"/><rect x="72" y="47" width="8" height="14" fill="#d9b36c"/></g>
+      <path d="M330 128 L262 132 Q214 128 196 146 L186 172" fill="none" stroke="#f4efe3" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="#b3aaa5" font-size="14" font-family="system-ui,sans-serif"><text x="92" y="48">camera, about 45°</text><text x="252" y="112">your hand</text><text x="150" y="201">keyboard</text></g>
+    </svg>
+    <div>
+      <h2>Set it up</h2>
+      <ol>
+        <li>Put the camera about 40 to 60 cm away, looking down at an angle. From straight above it cannot see a finger go down; use “Reach onto a key” there.</li>
+        <li>Print the paper keyboard, or draw one with white keys of equal width. An empty table works too.</li>
+        <li>Drag the four round handles to the corners of your keyboard, then lock it. Tape the paper down.</li>
+        <li>Lift a finger clearly and tap. Missed notes: raise the sensitivity. Extra notes: lower it.</li>
+        <li>Use plenty of light. In dim light a webcam slows down and misses fast taps.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<footer><span>Piano samples: Salamander Grand Piano by Alexander Holm (CC BY)</span><a href="https://rcsmit.github.io/legal/" target="_blank" rel="noopener">Legal</a></footer>
+</div>
+<div id="sheet" aria-hidden="true"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const noteName = m => NAMES[m%12] + (Math.floor(m/12)-1);
+
+/* ---------- settings ---------- */
+const DEF = {side:'front',mode:'tap',sens:6,count:'10',low:'60',sound:'piano',pages:'1',thumbs:true,ring:false,cam:'',quads:{}};
+let S = {...DEF};
+try{ S = {...DEF, ...JSON.parse(localStorage.getItem('tablepiano')||'{}')}; }catch(e){}
+const save = () => { try{ localStorage.setItem('tablepiano', JSON.stringify(S)); }catch(e){} };
+// corner order: far left, far right, near right, near left. Player's view, 0..1
+const defaultQuad = () => S.side==='front' ? [[.1,.4],[.9,.4],[.82,.78],[.18,.78]] : [[.18,.35],[.82,.35],[.92,.78],[.08,.78]];
+let quad;
+const loadQuad = () => { quad = (S.quads[S.side] || defaultQuad()).map(p=>[...p]); };
+
+/* ---------- keyboard geometry: u left to right, v far (0) to near (1) ---------- */
+const BLACK_V = .62;
+let keys = [];
+function buildKeys(){
+  keys = []; const n = +S.count; let m = +S.low, w = 0;
+  while(w < n){
+    if([1,3,6,8,10].includes(m%12)) keys.push({m, black:true, u0:(w-.3)/n, u1:(w+.3)/n});
+    else { keys.push({m, black:false, u0:w/n, u1:(w+1)/n}); w++; }
+    m++;
+  }
+}
+function keyAt(u,v){
+  if(v < -.08 || v > 1.15 || u < 0 || u >= 1) return null;
+  if(v < BLACK_V){ const b = keys.find(k=>k.black && u>=k.u0 && u<k.u1); if(b) return b; }
+  return keys.find(k=>!k.black && u>=k.u0 && u<k.u1) || null;
+}
+
+/* ---------- homography ---------- */
+let H, Hi;
+function solveH(q){
+  const src=[[0,0],[1,0],[1,1],[0,1]], A=[];
+  src.forEach(([u,v],i)=>{ const [x,y]=q[i]; A.push([u,v,1,0,0,0,-u*x,-v*x,x],[0,0,0,u,v,1,-u*y,-v*y,y]); });
+  for(let c=0;c<8;c++){
+    let p=c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
+    if(Math.abs(A[p][c])<1e-9) return null;
+    [A[c],A[p]]=[A[p],A[c]];
+    for(let r=0;r<8;r++) if(r!==c){ const f=A[r][c]/A[c][c]; for(let k=c;k<9;k++) A[r][k]-=f*A[c][k]; }
+  }
+  return [...A.map((r,i)=>r[8]/r[i]),1];
+}
+function inv3([a,b,c,d,e,f,g,h,i]){ return [e*i-f*h,c*h-b*i,b*f-c*e,f*g-d*i,a*i-c*g,c*d-a*f,d*h-e*g,b*g-a*h,a*e-b*d]; }
+const apply = (M,x,y) => { const w=M[6]*x+M[7]*y+M[8]; return [(M[0]*x+M[1]*y+M[2])/w,(M[3]*x+M[4]*y+M[5])/w]; };
+const convex = q => { let s=0; for(let i=0;i<4;i++){ const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4]; const z=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]); if(z<.0008) return false; } return true; };
+function updateH(){ H = solveH(quad); Hi = inv3(H); }
+
+/* ---------- sound ---------- */
+const Snd = {
+  ctx:null, buf:{}, loading:false, voices:new Map(),
+  async ensure(){
+    if(!this.ctx){
+      this.ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+      const c = this.ctx.createDynamicsCompressor(); c.threshold.value=-14; c.ratio.value=4;
+      this.out = this.ctx.createGain(); this.out.gain.value=.8; this.out.connect(c).connect(this.ctx.destination);
+    }
+    if(this.ctx.state!=='running') await this.ctx.resume();
+    this.load();
+  },
+  async load(){
+    if(this.loading) return; this.loading = true;
+    const tags = {0:'C',3:'Ds',6:'Fs',9:'A'}, list=[];
+    for(let m=36;m<=99;m+=3) list.push(m);
+    const mid = +S.low + 8; list.sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));
+    await Promise.all(list.map(async m=>{
+      try{
+        const r = await fetch(`https://tonejs.github.io/audio/salamander/${tags[m%12]}${Math.floor(m/12)-1}.mp3`);
+        if(r.ok) this.buf[m] = await this.ctx.decodeAudioData(await r.arrayBuffer());
+      }catch(e){ /* the built-in tone covers missing samples */ }
+    }));
+  },
+  on(id,m,vel){
+    if(!this.ctx) return; this.off(id,true);
+    const c=this.ctx, t=c.currentTime, g=c.createGain(), src=[], f=440*2**((m-69)/12); g.connect(this.out);
+    const osc=(fr,type,gain,dest)=>{ const o=c.createOscillator(),a=c.createGain(); o.type=type;o.frequency.value=fr;a.gain.value=gain;o.connect(a).connect(dest);o.start(t);src.push(o);return a; };
+    let near=null; for(const k in this.buf) if(near===null||Math.abs(k-m)<Math.abs(near-m)) near=+k;
+    let rel=.18;
+    if(S.sound==='piano' && near!==null && Math.abs(near-m)<=4){
+      const b=c.createBufferSource(), lp=c.createBiquadFilter(); b.buffer=this.buf[near]; b.playbackRate.value=2**((m-near)/12);
+      lp.type='lowpass'; lp.frequency.value=1800+vel*vel*14000; b.connect(lp).connect(g); b.start(t); src.push(b);
+      g.gain.value=.3+vel*.9;
+    }else if(S.sound==='organ'){
+      [[1,.13],[2,.08],[3,.04],[4,.03]].forEach(([k,a])=>osc(f*k,'sine',a,g));
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(1,t+.012); rel=.06;
+    }else{
+      const car=c.createOscillator(); car.frequency.value=f; car.connect(g); car.start(t); src.push(car);
+      const mod=osc(f*(S.sound==='ep'?14:2),'sine',f*vel*(S.sound==='ep'?.9:1.4),car.frequency);
+      mod.gain.setTargetAtTime(f*.05,t,S.sound==='ep'?.08:.25);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.15+vel*.3,t+.004); g.gain.setTargetAtTime(0,t+.01,.9);
+    }
+    const v={g,src,rel}; this.voices.set(id,v); src[0].onended=()=>{ if(this.voices.get(id)===v) this.voices.delete(id); g.disconnect(); };
+    if(S.sound!=='organ') src.forEach(o=>o.stop(t+9));
+  },
+  off(id,force){
+    const v=this.voices.get(id); if(!v) return; this.voices.delete(id);
+    const t=this.ctx.currentTime, r=S.ring && S.sound!=='organ' && !force ? .9 : v.rel;
+    v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0,t,r/3+.02);
+    v.src.forEach(o=>o.stop(t+r*3+.1));
+  }
+};
+
+/* ---------- notes: several fingers can hold the same key ---------- */
+const held = new Map(); // source -> midi
+function noteOn(source,m,vel){ noteOff(source); held.set(source,m); Snd.on('n'+m,m,vel); paintKeys(); }
+function noteOff(source){ if(!held.has(source)) return; const m=held.get(source); held.delete(source); if(![...held.values()].includes(m)) Snd.off('n'+m); paintKeys(); }
+function allOff(){ [...held.keys()].forEach(noteOff); }
+let keyEls = new Map();
+function drawKeys(){
+  const box=$('keys'); box.textContent=''; keyEls.clear();
+  keys.forEach(k=>{ const d=document.createElement('div'); d.className='k '+(k.black?'b':'w'); d.dataset.m=k.m;
+    d.style.left=k.u0*100+'%'; d.style.width=(k.u1-k.u0)*100+'%'; if(!k.black) d.textContent=noteName(k.m); box.append(d); keyEls.set(k.m,d); });
+}
+function paintKeys(){ const on=new Set(held.values()); keyEls.forEach((d,m)=>d.classList.toggle('on',on.has(m))); }
+const kbox=$('keys'), mAt = e => { const d=document.elementFromPoint(e.clientX,e.clientY); return d&&d.dataset.m&&kbox.contains(d)?+d.dataset.m:null; };
+const down = new Set();
+kbox.addEventListener('pointerdown',async e=>{ const m=mAt(e); if(m===null) return; e.preventDefault(); down.add(e.pointerId); const first=!Snd.ctx; await Snd.ensure(); if(down.has(e.pointerId)||first){ noteOn('p'+e.pointerId,m,.7); if(!down.has(e.pointerId)) setTimeout(()=>noteOff('p'+e.pointerId),250); } });
+addEventListener('pointermove',e=>{ if(!down.has(e.pointerId)) return; const m=mAt(e), id='p'+e.pointerId; if(m===null) noteOff(id); else if(held.get(id)!==m) noteOn(id,m,.7); });
+for(const t of ['pointerup','pointercancel']) addEventListener(t,e=>{ down.delete(e.pointerId); noteOff('p'+e.pointerId); });
+
+/* ---------- tap detection ----------
+   Distances are in hand sizes, so it works at any camera distance. "Down" is down in the camera
+   picture. Each finger is measured against its own palm, so moving the hand does not play notes. */
+class Strike {
+  constructor(){ this.s=null; this.reset(); this.v=0; }
+  reset(){ this.top=this.s; this.peak=0; }
+  push(s,dt,vth,tth){ // returns {speed,travel} when a fast downward move comes to a stop
+    if(this.s===null){ this.s=this.top=s; return null; }
+    const v=this.v=(s-this.s)/dt; let hit=null;
+    if(v>0) this.peak=Math.max(this.peak,v);
+    const travel=Math.max(s,this.s)-this.top;
+    if(this.peak>vth && travel>tth && v<this.peak*.55) hit={speed:this.peak/vth,travel};
+    this.s=s;
+    if(hit || v<=0) this.reset();
+    return hit;
+  }
+}
+const TIPS=[4,8,12,16,20], FN=['thumb','index finger','middle finger','ring finger','little finger'];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+let handId=0;
+class Hand {
+  constructor(){ this.id=++handId; this.scale=0; this.P=0; this.palm=null; this.lastHit=-1e9; this.t=0;
+    this.palmStrike=new Strike(); this.f=TIPS.map(()=>({st:new Strike(),down:false,at:-1e9,rel:0})); }
+  // lm: 21 points [x,y] in camera pixels, y down. toKey(point) -> key or null. Emits on(finger,key,vel) and off(finger)
+  update(lm,t,o,toKey,on,off){
+    const dt=this.palm?Math.max(.008,(t-this.t)/1000):.033; this.t=t; this.wrist=lm[0]; this.lm=lm;
+    const size=Math.max(dist(lm[0],lm[9]),dist(lm[5],lm[17])*1.25);
+    this.scale=this.scale?this.scale+(size-this.scale)*.12:size;
+    const palm=(lm[0][1]+lm[5][1]+lm[9][1]+lm[17][1])/4;
+    if(this.palm!==null) this.P+=(palm-this.palm)/this.scale;
+    this.palm=palm;
+    const vth=o.vth, tth=o.tth;
+    this.f.forEach((f,i)=>{
+      const tip=lm[TIPS[i]]; f.rel=(tip[1]-palm)/this.scale; const s=f.rel+.15*this.P;
+      if(i===0&&!o.thumbs){ if(f.key){f.key=null;f.down=false;off(i);} return; }
+      if(o.mode==='reach'){
+        const k=toKey(tip); // stay on the current key until the finger is clearly past its edge
+        if(k!==f.key && !(k&&f.key&&o.sticky(tip,f.key))){ if(f.key) off(i); f.key=k; f.down=!!k; if(k) on(i,k,.7); }
+        return;
+      }
+      const q=i===0?.8:1, hit=f.st.push(s,dt,vth*q,tth*q);
+      if(f.down){
+        f.low=Math.max(f.low,s); f.lowP=Math.max(f.lowP,this.P);
+        const lifted=f.low-s>Math.max(tth*.7,f.travel*.4) || (f.viaPalm && f.lowP-this.P>tth*.8);
+        if(lifted){ f.down=false; if(f.key){f.key=null; off(i);} }
+      }else if(hit && t-f.at>90) this.play(i,hit,t,s,toKey,on,false);
+    });
+    if(o.mode!=='tap') return;
+    // Poking with the whole hand: play the finger(s) that stick out
+    const ph=this.palmStrike.push(this.P,dt,vth*1.1,tth*1.4);
+    if(ph && t-this.lastHit>130){
+      const ext=this.f.map((f,i)=>i===0?0:dist(lm[TIPS[i]],lm[0])/this.scale), mx=Math.max(...ext);
+      this.f.forEach((f,i)=>{ if(i && !f.down && ext[i]>mx-.08) this.play(i,ph,t,f.rel+.15*this.P,toKey,on,true); });
+    }
+  }
+  play(i,hit,t,s,toKey,on,viaPalm){
+    const f=this.f[i], k=toKey(this.lm[TIPS[i]]); if(!k) return;
+    f.down=true; f.at=this.lastHit=t; f.low=s; f.lowP=this.P; f.travel=hit.travel; f.viaPalm=viaPalm; f.key=k;
+    on(i,k,Math.min(1,.4+.2*(hit.speed-1)));
+  }
+  drop(off){ this.f.forEach((f,i)=>{ if(f.key){ f.key=null; off(i); } f.down=false; }); }
+}
+
+/* ---------- camera ---------- */
+const video=$('video'), canvas=$('view'), g=canvas.getContext('2d');
+let landmarker=null, stream=null, running=false, locked=false, hands=[], ripples=[], fps=30, lastFrame=0, starting=false;
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+async function loadModel(){
+  if(landmarker) return;
+  const vision=await import(MP+'/vision_bundle.mjs'), files=await vision.FilesetResolver.forVisionTasks(MP+'/wasm');
+  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
+    runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+  try{ landmarker=await vision.HandLandmarker.createFromOptions(files,opt('GPU')); }
+  catch(e){ landmarker=await vision.HandLandmarker.createFromOptions(files,opt('CPU')); }
+}
+const say=(t,warn)=>{ $('msg').textContent=t; $('msg').classList.toggle('warn',!!warn); };
+async function openCam(){
+  if(!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(),{name:'NoCam'});
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  const base={width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}};
+  const get=v=>navigator.mediaDevices.getUserMedia({audio:false,video:{...base,...v}});
+  try{ stream=await get(S.cam?{deviceId:{exact:S.cam}}:{facingMode:'user'}); }
+  catch(e){ if(!S.cam||e.name==='NotAllowedError') throw e; S.cam=''; stream=await get({}); }
+  video.srcObject=stream; await video.play();
+  const track=stream.getVideoTracks()[0];
+  track.addEventListener('ended',()=>{ if(running) stopCam('The camera was disconnected. Start it again when it is back.'); });
+  const a=video.videoWidth/video.videoHeight;
+  $('stage').style.aspectRatio=a; $('stage').style.maxWidth=`calc(74vh * ${a})`;
+  canvas.width=1280; canvas.height=Math.round(1280/a);
+  const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  $('cam').textContent=''; cams.forEach((d,i)=>$('cam').add(new Option(d.label||'Camera '+(i+1),d.deviceId)));
+  $('cam').value=track.getSettings().deviceId||''; $('camLabel').hidden=cams.length<2;
+}
+const camError=e=>({NotAllowedError:'Camera access is blocked. Allow it in the address bar of your browser, then try again.',NotFoundError:'No camera found. Connect one and try again.',
+  NotReadableError:'Another program is using the camera. Close it and try again.',NoCam:'This browser gives no camera access here. Open the page over https.'}[e.name]
+  || 'The camera or hand tracker did not start. Check your internet connection and try again.');
+async function start(){
+  if(starting) return; starting=true; $('start').disabled=true;
+  try{
+    await Snd.ensure(); $('gateMsg').textContent='Waiting for the camera…'; await openCam();
+    $('gateMsg').textContent='Loading the hand tracker, about 15 MB the first time…'; await loadModel();
+    running=true; lastFrame=0; $('gate').hidden=true; $('stop').hidden=$('lock').hidden=false; setLocked(false);
+    say('Drag the four corners onto your keyboard, then lock it.'); nextFrame();
+  }catch(e){ console.warn(e); if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; $('gateMsg').textContent=camError(e); }
+  finally{ starting=false; $('start').disabled=false; }
+}
+function stopCam(text){
+  running=false; if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; video.srcObject=null;
+  dropHands(); $('gate').hidden=false; $('gateMsg').textContent='The video stays on your device.';
+  $('stop').hidden=$('lock').hidden=$('corners').hidden=true; say(text||'Camera stopped. You can still click the keys.');
+}
+const fid=(h,i)=>`h${h.id}f${i}`;
+function dropHands(){ hands.forEach(h=>h.drop(i=>noteOff(fid(h,i)))); hands=[]; }
+function nextFrame(){
+  if(!running) return;
+  if(video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame);
+  else requestAnimationFrame(()=>{ if(running&&video.currentTime===nextFrame.t) return nextFrame(); nextFrame.t=video.currentTime; frame(); });
+}
+let noHandSince=0, lastSay=0;
+function frame(){
+  if(!running) return;
+  try{ if(video.videoWidth) step(performance.now()); }
+  finally{ nextFrame(); }
+}
+function step(now){
+  if(lastFrame && now>lastFrame) fps+=(1000/(now-lastFrame)-fps)*.1;
+  lastFrame=now;
+  const W=video.videoWidth, Ht=video.videoHeight, flip=S.side==='front';
+  const res=landmarker.detectForVideo(video,now), found=res.landmarks.map(l=>l.map(p=>[p.x*W,p.y*Ht]));
+  const toUV=p=>{ const x=p[0]/W,y=p[1]/Ht; return apply(Hi,flip?1-x:x,flip?1-y:y); };
+  const r=(10-S.sens)/9, o={mode:S.mode,thumbs:S.thumbs,vth:.55+r*1.5,tth:.04+r*.09,
+    sticky:(p,k)=>{ const [u,v]=toUV(p), m=.12/+S.count; return u>k.u0-m&&u<k.u1+m&&v>-.08&&v<(k.black?BLACK_V+.06:1.15)&&(k.black||!keys.some(b=>b.black&&v<BLACK_V-.06&&u>b.u0+m*.5&&u<b.u1-m*.5)); }};
+  // keep each hand's identity between frames
+  const pairs=[]; hands.forEach(h=>found.forEach((l,j)=>pairs.push([dist(h.wrist,l[0]),h,j]))); pairs.sort((a,b)=>a[0]-b[0]);
+  const usedH=new Set(), usedJ=new Map();
+  for(const [d,h,j] of pairs) if(d<W*.3&&!usedH.has(h)&&!usedJ.has(j)){ usedH.add(h); usedJ.set(j,h); }
+  found.forEach((l,j)=>{ let h=usedJ.get(j); if(!h){ h=new Hand(); hands.push(h); usedH.add(h); } h.miss=0;
+    h.update(l,now,o,p=>keyAt(...toUV(p)),(i,k,vel)=>{ noteOn(fid(h,i),k.m,vel); ripples.push({x:l[TIPS[i]][0]/W,y:l[TIPS[i]][1]/Ht,t:now}); lastSay=now; say(`${noteName(k.m)}, ${FN[i]}`); },i=>noteOff(fid(h,i)));
+  });
+  hands=hands.filter(h=>{ if(usedH.has(h)) return true; if(++h.miss<6) return true; h.drop(i=>noteOff(fid(h,i))); return false; });
+  if(found.length) noHandSince=now;
+  if(now-lastSay>4000){ lastSay=now-2500;
+    if(fps<17) say(`Only ${Math.round(fps)} pictures per second, so fast taps get lost. Add light or close other programs.`,true);
+    else if(now-noHandSince>3000) say('No hands in view. Hold them over the keyboard.');
+    else if(locked) say(S.mode==='tap'?'Ready. Lift a finger and tap.':'Ready. Reach onto a key to play it.');
+    else say('Drag the four corners onto your keyboard, then lock it.');
+  }
+  draw(now,flip);
+}
+function draw(now,flip){
+  const W=canvas.width,Ht=canvas.height; g.save(); if(flip){ g.translate(W,Ht); g.rotate(Math.PI); } g.drawImage(video,0,0,W,Ht); g.restore();
+  const on=new Set(held.values()), P=(u,v)=>{ const [x,y]=apply(H,u,v); return [x*W,y*Ht]; };
+  const poly=(k,v1)=>{ g.beginPath(); [[k.u0,0],[k.u1,0],[k.u1,v1],[k.u0,v1]].forEach(([u,v],i)=>{ const p=P(Math.max(0,Math.min(1,u)),v); i?g.lineTo(...p):g.moveTo(...p); }); g.closePath(); };
+  g.lineWidth=2.5; g.lineJoin='round'; g.textAlign='center';
+  for(const k of keys) if(!k.black){ poly(k,1); g.fillStyle=on.has(k.m)?'rgba(255,106,61,.7)':'rgba(244,239,227,.2)'; g.fill(); g.strokeStyle='rgba(244,239,227,.95)'; g.stroke(); }
+  for(const k of keys) if(k.black){ poly(k,BLACK_V); g.fillStyle=on.has(k.m)?'rgba(255,106,61,.85)':'rgba(18,17,19,.6)'; g.fill(); g.strokeStyle='rgba(244,239,227,.6)'; g.stroke(); }
+  g.font='600 20px system-ui,sans-serif'; g.lineWidth=5; g.strokeStyle='rgba(18,17,19,.8)'; g.fillStyle='#f4efe3';
+  for(const k of keys) if(!k.black){ const p=P((k.u0+k.u1)/2,.88); g.strokeText(noteName(k.m),...p); g.fillText(noteName(k.m),...p); }
+  const vw=video.videoWidth,vh=video.videoHeight, at=(x,y)=>[(flip?1-x:x)*W,(flip?1-y:y)*Ht];
+  for(const h of hands) if(!h.miss) h.f.forEach((f,i)=>{ if(i===0&&!S.thumbs) return; const p=h.lm[TIPS[i]],[x,y]=at(p[0]/vw,p[1]/vh);
+    g.beginPath(); g.arc(x,y,f.key?15:9,0,7); g.fillStyle=f.key?'#ff6a3d':'#d9b36c'; g.fill(); g.lineWidth=3; g.strokeStyle='#121113'; g.stroke(); });
+  ripples=ripples.filter(r=>now-r.t<350);
+  for(const r of ripples){ const a=(now-r.t)/350,[x,y]=at(r.x,r.y); g.beginPath(); g.arc(x,y,15+a*45,0,7); g.lineWidth=5; g.strokeStyle=`rgba(255,106,61,${1-a})`; g.stroke(); }
+}
+
+/* ---------- corner handles ---------- */
+const cs=[...document.querySelectorAll('.corner')];
+function placeCorners(){ cs.forEach((c,i)=>{ c.style.left=quad[i][0]*100+'%'; c.style.top=quad[i][1]*100+'%'; }); }
+function moveTo(q){ q=q.map(p=>p.map(v=>Math.max(0,Math.min(1,v)))); if(!convex(q)) return; quad=q; updateH(); placeCorners(); }
+const keep=()=>{ S.quads={...S.quads,[S.side]:quad}; save(); };
+function setLocked(v){ locked=v; $('corners').hidden=v; $('lock').textContent=v?'Move keyboard':'Lock keyboard'; canvas.style.touchAction=v?'':'none'; canvas.style.cursor=v?'':'move'; lastSay=0; if(!v) placeCorners(); }
+let drag=null;
+function beginDrag(e,i){ if(!running||locked) return; e.preventDefault(); const b=$('stage').getBoundingClientRect(); drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,b,q:quad.map(p=>[...p])}; e.target.setPointerCapture(e.pointerId); if(i>=0) cs[i].focus({preventScroll:true}); }
+cs.forEach((c,i)=>{ c.addEventListener('pointerdown',e=>beginDrag(e,i));
+  c.addEventListener('keydown',e=>{ const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!d) return; e.preventDefault(); const s=e.shiftKey?.02:.004,q=quad.map(p=>[...p]); q[i][0]+=d[0]*s; q[i][1]+=d[1]*s; moveTo(q); keep(); }); });
+canvas.addEventListener('pointerdown',e=>beginDrag(e,-1)); // drag the picture to move the whole keyboard
+addEventListener('pointermove',e=>{ if(!drag||e.pointerId!==drag.id) return; let dx=(e.clientX-drag.x)/drag.b.width, dy=(e.clientY-drag.y)/drag.b.height;
+  if(drag.i<0){ const xs=drag.q.map(p=>p[0]),ys=drag.q.map(p=>p[1]); dx=Math.max(-Math.min(...xs),Math.min(1-Math.max(...xs),dx)); dy=Math.max(-Math.min(...ys),Math.min(1-Math.max(...ys),dy)); }
+  moveTo(drag.q.map((p,i)=>drag.i<0||drag.i===i?[p[0]+dx,p[1]+dy]:p)); });
+for(const t of ['pointerup','pointercancel']) addEventListener(t,e=>{ if(drag&&e.pointerId===drag.id){ drag=null; keep(); } });
+
+/* ---------- paper keyboard ---------- */
+function buildSheet(){
+  const n=+S.count, pages=+S.pages, per=Math.ceil(n/pages), w=281/per, hgt=149; let s='';
+  keys.filter(k=>!k.black).forEach(k=>{ s+=`<rect x="${k.u0*n*w}" y=".5" width="${w}" height="${hgt}" fill="#fff" stroke="#000" stroke-width=".5"/><text x="${(k.u0+k.u1)/2*n*w}" y="141" font-size="7" text-anchor="middle" font-family="sans-serif" fill="#444">${noteName(k.m)}</text>`; });
+  keys.filter(k=>k.black).forEach(k=>{ s+=`<rect x="${k.u0*n*w}" y=".5" width="${(k.u1-k.u0)*n*w}" height="${hgt*BLACK_V}" fill="#333"/>`; });
+  let out=''; for(let p=0;p<pages;p++) out+=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${p*281-.3} 0 281.6 150" style="print-color-adjust:exact;-webkit-print-color-adjust:exact">${s}</svg>`;
+  $('sheet').innerHTML=out;
+}
+addEventListener('beforeprint',buildSheet);
+$('print').onclick=()=>{ buildSheet(); window.print(); };
+
+/* ---------- controls ---------- */
+function refresh(){ allOff(); dropHands(); buildKeys(); drawKeys(); loadQuad(); updateH(); placeCorners(); $('sensLabel').hidden=S.mode!=='tap'; }
+for(const id of ['side','mode','count','low','sound','pages']){ $(id).value=S[id]; if(!$(id).value){ S[id]=DEF[id]; $(id).value=S[id]; } $(id).onchange=()=>{ S[id]=$(id).value; save(); refresh(); }; }
+for(const id of ['thumbs','ring']){ $(id).checked=S[id]; $(id).onchange=()=>{ S[id]=$(id).checked; save(); }; }
+$('sens').value=S.sens; $('sens').oninput=()=>{ S.sens=+$('sens').value; save(); };
+$('cam').onchange=async()=>{ S.cam=$('cam').value; save(); dropHands(); try{ await openCam(); }catch(e){ stopCam(camError(e)); } };
+$('start').onclick=start; $('stop').onclick=()=>stopCam(); $('lock').onclick=()=>setLocked(!locked);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ allOff(); dropHands(); } });
+refresh();
+</script>
+</body>
+</html>
