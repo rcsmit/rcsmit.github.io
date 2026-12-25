@@ -167,8 +167,9 @@
    #                             with "Error loading data". The "Map style" list is then switched off
    # version : 20261225-015951 - Second SVG button "SVG + street map": the export with the street map under the places, as vector
    #                             shapes in nested groups (Street_map > Water, Roads, Buildings, Names…). Code: basemap-svg.js
+   # version : 20261225-123653 - citymap.css: style for the button "SVG + street map"
    ========================================================================= */
-const version = "20261225-015951";
+const version = "20261225-123653";
 
 (function () {
   'use strict';
