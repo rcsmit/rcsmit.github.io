@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>const version = "20261225-142337";</script>
+<script>const version = "20261225-143030";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Table Piano · play a piano that isn't there</title>
@@ -34,6 +34,12 @@ h1{margin:0;font:500 clamp(28px,5vw,40px)/1.1 "Libre Bodoni",Didot,"Bodoni MT",G
 .btn.main{background:var(--brass);border-color:var(--brass);color:#1a1408;font-weight:650;padding:12px 24px}
 .btn.main:hover{background:#e6c484}
 .btn:disabled{opacity:.6;cursor:wait}
+#load{width:min(320px,80%)}
+#load progress{display:block;width:100%;height:12px;appearance:none;-webkit-appearance:none;border:0;border-radius:6px;overflow:hidden;background:var(--line)}
+#load progress::-webkit-progress-bar{background:var(--line)}
+#load progress::-webkit-progress-value{background:var(--brass)}
+#load progress::-moz-progress-bar{background:var(--brass)}
+#load p{margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}
 .felt{height:7px;background:var(--felt)}
 #keys{position:relative;height:clamp(90px,15vw,140px);touch-action:none;user-select:none;-webkit-user-select:none;background:#000;border-radius:0 0 6px 6px;overflow:hidden}
 .k{position:absolute;top:0;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;font-size:12px;padding-bottom:6px}
@@ -81,6 +87,7 @@ footer a{color:inherit}
     <div id="gate">
       <p>Tilt your webcam down so it sees your hands on the table. Then tap the table to play.</p>
       <button class="btn main" id="start">Start camera</button>
+      <div id="load" hidden><progress id="bar" max="1" value="0" aria-label="Loading the hand tracker"></progress><p id="loadTxt"></p></div>
       <p id="gateMsg" role="status">The video stays on your device.</p>
     </div>
   </div>
@@ -329,13 +336,29 @@ class Hand {
 const video=$('video'), canvas=$('view'), g=canvas.getContext('2d');
 let landmarker=null, stream=null, running=false, locked=false, hands=[], ripples=[], fps=30, lastFrame=0, starting=false;
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+// Unpacked sizes: the server only reports the compressed size, so the totals are fixed here
+const SIZE={wasm:9423986,model:7819105}, got={wasm:0,model:0};
+function showLoad(){ const a=got.wasm+got.model, t=SIZE.wasm+SIZE.model, f=Math.min(1,a/t); $('bar').value=f;
+  $('loadTxt').textContent=`${Math.round(f*100)}%, ${(Math.min(a,t)/1e6).toFixed(1)} of ${(t/1e6).toFixed(1)} MB`; }
+async function download(url,part){
+  const r=await fetch(url); if(!r.ok) throw new Error('Download failed: '+r.status);
+  got[part]=0; const chunks=[], rd=r.body.getReader();
+  for(;;){ const {done,value}=await rd.read(); if(done) break; chunks.push(value); got[part]+=value.length; showLoad(); }
+  got[part]=SIZE[part]; showLoad(); return new Blob(chunks,{type:part==='wasm'?'application/wasm':''});
+}
 async function loadModel(){
   if(landmarker) return;
+  got.wasm=got.model=0; showLoad(); $('load').hidden=false;
   const vision=await import(MP+'/vision_bundle.mjs'), files=await vision.FilesetResolver.forVisionTasks(MP+'/wasm');
-  const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
+  const [wasm,model]=await Promise.all([download(files.wasmBinaryPath,'wasm'),download(MODEL,'model')]);
+  $('gateMsg').textContent='Starting the hand tracker…'; files.wasmBinaryPath=URL.createObjectURL(wasm);
+  const bytes=new Uint8Array(await model.arrayBuffer());
+  const opt=d=>({baseOptions:{modelAssetBuffer:bytes.slice(),delegate:d},
     runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
   try{ landmarker=await vision.HandLandmarker.createFromOptions(files,opt('GPU')); }
   catch(e){ landmarker=await vision.HandLandmarker.createFromOptions(files,opt('CPU')); }
+  URL.revokeObjectURL(files.wasmBinaryPath);
 }
 const say=(t,warn)=>{ $('msg').textContent=t; $('msg').classList.toggle('warn',!!warn); };
 async function openCam(){
@@ -362,11 +385,11 @@ async function start(){
   if(starting) return; starting=true; $('start').disabled=true;
   try{
     await Snd.ensure(); $('gateMsg').textContent='Waiting for the camera…'; await openCam();
-    $('gateMsg').textContent='Loading the hand tracker, about 15 MB the first time…'; await loadModel();
+    $('gateMsg').textContent='Loading the hand tracker. Your browser normally keeps it for next time.'; await loadModel();
     running=true; lastFrame=0; $('gate').hidden=true; $('stop').hidden=$('lock').hidden=false; setLocked(false);
     say('Drag the four corners onto your keyboard, then lock it.'); nextFrame();
   }catch(e){ console.warn(e); if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; $('gateMsg').textContent=camError(e); }
-  finally{ starting=false; $('start').disabled=false; }
+  finally{ starting=false; $('load').hidden=true; $('start').disabled=false; }
 }
 function stopCam(text){
   running=false; if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null; video.srcObject=null;
