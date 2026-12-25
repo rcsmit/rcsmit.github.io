@@ -1,4 +1,4 @@
-/* version = "20261225-124618"
+/* version = "20261225-130921"
    Settings of your map. Change the text between the quotes. Keep the commas and brackets. */
 window.CITYMAP_CONFIG = {
   // Title
@@ -29,6 +29,9 @@ window.CITYMAP_CONFIG = {
 
   // Colours of the street map (optional). Make them on https://rcsmit.github.io/citymap/mrules.html
   // and paste them here. Without them, the street map is light grey.
+
+  // Your own look for the place list (optional): a CSS file in this folder. "" = the standard look
+  listStyle: "",
 
   // Letter types from Google Fonts
   fonts: { heading: "Playfair Display", body: "Lato" },

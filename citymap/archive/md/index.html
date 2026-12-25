@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version = "20261217-115300"
+<!-- version = "20261225-130921"
      Location page for "MD in Chiang Mai": its settings live in ../../config.js (block "md").
      All behaviour is in ../../citymap.js and ../../citymap.css (shared by every city).
      version history
@@ -9,6 +9,7 @@
      # version : 20261217-112800 - Version on the script links, so browsers do not keep the old engine
      # version : 20261217-115300 - Sort dropdown stays visible while the place list scrolls
      # version : 20261217-123500 - mattdiggity.com in the header and disclaimer is a link
+     # version : 20261225-130921 - Banners and cards moved to cards.css (listStyle)
 -->
 <html lang="en">
 <head>
@@ -18,101 +19,20 @@
   <meta name="description" content="The Chiang Mai food list of mattdiggity.com on a map." />
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <style>
-    /* Look of mattdiggity.com/food, only for this map. The banner scenes are our own simple drawings.
+    /* Header colours of mattdiggity.com/food, only for this map. The look of the list is in cards.css (listStyle in config.js).
        The "html body" prefix wins over citymap.css, which the engine loads later. */
     html body #sidebar-header { background: linear-gradient(180deg, #ffcf52, #ff8a5b); }
     html body #sidebar-header h1 { color: #3a0c10; font-weight: 400; font-size: 1.75rem; line-height: 1.08; }
     html body #sidebar-header h1 em { color: #3a0c10; font-style: normal; }
     html body #sidebar-header p { color: #4a1418; }
     html body #sidebar-header p a, html body #disclaimer a { color: inherit; text-decoration: underline; }
-
-    html body.list-right #table-panel { width: 420px; background: #fff; }
-    html body #table-panel { background: #fff; }
-    html body #table-wrap .layer-group { background: none; border: 0; border-radius: 0; margin-top: 22px; }
-
-    html body #table-wrap .table-section-title {
-      position: relative; top: auto; display: flex; align-items: flex-end; min-height: 112px; padding: 12px 14px;
-      margin: 0 5px 12px 0; border: 2.5px solid #1b1433; border-radius: 14px; box-shadow: 5px 5px 0 #1b1433;
-      background: var(--scene) center bottom / cover; overflow: hidden;
-    }
-    html body #table-wrap .table-section-title::after {
-      content: attr(data-emoji); position: absolute; right: 14px; bottom: 8px; font-size: 54px; line-height: 1.1;
-      filter: drop-shadow(0 3px 0 rgba(27,20,51,.35));
-    }
-    html body #table-wrap .ts-name {
-      display: block; max-width: 68%; background: #fffdf7; color: #1b1433; border: 2.5px solid #1b1433;
-      border-radius: 10px; padding: 7px 13px 8px; box-shadow: 4px 4px 0 var(--lc); transform: rotate(-1.2deg);
-      font-weight: 400; font-size: 1.15rem; line-height: 1.12;
-    }
-    html body #table-wrap .ts-dot, html body #table-wrap .ts-count,
-    html body #table-wrap .ts-meta, html body #table-wrap .ts-source { display: none; }
-    html body #table-wrap .ts-sub { display: block; margin-top: 4px; font: 400 .74rem/1.3 var(--font-body); color: #4a3f63; }
-
-    html body #table-wrap .poi-list { padding: 0; display: grid; gap: 10px; }
-    html body #table-wrap .poi {
-      background: #fdf4ec; border: 1px solid #efd9c8; border-radius: 14px; padding: 12px 14px;
-    }
-    html body #table-wrap .poi:has(.fav-mark) { background: #fff2c9; border-color: #efc85a; }
-    html body #table-wrap .poi:has(.fav-mark) .poi-name::before { content: "★"; color: #c98a00; margin-right: 5px; }
-    html body #table-wrap .poi .fav-mark { display: none; }
-    html body #table-wrap .poi-name { font-size: 1rem; color: #2a0d10; }
-    html body #table-wrap .poi-desc { font-size: .86rem; color: #6d4547; }
-    html body #table-wrap .poi-meta { color: #8a6668; }
-
-    html body.list-right #table-wrap .sort-bar { position: sticky; top: 0; z-index: 5; margin: 0; padding: 8px 5px; background: #fff; }
-    html body #table-wrap .sort-bar select { border-radius: 999px; padding: 7px 12px; border-color: #efd9c8; }
   </style>
 </head>
 <body>
 
 <script>window.CITYMAP_CITY = "md";</script>
 <script>
-// Turns every category header of the place list into a banner: own sky and hills, an emoji and a count line.
 (function () {
-  const EMOJI = {
-    "Chef's tables": "👨‍🍳", "Thai": "🌶️", "Noodles & street food": "🍜", "Markets": "🧺", "Japanese": "🍣",
-    "Ramen & curry": "🍛", "Italian": "🍝", "French": "🥐", "Spanish": "🥘", "Vietnamese": "🥖", "Indian": "🫓",
-    "Middle Eastern": "🧆", "Chinese, Korean & hotpot": "🥟", "Seafood & everything else": "🦐",
-    "Burgers & American": "🍔", "Pizza": "🍕", "BBQ": "🍖", "Steak": "🥩", "Breakfast & brunch": "🍳",
-    "Hotel brunch buffets": "🥂", "Dinner buffets": "🍽️", "Healthy & vegan": "🥕", "Coffee shops": "☕",
-    "Bakeries & desserts": "🍩", "Chocolate": "🍫", "Cocktail bars": "🍸", "Wine bars": "🍷"
-  };
-  // [sky top, sky bottom, far hill, near hill, sun or moon]
-  const SKIES = [
-    ["#ffcf52", "#ff8a5b", "#ef7a5c", "#c63b3d", "#fff1b8"],
-    ["#4a90d9", "#bfe0f5", "#7d9cc4", "#c2703f", "#fff6c4"],
-    ["#1c1440", "#6c3a6a", "#4b2a55", "#2c1638", "#f6e3b0"],
-    ["#f9a1a8", "#ffd9b0", "#b8627a", "#7a2f4f", "#fff3dc"],
-    ["#3a1240", "#e8846a", "#8a3060", "#4a1c3a", "#ffd9a0"]
-  ];
-  const scene = c => 'url("data:image/svg+xml,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 130" preserveAspectRatio="xMidYMax slice">' +
-    '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/>' +
-    '<stop offset="1" stop-color="' + c[1] + '"/></linearGradient></defs><rect width="400" height="130" fill="url(#s)"/>' +
-    '<circle cx="345" cy="38" r="22" fill="' + c[4] + '"/>' +
-    '<path d="M0 100Q90 48 180 88T400 74V130H0Z" fill="' + c[2] + '"/>' +
-    '<path d="M0 112Q110 88 220 110T400 104V130H0Z" fill="' + c[3] + '"/></svg>') + '")';
-  const names = Object.keys(EMOJI);
-
-  function decorate() {
-    document.querySelectorAll('#table-wrap .layer-group:not([data-done])').forEach(group => {
-      const title = group.querySelector('.table-section-title');
-      const label = group.querySelector('.ts-name');
-      if (!title || !label) return;
-      group.dataset.done = '1';
-      const name = [...label.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
-      const places = parseInt(((label.querySelector('.ts-count') || {}).textContent || '').replace(/\D/g, ''), 10) || 0;
-      const favs = group.querySelectorAll('.poi .fav-mark, tbody .fav-mark').length;
-      const at = Math.max(names.indexOf(name), 0);
-      title.dataset.emoji = EMOJI[name] || '🍴';
-      title.style.setProperty('--scene', scene(SKIES[at % SKIES.length]));
-      const sub = document.createElement('span');
-      sub.className = 'ts-sub';
-      sub.textContent = places + (places === 1 ? ' place' : ' places') +
-        (favs ? ', ' + favs + (favs === 1 ? ' favourite' : ' favourites') : '');
-      label.appendChild(sub);
-    });
-  }
   // The engine prints the tagline and disclaimer as plain text: turn the site name in them into a link.
   function linkSite() {
     document.querySelectorAll('#sidebar-header p, #disclaimer').forEach(el => {
@@ -133,12 +53,11 @@
     });
   }
 
-  function update() { decorate(); linkSite(); }
-  new MutationObserver(update).observe(document.body, { childList: true, subtree: true });
-  update();
+  new MutationObserver(linkSite).observe(document.body, { childList: true, subtree: true });
+  linkSite();
 })();
 </script>
-<script src="../../config.js?v=20261217-112800"></script>
-<script src="../../citymap.js?v=20261217-134200"></script>
+<script src="../../config.js?v=20261225-130921"></script>
+<script src="../../citymap.js?v=20261225-130921"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-<!-- version = "20261225-130435" -->
+<!-- version = "20261225-130921" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -352,6 +352,7 @@ sheet: { proxy: "https://abc123xyz.lambda-url.eu-central-1.on.aws/", dataTab: "M
   - Two more columns are not necessary: `in_use` and `visible_default`. Their values can be TRUE/FALSE, 1/0, ja/nee or a checkbox.
     - `in_use` = FALSE: The engine does not use the layer (layer row) or the sublayer (sublayer row). The map shows no markers for it. It is not in the sidebar and not in the list. An empty cell means "in use".
     - `visible_default` = TRUE: The layer is on when the page opens. The engine uses this column only if `defaultLayers` is **not** set in `config.js` or `index.html`. A `defaultLayers` setting always has priority. An empty sublayer cell gets the value of its layer row.
+  - The column `emoji` is also not necessary. It gives the emoji of the layer or the sublayer. The list style `cards.css` shows it.
 
 ### Data rules
 
@@ -423,7 +424,9 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `fields.instagram`, `instagramEmbed` | `instagram_url`, `'desktop'` | Column with the link to the reel or post. The popup shows the reel with `'desktop'`, `'always'` or `'never'`. Telephones always show the link. |
 | `remarksLines` | `0` | More than 0: the place list shows this maximum number of lines of the remarks. Click to show all lines. |
 | `printButton` | `true` | Shows the "Print map" button. |
-| `stylesheet` | `''` | One or more extra CSS files for this map. The engine loads them after `citymap.css` (path from the page). Put only the differences in these files. Put colours in `theme`. |
+| `listStyle` | `''` | A different look for the place list: a CSS file in the folder of the map, for example `"cards.css"`. Empty: the standard look. Refer to [List styles](#list-styles). |
+| `layerEmoji` | `{}` | An emoji for a layer or for `"Layer/Sublayer"`. Example: `{ "Thai": "🌶️" }`. The list style `cards.css` shows it. It has priority over the column `emoji`. |
+| `stylesheet` | `''` | One or more extra CSS files for this map. The engine loads them after `citymap.css` and after the list style (path from the page). Put only the differences in these files. Put colours in `theme`. |
 | `defaultLayers` | `4` | The layers that are on when the page opens. Use a number (the first N layers), a list of `"Layer"` or `"Layer/Sublayer"` names, or `"all"`. |
 | `showMapStyle` | `false` | `true`: shows the **Map style** list. The browser keeps the choice of the visitor. `false`: the map always uses `defaultBasemap`. |
 | `showStatus` | `false` | `true`: shows the **Status** list. The `Status` column must have data. `false`: there is no status filter, and the engine does not use `?status=`. |
@@ -508,6 +511,48 @@ showMapStyle: true,
 - To open one map directly, add its name: `mrules.html?city=berlin`. For a rules file, use `mrules.html?rules=kingrama`.
 
 **Maperitive rules:** The page uses only the colours. It does not use line widths, dashes, hatches, icons, fonts and zoom levels. If the rules draw a part two times, the page uses the last colour.
+
+### List styles
+
+The standard look of the place list is in `citymap/citymap.css`. All maps use it. A map can have a different look. That look is one CSS file in the folder of that map.
+
+| File | Look |
+|---|---|
+| `citymap/citymap.css` | Standard: a tinted block for each layer. |
+| `citymap/archive/kloe/minimal.css` | No blocks. Thin lines, and a short dash before each place. |
+| `citymap/archive/md/cards.css` | A drawn banner with an emoji for each layer, and a card for each place. |
+
+**To give a map its own look:**
+
+1. Copy `minimal.css` or `cards.css` to the folder of the map. You can give the copy a new name, for example `magazine.css`. Use only small letters, digits, `-` and `_`.
+2. If you change the name, also change `.ls-minimal` to `.ls-magazine` in the file. The class is always `ls-` and the file name.
+3. Change the rules.
+4. Test the file. Add `?liststyle=magazine` to the address of the map. This does not change the map for other visitors.
+5. Put `listStyle: "magazine.css",` in the block of the city in `config.js`.
+
+You do not change `citymap.js`. If the file does not exist, the map uses the standard look, and the browser console shows a warning.
+
+**Rules for a list style:**
+
+- Start each rule with `.ls-<name>`.
+- Use the colours and the fonts of the map: `var(--accent)`, `var(--deep)`, `var(--font-heading)`. Then the style is correct for all maps.
+- Each key in `theme` becomes a CSS variable. Example: `favBg: "#fff2c9"` becomes `--fav-bg`.
+- Telephones show a table below the map. Also examine the style on a telephone.
+
+The engine always writes the same HTML. You can use these names:
+
+| Name | Part |
+|---|---|
+| `.layer-group` | One layer. It has `data-layer` (name), `data-tone` (0 to 4) and `--lc` (colour of the layer) |
+| `.table-section-title` | Header of the layer |
+| `.ts-name`, `.ts-dot`, `.ts-count` | Name, colour dot and number of places |
+| `.ts-summary` | Text such as "12 places, 3 favourites" (hidden in the standard look) |
+| `.ts-emoji` | Emoji of the layer (hidden in the standard look) |
+| `.ts-meta`, `.ts-source` | Description and source |
+| `.poi`, `.poi.is-fav` | One place, one favourite place |
+| `.poi-name`, `.poi-icons`, `.poi-meta`, `.poi-desc` | Name, buttons, distance and rating, description |
+
+**CAUTION:** Do not change these names in `citymap.js`. All list styles use them.
 
 ### Filters panel
 

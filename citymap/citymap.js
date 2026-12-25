@@ -171,8 +171,11 @@
    # version : 20261225-124618 - config.home: marks a home on the map with the built-in house pin or an own SVG/PNG. Always visible
    #                             (no layer, no cluster), also on the printed map and in the SVG export
    # version : 20261225-130000 - The km column measures from the home when a map has one (config.distanceCenter still overrules it)
+   # version : 20261225-130921 - config.listStyle: another look for the place list: a CSS file in the folder of the map
+   #                             (listStyle: "cards.css"). The standard look stays in citymap.css. The HTML is the same for
+   #                             all looks, so a new look is only a new file. New: config.layerEmoji and column "emoji" (layers tab)
    ========================================================================= */
-const version = "20261225-130000";
+const version = "20261225-130921";
 
 (function () {
   'use strict';
@@ -212,6 +215,10 @@ const version = "20261225-130000";
     startBounds: null,          // [[south, west], [north, east]]: the map opens on this area (also the "show all" view);
                                 // null = open on all places of the active layers. A ?layer= deeplink still fits its places.
     edgeHints: false,           // true = small arrows with a count at the map edges for places just out of view
+    listStyle: '',              // look of the place list: '' = the standard look (citymap.css), or a CSS file in the folder of
+                                // the map: "cards.css" (path from the page). ?liststyle=cards tests a file from that folder
+    layerEmoji: {},             // optional { "Layer name": "🍜", "Layer/Sublayer": "🍜" }: emoji for looks that show one ('cards');
+                                // wins over the "emoji" column of the layers tab
     stylesheet: '',             // extra CSS file(s) of this map, loaded after citymap.css (relative to the page):
                                 // "kloe.css" or ["a.css", "b.css"]. Only the differences: colours go in `theme`.
     // Optional computed columns, per layer. Off unless a city's index.html switches them on.
@@ -220,7 +227,7 @@ const version = "20261225-130000";
     //                { default: 50, Coffee: 20, Temples: 'auto' }   (layers not listed use `default`, 50 if absent)
     //   popularity = quality * log10(n + 1), scaled so the best place of each layer is 100
     scores: { quality: false, popularity: false, weight: 50 },
-    metaFields: { layer: 'Layer', sublayer: 'Sublayer', description: 'Description', source: 'Source', inUse: 'in_use', visibleDefault: 'visible_default' },
+    metaFields: { layer: 'Layer', sublayer: 'Sublayer', description: 'Description', source: 'Source', inUse: 'in_use', visibleDefault: 'visible_default', emoji: 'emoji' },
     theme: {},                  // CSS colour overrides, see README.md
     fonts: { heading: 'Playfair Display', body: 'Lato', url: '' },
     palette: DEFAULT_PALETTE,   // colours handed out to layers in sheet order
@@ -289,6 +296,9 @@ const version = "20261225-130000";
       soloHint: 'Double-click: show only this layer',
       isolateHint: 'Double-click to isolate a layer',
       placesCount: '{n} places',
+      placesCountOne: '1 place',
+      favouritesCount: '{n} favourites',
+      favouritesCountOne: '1 favourite',
       selectAll: 'Select all',
       deselectAll: 'Deselect all',
       printButton: '🖨 Print map',
@@ -641,6 +651,28 @@ const version = "20261225-130000";
     return parts.length ? `https://fonts.googleapis.com/css2?${parts.join('&')}&display=swap` : '';
   }
 
+  // ── LIST STYLE ──────────────────────────────────────────────────────────────
+  // The standard look is part of citymap.css. A map with another look has one CSS file in its own folder, for example
+  // listStyle: "cards.css" (path from the page), and <body> gets the class "ls-cards". The engine knows no names: it
+  // always writes the same HTML, and a look only shows, hides and draws the parts it needs (README, "List styles").
+  const LIST_STYLE = (() => {
+    const q = String(new URLSearchParams(window.location.search).get('liststyle') || '').trim();
+    // From the URL only a file name in the folder of this page, never a path or another site.
+    let file = /^[a-z0-9][a-z0-9_-]*(\.css)?$/i.test(q) ? q : String(cfg.listStyle || '').trim();
+    if (!file || /^default(\.css)?$/i.test(file)) return null;
+    if (!/\.css$/i.test(file)) file += '.css';
+    const name = file.split('/').pop().replace(/\.css$/i, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+    return { file, cls: 'ls-' + name, href: new URL(file, window.location.href).href };
+  })();
+  function loadListStyle() {
+    if (!LIST_STYLE) return Promise.resolve();
+    document.body.classList.add(LIST_STYLE.cls);
+    return loadCss(LIST_STYLE.href + '?v=' + version, () => {
+      document.body.classList.remove(LIST_STYLE.cls);
+      console.warn(`citymap: list style "${LIST_STYLE.file}" not found (${LIST_STYLE.href}). The map uses the standard look.`);
+    });
+  }
+
   // ── DEPENDENCY LOADING ──────────────────────────────────────────────────────
   const LIB_CSS = [
     'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
@@ -658,11 +690,12 @@ const version = "20261225-130000";
 
   const LIB_QR = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js';
 
-  function loadCss(href) {
+  function loadCss(href, onFail) {
     return new Promise(resolve => {
       const l = document.createElement('link');
       l.rel = 'stylesheet'; l.href = href;
-      l.onload = l.onerror = () => resolve();   // a missing font/CSS must not block the map
+      l.onload = () => resolve();
+      l.onerror = () => { if (typeof onFail === 'function') onFail(); resolve(); };   // a missing font/CSS must not block the map
       document.head.appendChild(l);
     });
   }
@@ -680,10 +713,10 @@ const version = "20261225-130000";
   const FONT_WAIT = 1500;
   async function loadStyles() {
     // citymap.css is appended last so it overrides Leaflet/MapLibre styles (equal specificity: last one wins).
-    // A map's own stylesheet(s) (config.stylesheet) come after citymap.css, so they win.
+    // Then the list style (config.listStyle), then the map's own stylesheet(s) (config.stylesheet), so those win.
     const own = (Array.isArray(cfg.stylesheet) ? cfg.stylesheet : [cfg.stylesheet]).filter(Boolean)
       .map(u => new URL(String(u), window.location.href).href);
-    const css = [...LIB_CSS.map(loadCss), loadCss(BASE_URL + 'citymap.css?v=' + version), ...own.map(loadCss)];
+    const css = [...LIB_CSS.map(loadCss), loadCss(BASE_URL + 'citymap.css?v=' + version), loadListStyle(), ...own.map(loadCss)];
     const fonts = fontsUrl();
     if (fonts) css.push(loadCss(fonts));
     await Promise.all(css);
@@ -1069,7 +1102,8 @@ const version = "20261225-130000";
           description: col(row, mf.description),
           source: col(row, mf.source) || col(row, 'Sourcce'),   // 'Sourcce' = typo seen in an existing sheet
           inUse: parseBool(col(row, mf.inUse)),                  // null = empty cell / no column
-          visibleDefault: parseBool(col(row, mf.visibleDefault))
+          visibleDefault: parseBool(col(row, mf.visibleDefault)),
+          emoji: col(row, mf.emoji)
         };
       });
       return meta;
@@ -1905,7 +1939,7 @@ const version = "20261225-130000";
     rows.forEach(r => {
       const hasCoords = !isNaN(toFloat(r[F.lat])) && !isNaN(toFloat(r[F.lon]));
       const li = document.createElement('li');
-      li.className = 'poi';
+      li.className = isFavourite(r) ? 'poi is-fav' : 'poi';
       li.innerHTML =
         `<div class="poi-name">${nameHtml(r, hasCoords)}</div><div class="poi-icons">${rowIcons(r, hasCoords)}</div>` +
         poiMetaHtml(r) +
@@ -1913,6 +1947,21 @@ const version = "20261225-130000";
       ul.appendChild(li);
     });
     return ul;
+  }
+
+  // Emoji of a layer or sublayer: config.layerEmoji, then the layers tab; a sublayer without one takes that of its layer.
+  function emojiOf(key) {
+    const { layer, sub } = leafInfo[key] || { layer: key, sub: '' };
+    const map = cfg.layerEmoji || {};
+    const pinned = name => { const k = Object.keys(map).find(x => normKey(x) === normKey(name)); return k ? map[k] : ''; };
+    const meta = s => (metaRow(layer, s) || {}).emoji || '';
+    return String((sub && (pinned(layer + '/' + sub) || meta(sub))) || pinned(layer) || meta('') || '');
+  }
+  // "12 places, 3 favourites": line under the layer name for looks that show it.
+  function summaryOf(rows) {
+    const favs = rows.filter(isFavourite).length;
+    return (rows.length === 1 ? S.placesCountOne : S.placesCount.replace('{n}', rows.length)) +
+      (favs ? ', ' + (favs === 1 ? S.favouritesCountOne : S.favouritesCount.replace('{n}', favs)) : '');
   }
 
   // Solid mix of a layer colour with the panel background (opaque, so sticky headers hide what scrolls under them).
@@ -1945,6 +1994,9 @@ const version = "20261225-130000";
       // One tinted block per layer, with a coloured header that sticks while its block is in view.
       const group = document.createElement('section');
       group.className = 'layer-group';
+      // Hooks for the list styles: fixed names, do not rename (the list style files of the maps depend on them).
+      group.dataset.layer = leafTitle(layer);
+      group.dataset.tone = Math.max(0, allLeafKeys().indexOf(layer)) % 5;   // 0-4, stays the same when other layers are off
       group.style.setProperty('--lc', color);
       const bgTint = tint(color, 0.07), headTint = tint(color, 0.18);
       if (bgTint) group.style.setProperty('--lc-bg', bgTint);
@@ -1953,8 +2005,11 @@ const version = "20261225-130000";
 
       const title = document.createElement('div');
       title.className = 'table-section-title';
+      const emoji = emojiOf(layer);
       title.innerHTML =
-        `<div class="ts-name"><span class="ts-dot"></span>${escH(leafTitle(layer))} <span class="ts-count">(${rows.length})</span></div>` +
+        `<div class="ts-name"><span class="ts-dot"></span>${escH(leafTitle(layer))} <span class="ts-count">(${rows.length})</span>` +
+        `<span class="ts-summary">${escH(summaryOf(rows))}</span></div>` +
+        (emoji ? `<span class="ts-emoji" aria-hidden="true">${escH(emoji)}</span>` : '') +
         (meta.description ? `<div class="ts-meta">${escH(meta.description)}</div>` : '') +
         (meta.source      ? `<div class="ts-source">${escH(S.source)} ${escH(meta.source)}</div>` : '');
       group.appendChild(title);

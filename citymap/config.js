@@ -1,4 +1,4 @@
-/* version = "20261225-130435"
+/* version = "20261225-130921"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -31,6 +31,7 @@
   # version : 20261225-124618 - mallorca: commented "home" example (marks a home on the map)
   # version : 20261225-125543 - mallorca: home switched on (Ca na Palova de baix)
   # version : 20261225-130435 - _all: edgeHints on for every city map (was only chiangmai)
+  # version : 20261225-130921 - listStyle: another look for the place list, a CSS file in the folder of the map; md uses "cards.css"
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -1089,6 +1090,15 @@ window.CITYMAP_CITIES = {
     center: [18.7883, 98.9853],
     zoom: 13,
     listPosition: "right",
+    listStyle: "cards.css",     // file in the folder of this map: archive/md/cards.css
+    layerEmoji: {
+      "Chef's tables": "👨‍🍳", "Thai": "🌶️", "Noodles & street food": "🍜", "Markets": "🧺", "Japanese": "🍣",
+      "Ramen & curry": "🍛", "Italian": "🍝", "French": "🥐", "Spanish": "🥘", "Vietnamese": "🥖", "Indian": "🫓",
+      "Middle Eastern": "🧆", "Chinese, Korean & hotpot": "🥟", "Seafood & everything else": "🦐",
+      "Burgers & American": "🍔", "Pizza": "🍕", "BBQ": "🍖", "Steak": "🥩", "Breakfast & brunch": "🍳",
+      "Hotel brunch buffets": "🥂", "Dinner buffets": "🍽️", "Healthy & vegan": "🥕", "Coffee shops": "☕",
+      "Bakeries & desserts": "🍩", "Chocolate": "🍫", "Cocktail bars": "🍸", "Wine bars": "🍷"
+    },
     edgeHints: true,
     sheet: {
       id: "1qTjZoG90XcXjN0Tt4pvaWjDoyWG29Dc3d0wpvYBcKB4",
@@ -1112,7 +1122,8 @@ window.CITYMAP_CITIES = {
       warnBg: "#fff2c9",
       warnBorder: "#efc85a",
       warnText: "#7a4a00",
-      popupWarn: "#8e2b26"
+      popupWarn: "#8e2b26",
+      headingWeight: "400"      // Chonburi has one weight
     },
     // 30 fixed layer colours from the maroon, brick, orange and gold family of the site, plus contrast colours
     palette: [

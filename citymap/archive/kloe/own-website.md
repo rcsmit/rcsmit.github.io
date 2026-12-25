@@ -87,7 +87,7 @@ Open your website project in Claude Code and paste:
 | Problem | Check |
 |---|---|
 | kloegaye.github.io/map/ gives "404" | Are the files in `public/map/` (not `public/map/map/`)? Did the Action finish with a green tick? |
-| The page is empty or unstyled | Were all files uploaded, also `kloe.css`? Is rcsmit.github.io/citymap/citymap.js reachable? |
+| The page is empty or unstyled | Were all files uploaded, also `kloe.css` and `minimal.css`? Is rcsmit.github.io/citymap/citymap.js reachable? |
 | "Error loading data" | Is the sheet still shared as *Anyone with the link → Viewer*? |
 | A place is missing | See "Something doesn't look right?" in the guide: <https://rcsmit.github.io/citymap/archive/kloe/readme.html> |
 
