@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>const version = "20261225-143030";</script>
+<script>const version = "20261225-143335";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Table Piano · play a piano that isn't there</title>
@@ -116,6 +116,7 @@ footer a{color:inherit}
       <select id="sound"><option value="piano">Grand piano</option><option value="ep">Electric piano</option><option value="organ">Organ</option></select></label>
     <label>Paper size
       <select id="pages"><option value="1">1 sheet A4</option><option value="2">2 sheets A4, side by side</option></select></label>
+    <label class="chk"><input type="checkbox" id="mirror">Mirror the picture</label>
     <label class="chk"><input type="checkbox" id="thumbs">Thumbs play too</label>
     <label class="chk"><input type="checkbox" id="ring">Let notes ring</label>
   </div>
@@ -136,7 +137,7 @@ footer a{color:inherit}
         <li>Put the camera about 40 to 60 cm away, looking down at an angle. From straight above it cannot see a finger go down; use “Reach onto a key” there.</li>
         <li>Print the paper keyboard, or draw one with white keys of equal width. An empty table works too.</li>
         <li>Drag the four round handles to the corners of your keyboard, then lock it. Tape the paper down.</li>
-        <li>Lift a finger clearly and tap. Missed notes: raise the sensitivity. Extra notes: lower it.</li>
+        <li>Lift a finger clearly and tap. Missed notes: raise the sensitivity. Extra notes: lower it. If your left hand plays the high notes, switch “Mirror the picture”.</li>
         <li>Use plenty of light. In dim light a webcam slows down and misses fast taps.</li>
       </ol>
     </div>
@@ -153,13 +154,15 @@ const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const noteName = m => NAMES[m%12] + (Math.floor(m/12)-1);
 
 /* ---------- settings ---------- */
-const DEF = {side:'front',mode:'tap',sens:6,count:'10',low:'60',sound:'piano',pages:'1',thumbs:true,ring:false,cam:'',quads:{}};
+const DEF = {side:'front',mode:'tap',sens:6,count:'10',low:'60',sound:'piano',pages:'1',thumbs:true,ring:false,cam:'',quads:{},mirror:{front:false,mine:true}};
 let S = {...DEF};
 try{ S = {...DEF, ...JSON.parse(localStorage.getItem('tablepiano')||'{}')}; }catch(e){}
 const save = () => { try{ localStorage.setItem('tablepiano', JSON.stringify(S)); }catch(e){} };
 // corner order: far left, far right, near right, near left. Player's view, 0..1
 const defaultQuad = () => S.side==='front' ? [[.1,.4],[.9,.4],[.82,.78],[.18,.78]] : [[.18,.35],[.82,.35],[.92,.78],[.08,.78]];
 let quad;
+// How the camera picture is turned on screen. Opposite the player: half a turn. Mirror: left and right swapped
+const view = () => { const fy=S.side==='front'; return {fx:fy!==!!S.mirror[S.side], fy}; };
 const loadQuad = () => { quad = (S.quads[S.side] || defaultQuad()).map(p=>[...p]); };
 
 /* ---------- keyboard geometry: u left to right, v far (0) to near (1) ---------- */
@@ -412,9 +415,9 @@ function frame(){
 function step(now){
   if(lastFrame && now>lastFrame) fps+=(1000/(now-lastFrame)-fps)*.1;
   lastFrame=now;
-  const W=video.videoWidth, Ht=video.videoHeight, flip=S.side==='front';
+  const W=video.videoWidth, Ht=video.videoHeight, flip=view();
   const res=landmarker.detectForVideo(video,now), found=res.landmarks.map(l=>l.map(p=>[p.x*W,p.y*Ht]));
-  const toUV=p=>{ const x=p[0]/W,y=p[1]/Ht; return apply(Hi,flip?1-x:x,flip?1-y:y); };
+  const toUV=p=>{ const x=p[0]/W,y=p[1]/Ht; return apply(Hi,flip.fx?1-x:x,flip.fy?1-y:y); };
   const r=(10-S.sens)/9, o={mode:S.mode,thumbs:S.thumbs,vth:.55+r*1.5,tth:.04+r*.09,
     sticky:(p,k)=>{ const [u,v]=toUV(p), m=.12/+S.count; return u>k.u0-m&&u<k.u1+m&&v>-.08&&v<(k.black?BLACK_V+.06:1.15)&&(k.black||!keys.some(b=>b.black&&v<BLACK_V-.06&&u>b.u0+m*.5&&u<b.u1-m*.5)); }};
   // keep each hand's identity between frames
@@ -435,7 +438,7 @@ function step(now){
   draw(now,flip);
 }
 function draw(now,flip){
-  const W=canvas.width,Ht=canvas.height; g.save(); if(flip){ g.translate(W,Ht); g.rotate(Math.PI); } g.drawImage(video,0,0,W,Ht); g.restore();
+  const W=canvas.width,Ht=canvas.height; g.save(); g.translate(flip.fx?W:0,flip.fy?Ht:0); g.scale(flip.fx?-1:1,flip.fy?-1:1); g.drawImage(video,0,0,W,Ht); g.restore();
   const on=new Set(held.values()), P=(u,v)=>{ const [x,y]=apply(H,u,v); return [x*W,y*Ht]; };
   const poly=(k,v1)=>{ g.beginPath(); [[k.u0,0],[k.u1,0],[k.u1,v1],[k.u0,v1]].forEach(([u,v],i)=>{ const p=P(Math.max(0,Math.min(1,u)),v); i?g.lineTo(...p):g.moveTo(...p); }); g.closePath(); };
   g.lineWidth=2.5; g.lineJoin='round'; g.textAlign='center';
@@ -443,7 +446,7 @@ function draw(now,flip){
   for(const k of keys) if(k.black){ poly(k,BLACK_V); g.fillStyle=on.has(k.m)?'rgba(255,106,61,.85)':'rgba(18,17,19,.6)'; g.fill(); g.strokeStyle='rgba(244,239,227,.6)'; g.stroke(); }
   g.font='600 20px system-ui,sans-serif'; g.lineWidth=5; g.strokeStyle='rgba(18,17,19,.8)'; g.fillStyle='#f4efe3';
   for(const k of keys) if(!k.black){ const p=P((k.u0+k.u1)/2,.88); g.strokeText(noteName(k.m),...p); g.fillText(noteName(k.m),...p); }
-  const vw=video.videoWidth,vh=video.videoHeight, at=(x,y)=>[(flip?1-x:x)*W,(flip?1-y:y)*Ht];
+  const vw=video.videoWidth,vh=video.videoHeight, at=(x,y)=>[(flip.fx?1-x:x)*W,(flip.fy?1-y:y)*Ht];
   for(const h of hands) if(!h.miss) h.f.forEach((f,i)=>{ if(i===0&&!S.thumbs) return; const p=h.lm[TIPS[i]],[x,y]=at(p[0]/vw,p[1]/vh);
     g.beginPath(); g.arc(x,y,f.key?15:9,0,7); g.fillStyle=f.key?'#ff6a3d':'#d9b36c'; g.fill(); g.lineWidth=3; g.strokeStyle='#121113'; g.stroke(); });
   ripples=ripples.filter(r=>now-r.t<350);
@@ -478,9 +481,10 @@ addEventListener('beforeprint',buildSheet);
 $('print').onclick=()=>{ buildSheet(); window.print(); };
 
 /* ---------- controls ---------- */
-function refresh(){ allOff(); dropHands(); buildKeys(); drawKeys(); loadQuad(); updateH(); placeCorners(); $('sensLabel').hidden=S.mode!=='tap'; }
+function refresh(){ allOff(); dropHands(); buildKeys(); drawKeys(); loadQuad(); updateH(); placeCorners(); $('sensLabel').hidden=S.mode!=='tap'; $('mirror').checked=!!S.mirror[S.side]; }
 for(const id of ['side','mode','count','low','sound','pages']){ $(id).value=S[id]; if(!$(id).value){ S[id]=DEF[id]; $(id).value=S[id]; } $(id).onchange=()=>{ S[id]=$(id).value; save(); refresh(); }; }
 for(const id of ['thumbs','ring']){ $(id).checked=S[id]; $(id).onchange=()=>{ S[id]=$(id).checked; save(); }; }
+$('mirror').onchange=()=>{ S.mirror={...S.mirror,[S.side]:$('mirror').checked}; save(); refresh(); };
 $('sens').value=S.sens; $('sens').oninput=()=>{ S.sens=+$('sens').value; save(); };
 $('cam').onchange=async()=>{ S.cam=$('cam').value; save(); dropHands(); try{ await openCam(); }catch(e){ stopCam(camError(e)); } };
 $('start').onclick=start; $('stop').onclick=()=>stopCam(); $('lock').onclick=()=>setLocked(!locked);
