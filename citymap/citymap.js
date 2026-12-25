@@ -168,8 +168,10 @@
    # version : 20261225-015951 - Second SVG button "SVG + street map": the export with the street map under the places, as vector
    #                             shapes in nested groups (Street_map > Water, Roads, Buildings, Names…). Code: basemap-svg.js
    # version : 20261225-123653 - citymap.css: style for the button "SVG + street map"
+   # version : 20261225-124618 - config.home: marks a home on the map with the built-in house pin or an own SVG/PNG. Always visible
+   #                             (no layer, no cluster), also on the printed map and in the SVG export
    ========================================================================= */
-const version = "20261225-123653";
+const version = "20261225-124618";
 
 (function () {
   'use strict';
@@ -260,6 +262,10 @@ const version = "20261225-123653";
     svgStreetMap: true,         // second button: the same export with the street map as vector shapes under the places
     referencePoints: { name: 'Reference points', points: [] },   // extra SVG layer, e.g. moat corners: [{ name, lat, lon }]
     listPosition: 'bottom',     // place list under the map ('bottom') or as a third column on the right ('right'); phones always use 'bottom'
+    home: null,                 // marks a home (house, guesthouse, hotel) on the map, separate from the layers:
+                                // { lat, lon, name: 'Home', text: '', icon: '', size: 44, color: '', anchor: 'bottom', link: true }
+                                // icon '' = built-in house pin (in `color`, default the accent colour); or an image next to the
+                                // page: "home.svg" / "home.png". anchor = the part of the icon on the spot: 'bottom' or 'center'
     distanceCenter: null,       // [lat, lon] the km column measures from while "My location" is not used; null = `center`
     mapColors: null,            // own colours for the street map = extra basemap "city" (first in the "Map style" list):
                                 // { label, land, water, roads, mainRoads, parks, buildings, rail, borders, labels, waterLabels,
@@ -369,6 +375,7 @@ const version = "20261225-123653";
       locateTitle: 'Show my location',
       resetViewTitle: 'Show all places',
       locating: 'Finding your location…',
+      homeName: 'Home',
       youAreHere: 'You are here',
       accuracy: 'Accuracy: about {n} m',
       locateDenied: 'Location access was denied. Allow it in your browser settings to use this button.',
@@ -1273,6 +1280,7 @@ const version = "20261225-123653";
     });
     initEdgeHints();
     initBasemap();
+    initHome();
     initLocate();
     initResetView();
   }
@@ -1299,6 +1307,8 @@ const version = "20261225-123653";
     // Quarter zoom steps for this one fit: whole steps would often show far more than the share.
     const snap = map.options.zoomSnap;
     map.options.zoomSnap = 0.25;
+    const home = homePoint();
+    if (home) core.push([home.lat, home.lon]);   // the home is always in the opening view
     map.fitBounds(L.latLngBounds(core), { padding: [20, 20], maxZoom: 16, animate: false });
     map.options.zoomSnap = snap;
   }
@@ -1992,6 +2002,54 @@ const version = "20261225-123653";
     });
   }
 
+  // ── HOME (config.home) ──────────────────────────────────────────────────────
+  // One fixed marker outside the layers and clusters. Built-in house pin: 44 x 52 units, the tip is the exact spot.
+  const HOME_PIN = 'M22 51C17 43 3 34 3 21A19 19 0 0 1 41 21C41 34 27 43 22 51Z';
+  const HOME_HOUSE = 'M22 9L9.5 20.2H13V31H19.3V23.5H24.7V31H31V20.2H34.5Z';
+  function homePoint() {
+    if (!isPlainObject(cfg.home)) return null;
+    const lat = toFloat(cfg.home.lat), lon = toFloat(cfg.home.lon);
+    if (isNaN(lat) || isNaN(lon)) return null;
+    const size = Number(cfg.home.size) > 0 ? Number(cfg.home.size) : 44;
+    return { lat, lon, size, name: String(cfg.home.name || S.homeName), color: String(cfg.home.color || (cfg.theme && cfg.theme.accent) || '#c0533a') };
+  }
+  function homePinShapes(color) {
+    return `<path d="${HOME_PIN}" fill="${escH(color)}" stroke="#ffffff" stroke-width="2.5"/><path d="${HOME_HOUSE}" fill="#ffffff"/>`;
+  }
+  function initHome() {
+    const h = homePoint();
+    if (!h) {
+      if (cfg.home) console.warn('citymap: config.home needs a valid lat and lon.');
+      return;
+    }
+    const builtIn = () => {
+      const w = Math.round(h.size * 44 / 52);
+      return L.divIcon({
+        className: 'home-marker', iconSize: [w, h.size], iconAnchor: [w / 2, h.size], popupAnchor: [0, -h.size + 4], tooltipAnchor: [w / 2, -h.size / 2],
+        html: `<svg viewBox="0 0 44 52" width="${w}" height="${h.size}" aria-hidden="true">${homePinShapes(h.color)}</svg>`
+      });
+    };
+    const src = String(cfg.home.icon || '').trim();
+    const centred = cfg.home.anchor === 'center';
+    const own = () => L.divIcon({
+      className: 'home-marker', iconSize: [h.size, h.size], iconAnchor: [h.size / 2, centred ? h.size / 2 : h.size],
+      popupAnchor: [0, centred ? -h.size / 2 : -h.size], tooltipAnchor: [h.size / 2, centred ? 0 : -h.size / 2],
+      html: `<img src="${escH(new URL(src, window.location.href).href)}" alt="" style="object-position:${centred ? 'center' : 'bottom'}">`
+    });
+    const text = String(cfg.home.text || '').trim();
+    const link = cfg.home.link === false ? '' :
+      `<a class="popup-link" href="${escH(GMAPS_SEARCH + h.lat + ',' + h.lon)}" target="_blank" rel="noopener">📍 ${escH(S.googleMaps)}</a>`;
+    const marker = L.marker([h.lat, h.lon], { icon: src ? own() : builtIn(), zIndexOffset: 900, alt: h.name })
+      .bindPopup(`<div class="popup-body"><div class="popup-name">${escH(h.name)}</div>${text ? `<div class="popup-remark">${escH(text)}</div>` : ''}${link}</div>`, { maxWidth: popupMaxWidth() })
+      .bindTooltip(escH(h.name), { direction: 'right' })
+      .addTo(map);
+    const img = src && marker.getElement().querySelector('img');
+    if (img) img.addEventListener('error', () => {
+      console.warn('citymap: home icon not found, using the built-in one:', src);
+      marker.setIcon(builtIn());
+    });
+  }
+
   // ── MY LOCATION ─────────────────────────────────────────────────────────────
   const LOCATE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
   let locateLayers = [], toastTimer = null;
@@ -2247,11 +2305,14 @@ const version = "20261225-123653";
     let refPoints = (ref.points || []).map(p => ({ name: String(p.name || ''), lat: toFloat(p.lat), lon: toFloat(p.lon) }))
       .filter(p => !isNaN(p.lat) && !isNaN(p.lon))
       .map(p => Object.assign(p, { pt: map.project([p.lat, p.lon], zoom) }));
+    let home = homePoint();
+    if (home) home.pt = map.project([home.lat, home.lon], zoom);
     // With the street map: when all places together need too many tiles (one far-away place is enough), the file gets
     // only what is on the screen, places and street map alike. The numbers stay those of the full list.
     let screenOnly = null;
     if (withMap && places.length) {
-      const xs = places.concat(refPoints).map(p => p.pt.x), ys = places.concat(refPoints).map(p => p.pt.y);
+      const pts = places.concat(refPoints, home || []);
+      const xs = pts.map(p => p.pt.x), ys = pts.map(p => p.pt.y);
       const full = { x1: Math.min(...xs) - PAD, y1: Math.min(...ys) - PAD, x2: Math.max(...xs) + PAD, y2: Math.max(...ys) + PAD };
       if (CitymapBasemapSvg.tileCount(full, zoom) > SVG_MAX_TILES) {
         const b = map.getPixelBounds();
@@ -2259,6 +2320,7 @@ const version = "20261225-123653";
         const onScreen = p => p.pt.x >= b.min.x && p.pt.x <= b.max.x && p.pt.y >= b.min.y && p.pt.y <= b.max.y;
         places = places.filter(onScreen);
         refPoints = refPoints.filter(onScreen);
+        if (home && !onScreen(home)) home = null;
       }
     }
     if (!places.length && !refPoints.length) { toast(S.noLayers); return; }
@@ -2280,7 +2342,7 @@ const version = "20261225-123653";
       return Math.max(4, Math.min(7, Math.floor((room / w10) * 10 * 4) / 4));
     }
 
-    const all = places.map(p => p.pt).concat(refPoints.map(p => p.pt));
+    const all = places.concat(refPoints, home || []).map(p => p.pt);
     let minX = Math.min(...all.map(p => p.x)), minY = Math.min(...all.map(p => p.y));
     let maxX = Math.max(...all.map(p => p.x)), maxY = Math.max(...all.map(p => p.y));
 
@@ -2332,6 +2394,7 @@ const version = "20261225-123653";
     const ox = minX - PAD, oy = minY - PAD;
     const W = Math.ceil(maxX - minX + 2 * PAD), H = Math.ceil(maxY - minY + 2 * PAD);
     const n = v => (Math.round(v * 100) / 100).toString();
+    const n4 = v => (Math.round(v * 10000) / 10000).toString();
     const esc = v => escH(v);   // XML-safe text and attribute values
 
     const usedIds = new Set();
@@ -2382,10 +2445,13 @@ const version = "20261225-123653";
       return `    <path d="M${n(x - a)} ${n(y)}H${n(x + a)}M${n(x)} ${n(y - a)}V${n(y + a)}" stroke="#000000" stroke-width="1" fill="none"/>\n`;
     }).join('')) : '';
 
+    // The home: always the built-in pin as vector shapes (an own SVG/PNG stays on the web map only).
+    const homeLayer = home ? group(home.name, `    <g transform="translate(${n(home.pt.x - ox - home.size * 22 / 52)} ${n(home.pt.y - oy - home.size)}) scale(${n4(home.size / 52)})">${homePinShapes(home.color)}</g>\n`) : '';
+
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- ${esc(cfg.documentTitle || cfg.name).replace(/-{2,}/g, '-')}. Web Mercator, zoom ${zoom}, 1 unit = 1 screen pixel; top-left = world pixel ${n(ox)}, ${n(oy)} at this zoom. -->
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-${mapLayer}${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}</svg>
+${mapLayer}${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}${homeLayer}</svg>
 `;
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const a = document.createElement('a');

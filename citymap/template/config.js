@@ -1,4 +1,4 @@
-/* version = "20261222-002456"
+/* version = "20261225-124618"
    Settings of your map. Change the text between the quotes. Keep the commas and brackets. */
 window.CITYMAP_CONFIG = {
   // Title
@@ -8,6 +8,10 @@ window.CITYMAP_CONFIG = {
   // Start position of the map: [latitude, longitude]
   center: [48.8566, 2.3522],
   zoom: 12,
+
+  // Your home, guesthouse or hotel on the map (optional). Remove the // and fill in the position.
+  // icon: "" = a house pin, or your own picture in this folder: "home.svg" or "home.png"
+  // home: { lat: 48.8566, lon: 2.3522, name: "Home", text: "", icon: "", size: 44 },
 
   // Your Google Sheet: paste the ID between the quotes
   sheet: { id: "PUT_THE_SHEET_ID_HERE", dataTab: "MASTER", layersTab: "LAYERS" },

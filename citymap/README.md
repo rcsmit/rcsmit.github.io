@@ -437,6 +437,7 @@ Set these keys in `config.js`. Only `center` and `sheet.id` (or `sheet.proxy`) a
 | `locate` | `true` | Shows the "My location" button below the zoom control. Refer to **My location** below. `false`: removes the button. |
 | `resetView` | `true` | Shows the "Show all" button below the location button. The button zooms back to the start view (all places of the active layers). `false`: removes the button. |
 | `qr` | `{enabled:false, url:""}` | `enabled:true`: adds a "QR code" button (window with SVG download) and a QR code on the printed map. The QR code contains `url` (or the current page address) and the active `?layer=` selection. |
+| `home` | `null` | Marks a home, guesthouse or hotel on the map. Refer to **Home on the map** below. |
 | `distanceCenter` | `center` | `[lat, lon]`: the point for the km column, if the visitor did not use "My location". |
 | `listPosition` | `"bottom"` | `"bottom"`: the place list is below the map. `"right"`: the place list is a third column. Each place shows its name, the 🔍 and 📍 icons and the description on a separate line. Telephones always show the list at the bottom. |
 | `allMapsLink` | `{url:"https://rcsmit.github.io/citymap/", text:"ALL CITYMAPS"}` | Banner link below the QR button and the print button. `url:""`: removes the link. |
@@ -531,6 +532,34 @@ showMapStyle: true,
 - The map shows the position as a blue diamond that pulses, with a circle for the accuracy. The button is at the top right, adjacent to the zoom buttons.
 - The engine does not keep or track the position.
 - The button needs https. GitHub Pages uses https.
+
+### Home on the map
+
+`home` puts one icon on the map. The icon is not part of a layer, thus it always shows. It also shows on the printed map.
+
+CAUTION: `config.js` is public. Everybody can see the position. Do not use the exact position of a private address.
+
+1. Open Google Maps. Push and hold (or right-click) the position. Copy the two numbers.
+2. Add this line to the block of the city in `config.js`:
+
+```js
+home: { lat: 39.7551, lon: 2.9013, name: "Home", text: "Ring the bell", icon: "home.png", size: 44 },
+```
+
+3. For your own icon, put the SVG or PNG file in the folder of the map (adjacent to `index.html`).
+
+| Key | Default | Function |
+|---|---|---|
+| `lat`, `lon` | – | The position. These two keys are necessary. |
+| `name` | `"Home"` | Name in the popup. |
+| `text` | empty | Extra text in the popup. |
+| `icon` | empty | File name or URL of an SVG or PNG. If it is empty, or if the file is missing, the map shows the built-in house pin. |
+| `size` | `44` | Height of the icon in pixels. |
+| `color` | `theme.accent` | Colour of the built-in house pin. |
+| `anchor` | `"bottom"` | The part of your icon that is on the position: `"bottom"` (pin) or `"center"` (round icon). |
+| `link` | `true` | Shows a Google Maps link in the popup. `false`: no link. |
+
+The start view always includes the home. The SVG export shows the built-in house pin in its own layer, also if you use your own icon.
 
 ### SVG export
 
