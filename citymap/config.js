@@ -1,4 +1,4 @@
-/* version = "20261221-234858"
+/* version = "20261225-122810"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -27,6 +27,7 @@
    # version : 20261219-113900 - kp_d and md moved to citymap/archive/; their data tabs now live in sheet CityMap_archive
   # version : 20261221-225037 - chiangmai: own street map colours (mapColors) and the "Map style" list switched on
   # version : 20261221-234858 - rome, berlin, hamburg, danang, pai, kohphangan, cm_lodging: own street map colours and the "Map style" list
+  # version : 20261225-122810 - New city block "mallorca" (own sheet CityMap_Mallorca, tabs M_MALLORCA / L_MALLORCA)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -643,6 +644,110 @@ window.CITYMAP_CITIES = {
     fallbackMeta: {
       "Markets": { description: "Markets (demo data).", source: "Demo data" },
       "Beaches": { description: "Beaches (demo data).", source: "Demo data" }
+    }
+  },
+
+  // ══ mallorca ═══════════════════════════════════════════════════════════════
+  mallorca: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "René on Mallorca",
+    accentWord: "on",                           // shown in italic gold in the title
+    tagline: "A curated map of Mallorca, around Selva",
+    city:"Mallorca",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [39.7551, 2.9013],                 // [lat, lon] – the church square of Selva (also the start of the km column)
+    zoom: 11,
+    listPosition: "right",
+    // ── Data: the Google Sheet must be shared as "Anyone with the link can view" ─
+    sheet: {
+      id: "1z75rX3XyohDYeWQyiOuzfzkOv9g3iX2HQZJQTrd32aI",
+      dataTab: "M_MALLORCA",
+      layersTab: "L_MALLORCA"
+    },
+
+    // ── Colours ─────────────────────────────────────────────────────────────────
+    // Mallorca: deep Mediterranean header, marès-sandstone cream, bougainvillea accent, lemon-gold highlight (no greens)
+    theme: {
+      cream: "#f8f1e4",
+      warmWhite: "#fffbf4",
+      accent: "#a83268",
+      accentDark: "#86234f",
+      gold: "#f0b840",
+      deep: "#123350",
+      muted: "#5b6069",
+      border: "#e3d7c2",
+      borderSoft: "#f0e8da",
+      subtle: "#9f988c",
+      headerSub: "#abc3d6",
+      disclaimerBg: "#f5ecdb",
+      disclaimerText: "#625744",
+      warnBg: "#fdf0d5",
+      warnBorder: "#ecce8a",
+      warnText: "#7a5200",
+      popupWarn: "#9a5b00"
+    },
+    // 30 fixed layer colours, all readable (3:1+) on the sidebar background, no greens: bougainvillea, sea blue, terracotta ...
+    palette: [
+      "#A83268","#C2541B","#8B4513","#5B3FA8","#A87A0A","#0A74A8","#C8102E","#C86400","#7A3E9D","#0B3C7A",
+      "#4A5568","#0E7CA8","#B0307A","#7D2733","#996515","#2B2B2B","#9C6644","#4361EE","#E0524D","#5E7FA8",
+      "#8E6C8A","#A0522D","#3D405B","#6B4E9B","#A06A76","#7C8A99","#A23B72","#3A5A80","#CC5500","#0B2A3F"
+    ],
+    fonts: { heading: "Playfair Display", body: "Lato" },
+    // layerColors: { "Beaches & Coves": "#0A74A8" },   // optional fixed colour per layer
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    // Own text for this map: remove the // and edit. Keys you leave out keep the standard text.
+    // info: {
+    //   title: "About this map",
+    //   text: ["First paragraph.", "Second paragraph."],
+    // },
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Details such as opening hours, addresses, and phone numbers may have changed. Use this map for inspiration only — always verify before visiting.",
+    popupWarning: "Please verify info",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "mallorca",                     // own basemap preference (separate per city)
+    // ── Sidebar controls (each one is off unless set to true here) ──────────────
+    // Own colours of the street map (= map style "city"). The other styles stay in the "Map style" list.
+    // Sandstone, terracotta roofs and a clear blue sea
+    mapColors: {
+      label: "Mallorca colours",
+      land: "#fbf3e3", water: "#8fc3e0", roads: "#efd9b6", mainRoads: "#e2a878",
+      parks: "#f4e5cb", buildings: "#f0d8c0", rail: "#d6b293", borders: "#c98f9f",
+      labels: "#5a3a2c", waterLabels: "#1c567c"
+    },
+    defaultBasemap: "city",                     // opening style; "positron" = the light grey map from before
+    showMapStyle: true,                        // "Map style" dropdown (false = always the default basemap)
+    showStatus: false,                          // "Status" dropdown, from the sheet's Status column
+    showFilters: false,                         // folding "Filters" panel: min/max ★, min/max reviews and Region
+    // defaultLayers: "all",                       // first 4 layers on load (or a list of names, or "all")
+
+    // ── QR code: sidebar button + on the printed map. Encodes this address plus the active layers ──
+    qr: { enabled: true, url: "https://rcsmit.github.io/mallorca/" },
+
+    // ── Reference points for svg export (Google Places) ---
+    referencePoints: {
+      name: "Landmarks",
+      points: [
+        { name: "Selva church",                lat: 39.7551424, lon: 2.901259 },
+        { name: "Santuari de Lluc",            lat: 39.8225088, lon: 2.8843231 },
+        { name: "Alcúdia town walls",          lat: 39.8546006, lon: 3.1202257 },
+        { name: "Castell d'Alaró",             lat: 39.7337419, lon: 2.7916036 }
+      ]
+    },
+    // ── Demo data, used only when the sheet cannot be reached ───────────────────
+    fallbackData: [
+      { Id:"1", Layer:"Sights", name:"Església de Sant Llorenç", address:"Plaça Major, 07313 Selva", LON:"2.901259", LAT:"39.7551424", website:"", remarks:"Church above the main square of Selva" },
+      { Id:"2", Layer:"Sights", name:"Santuari de Lluc", address:"Plaça dels Pelegrins, 1, 07315 Lluc", LON:"2.8843231", LAT:"39.8225088", website:"", remarks:"Monastery in the mountains; start of many walks" },
+      { Id:"3", Layer:"Hikes & Nature", name:"Fonts Ufanes", address:"07310 Campanet", LON:"2.9650754", LAT:"39.7935578", website:"", remarks:"Springs in the forest after heavy rain" },
+      { Id:"4", Layer:"Beaches & Coves", name:"Platja de Muro", address:"Platja de Muro", LON:"3.1182256", LAT:"39.8089205", website:"", remarks:"Long, shallow sandy beach" }
+    ],
+    fallbackMeta: {
+      "Sights": { description: "Sights (demo data).", source: "Demo data" },
+      "Hikes & Nature": { description: "Hikes and nature (demo data).", source: "Demo data" },
+      "Beaches & Coves": { description: "Beaches (demo data).", source: "Demo data" }
     }
   },
 
