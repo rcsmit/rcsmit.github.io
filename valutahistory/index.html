@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Valutahistorie: hoeveel dagen op welke koers</title>
-<meta name="description" content="Histogram van de wisselkoers tussen twee valuta: het aantal dagen per koersklasse, met cumulatieve verdeling.">
+<title>Currency history: how many days at which rate</title>
+<meta name="description" content="Histogram of the exchange rate between two currencies: number of days per rate class, with cumulative distribution.">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <style>
   :root{
@@ -18,6 +18,8 @@
   main{max-width:880px;margin:0 auto;padding:28px 18px 48px}
   h1{font:600 1.7rem/1.2 "Iowan Old Style","Palatino Linotype",Georgia,serif;margin:0 0 18px;letter-spacing:-.01em}
 
+  .lang{float:right;font-size:.85rem;color:var(--mute)}
+  .lang button[aria-current="true"]{color:var(--ink);text-decoration:none;font-weight:600}
   .pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:0 0 6px;font-size:1.05rem}
   .pair label{color:var(--mute)}
   .pair input{font:inherit;color:inherit;background:transparent;border:0;border-bottom:1.5px solid var(--ink);
@@ -62,21 +64,22 @@
 </head>
 <body>
 <main>
-  <h1>Hoeveel dagen stond de koers waar?</h1>
+  <div class="lang" role="group" aria-label="Language"><button type="button" class="link" data-lang="en">EN</button> · <button type="button" class="link" data-lang="nl">NL</button></div>
+  <h1 data-i18n="h1"></h1>
 
   <div class="pair">
     <label for="from">1</label>
-    <input id="from" list="cur" autocomplete="off" spellcheck="false" aria-label="Van valuta">
+    <input id="from" list="cur" autocomplete="off" spellcheck="false" aria-label="From currency">
     <label for="to">=</label>
-    <input id="to" list="cur" autocomplete="off" spellcheck="false" aria-label="Naar valuta">
-    <button class="link" id="swap" type="button" title="Wissel de twee valuta's">wissel om</button>
+    <input id="to" list="cur" autocomplete="off" spellcheck="false" aria-label="To currency">
+    <button class="link" id="swap" type="button" data-i18n="swap" data-i18n-title="swapTitle"></button>
   </div>
   <datalist id="cur"></datalist>
   <p class="name" id="names"></p>
 
   <div class="controls">
-    <div class="periods" id="periods" role="group" aria-label="Periode"></div>
-    <label class="width">Klassebreedte <input id="width" type="number" min="0" step="any" inputmode="decimal" placeholder="auto"></label>
+    <div class="periods" id="periods" role="group" aria-label="Period"></div>
+    <label class="width"><span data-i18n="width"></span> <input id="width" type="number" min="0" step="any" inputmode="decimal" placeholder="auto"></label>
   </div>
 
   <p id="status" role="status"></p>
@@ -84,13 +87,14 @@
   <div id="chart"></div>
 
   <table id="tbl">
-    <thead><tr><th>Koers</th><th>Dagen</th><th>Aandeel</th><th>Cumulatief dagen</th><th>Cumulatief</th></tr></thead>
+    <thead><tr><th data-i18n="thRate"></th><th data-i18n="thDays"></th><th data-i18n="thShare"></th><th data-i18n="thCumDays"></th><th data-i18n="thCum"></th></tr></thead>
     <tbody></tbody>
   </table>
-  <p class="note">Cumulatief is het aandeel dagen met een koers onder het einde van de klasse. Elke kalenderdag telt mee; waar een dag ontbreekt, geldt de laatste bekende koers.</p>
+  <p class="note" data-i18n="note"></p>
 
   <footer>
-    Koersen: <a href="https://frankfurter.dev">frankfurter.dev</a> (centrale banken en marktdata). Geen financieel advies. ·
+    <span data-i18n="footer"></span> <a href="https://frankfurter.dev">frankfurter.dev</a> ·
+    <span data-i18n="disclaimer"></span> ·
     <a href="https://rcsmit.github.io/legal/">Legal</a>
   </footer>
 </main>
@@ -99,7 +103,28 @@
 const version = "20261226-124500";
 
 const API = "https://api.frankfurter.dev/v2";
-const PERIODS = [["1J",1],["3J",3],["5J",5],["10J",10],["Alles",0]];
+const PERIODS = [["1y",1],["3y",3],["5y",5],["10y",10],["all",0]];
+const I18N = {
+  en:{ loc:"en-US", h1:"How many days was the rate where?", swap:"swap", swapTitle:"Swap the two currencies", width:"Class width",
+    thRate:"Rate", thDays:"Days", thShare:"Share", thCumDays:"Cumulative days", thCum:"Cumulative",
+    note:"Cumulative is the share of days with a rate below the end of the class. Every calendar day counts; where a day is missing, the last known rate applies.",
+    footer:"Rates:", disclaimer:"Not financial advice.", periods:{"1y":"1Y","3y":"3Y","5y":"5Y","10y":"10Y","all":"All"},
+    names:(a,b)=>`${a} to ${b}`, to:"to", loading:"Loading rates…", same:"Pick two different currencies.",
+    failed:"Could not load rates: ", unknown:"Unknown currency: ", nochart:"The chart could not load. The table below is complete.",
+    xTitle:(a,b)=>`Rate: ${b} per 1 ${a}`, yTitle:"Number of days", days:"days", title:"Currency history: how many days at which rate",
+    summary:(o)=>`${o.total} days, from ${o.min} to ${o.max}, average ${o.mean}, median ${o.median}. The latest rate is <b>${o.now}</b>; on ${o.lower}% of the days it was lower.` },
+  nl:{ loc:"nl-NL", h1:"Hoeveel dagen stond de koers waar?", swap:"wissel om", swapTitle:"Wissel de twee valuta's", width:"Klassebreedte",
+    thRate:"Koers", thDays:"Dagen", thShare:"Aandeel", thCumDays:"Cumulatief dagen", thCum:"Cumulatief",
+    note:"Cumulatief is het aandeel dagen met een koers onder het einde van de klasse. Elke kalenderdag telt mee; waar een dag ontbreekt, geldt de laatste bekende koers.",
+    footer:"Koersen:", disclaimer:"Geen financieel advies.", periods:{"1y":"1J","3y":"3J","5y":"5J","10y":"10J","all":"Alles"},
+    names:(a,b)=>`${a} naar ${b}`, to:"tot", loading:"Koersen laden…", same:"Kies twee verschillende valuta.",
+    failed:"Koersen laden lukte niet: ", unknown:"Onbekende valuta: ", nochart:"De grafiek kon niet laden. De tabel hieronder is volledig.",
+    xTitle:(a,b)=>`Koers: ${b} voor 1 ${a}`, yTitle:"Aantal dagen", days:"dagen", title:"Valutahistorie: hoeveel dagen op welke koers",
+    summary:(o)=>`${o.total} dagen, van ${o.min} tot ${o.max}, gemiddeld ${o.mean}, mediaan ${o.median}. De laatste koers is <b>${o.now}</b>; op ${o.lower}% van de dagen lag hij lager.` }
+};
+let lang = "en";
+try { const l = localStorage.getItem("vh-lang"); if (l === "nl" || l === "en") lang = l; } catch(e){}
+const T = () => I18N[lang];
 const PLOTLY_SOURCES = [
   "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js",
@@ -108,14 +133,15 @@ const PLOTLY_SOURCES = [
 const DAY = 86400000;
 
 const $ = id => document.getElementById(id);
-const state = { from:"EUR", to:"THB", period:"10J", width:null };
+const state = { from:"EUR", to:"THB", period:"10y", width:null };
 let currencies = {};          // code -> {name,type,start,end}
 let plotlyOk = false;
 let renderToken = 0;
 const cache = new Map();
 
 /* ---------- helpers ---------- */
-const nf = (x, dec) => x.toLocaleString("nl-NL",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+const nf = (x, dec) => x.toLocaleString(T().loc,{minimumFractionDigits:dec,maximumFractionDigits:dec});
+const ni = x => x.toLocaleString(T().loc);
 const iso = t => new Date(t).toISOString().slice(0,10);
 const toT = s => { const [y,m,d] = s.split("-").map(Number); return Date.UTC(y,m-1,d); };
 
@@ -215,7 +241,7 @@ function binData(values){
     const l = lo + i*step;
     return step >= 1
       ? `${nf(l,0)} – ${nf(l+step-0.01,2)}`
-      : `${nf(l,d)} tot ${nf(l+step,d)}`;
+      : `${nf(l,d)} ${T().to} ${nf(l+step,d)}`;
   });
   return { min, max, step, lo, counts, labels };
 }
@@ -226,16 +252,16 @@ async function render(){
   const token = ++renderToken;
   const a = state.from, b = state.to;
   location.hash = `${a}-${b}-${state.period}`;
-  $("names").textContent = `${currencies[a].name} naar ${currencies[b].name}`;
-  if (a === b){ setStatus("Kies twee verschillende valuta."); return; }
-  setStatus("Koersen laden…");
+  $("names").textContent = T().names(currencies[a].name, currencies[b].name);
+  if (a === b){ setStatus(T().same); return; }
+  setStatus(T().loading);
   let values;
   try{
     const all = await getSeries(a, b, periodStart(state.period));
     values = all;
   }catch(e){
     if (token !== renderToken) return;
-    setStatus("Koersen laden lukte niet: " + e.message);
+    setStatus(T().failed + e.message);
     return;
   }
   if (token !== renderToken) return;
@@ -251,38 +277,37 @@ async function render(){
   const mean = values.reduce((s,v)=>s+v,0)/total;
   const lower = values.filter(v => v < now).length / total * 100;
 
-  $("summary").innerHTML =
-    `${total.toLocaleString("nl-NL")} dagen, van ${nf(bins.min,dec)} tot ${nf(bins.max,dec)}, gemiddeld ${nf(mean,dec)}, mediaan ${nf(median,dec)}. ` +
-    `De laatste koers is <b>${nf(now,dec)}</b>; op ${nf(lower,0)}% van de dagen lag hij lager.`;
+  $("summary").innerHTML = T().summary({ total:ni(total), min:nf(bins.min,dec), max:nf(bins.max,dec),
+    mean:nf(mean,dec), median:nf(median,dec), now:nf(now,dec), lower:nf(lower,0) });
 
   // tabel
   let run = 0;
   $("tbl").querySelector("tbody").innerHTML = bins.counts.map((c,i) => {
     run += c;
-    return `<tr class="${i===nowIdx?"now":""}"><td>${bins.labels[i]}</td><td>${c.toLocaleString("nl-NL")}</td>` +
-      `<td>${nf(100*c/total,1)}%</td><td>${run.toLocaleString("nl-NL")}</td><td>${nf(100*run/total,1)}%</td></tr>`;
+    return `<tr class="${i===nowIdx?"now":""}"><td>${bins.labels[i]}</td><td>${ni(c)}</td>` +
+      `<td>${nf(100*c/total,1)}%</td><td>${ni(run)}</td><td>${nf(100*run/total,1)}%</td></tr>`;
   }).join("");
 
   // grafiek
   const chart = $("chart");
   if (!plotlyOk){
-    chart.innerHTML = '<p class="nochart">De grafiek kon niet laden. De tabel hieronder is volledig.</p>';
+    chart.innerHTML = `<p class="nochart">${T().nochart}</p>`;
     return;
   }
-  chart.innerHTML = "";
+  if (!chart.data) chart.innerHTML = "";
   Plotly.react(chart, [{
     type:"bar", x:bins.labels, y:bins.counts,
     marker:{ color: bins.counts.map((_,i) => i===nowIdx ? "#b4440e" : "#2b3f8f") },
     text: bins.counts.map(c => c ? String(c) : ""), textposition:"outside", cliponaxis:false,
     textfont:{ color:"#1c1b19", size:12 },
     customdata: bins.counts.map(c => nf(100*c/total,1)),
-    hovertemplate:"%{x}<br>%{y} dagen (%{customdata}%)<extra></extra>"
+    hovertemplate:"%{x}<br>%{y} " + T().days + " (%{customdata}%)<extra></extra>"
   }], {
     margin:{ t:24, r:8, b:76, l:52 },
     paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
     font:{ family:"system-ui, -apple-system, Segoe UI, sans-serif", color:"#1c1b19" },
-    xaxis:{ title:{ text:`Koers: ${b} voor 1 ${a}`, standoff:10 }, tickangle:-35, fixedrange:true, showgrid:false, linecolor:"#1c1b19" },
-    yaxis:{ title:{ text:"Aantal dagen" }, fixedrange:true, gridcolor:"#d9d5c9", zeroline:false },
+    xaxis:{ title:{ text:T().xTitle(a,b), standoff:10 }, tickangle:-35, fixedrange:true, showgrid:false, linecolor:"#1c1b19" },
+    yaxis:{ title:{ text:T().yTitle }, fixedrange:true, gridcolor:"#d9d5c9", zeroline:false },
     bargap:0.06
   }, { displayModeBar:false, responsive:true });
 }
@@ -290,7 +315,7 @@ async function render(){
 /* ---------- interactie ---------- */
 function commitCurrency(input, key){
   const code = parseCurrency(input.value);
-  if (!code){ input.classList.add("bad"); setStatus("Onbekende valuta: " + input.value.trim()); return false; }
+  if (!code){ input.classList.add("bad"); setStatus(T().unknown + input.value.trim()); return false; }
   input.classList.remove("bad");
   input.value = code;
   if (state[key] !== code){ state[key] = code; return true; }
@@ -301,32 +326,48 @@ function buildPeriods(){
   const box = $("periods");
   PERIODS.forEach(([label]) => {
     const btn = document.createElement("button");
-    btn.type = "button"; btn.textContent = label;
+    btn.type = "button"; btn.dataset.id = label; btn.textContent = T().periods[label];
     btn.setAttribute("aria-pressed", String(label === state.period));
-    btn.addEventListener("click", () => {
-      state.period = label;
-      [...box.children].forEach(c => c.setAttribute("aria-pressed", String(c.textContent === label)));
-      render();
-    });
+    btn.addEventListener("click", () => { state.period = label; syncPeriodButtons(); render(); });
     box.appendChild(btn);
   });
 }
 
 function syncPeriodButtons(){
-  [...$("periods").children].forEach(c => c.setAttribute("aria-pressed", String(c.textContent === state.period)));
+  [...$("periods").children].forEach(c => c.setAttribute("aria-pressed", String(c.dataset.id === state.period)));
 }
 
 function readHash(){
   const m = location.hash.slice(1).match(/^([A-Za-z0-9]{2,6})-([A-Za-z0-9]{2,6})-([^-]+)$/);
   if (!m) return;
+  const per = decodeURIComponent(m[3]).toLowerCase().replace(/j$/, "y").replace("alles", "all");
   const f = m[1].toUpperCase(), t = m[2].toUpperCase();
   if (currencies[f]) state.from = f;
   if (currencies[t]) state.to = t;
-  if (PERIODS.some(p => p[0] === decodeURIComponent(m[3]))) state.period = decodeURIComponent(m[3]);
+  if (PERIODS.some(p => p[0] === per)) state.period = per;
+}
+
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.title = T().title;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.dataset.i18n;
+    el.textContent = T()[k];
+    if (el.dataset.i18nTitle) el.title = T()[el.dataset.i18nTitle];
+  });
+  [...$("periods").children].forEach(c => c.textContent = T().periods[c.dataset.id]);
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-current", String(b.dataset.lang === lang)));
 }
 
 async function init(){
   buildPeriods();
+  applyLang();
+  document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => {
+    lang = b.dataset.lang;
+    try { localStorage.setItem("vh-lang", lang); } catch(e){}
+    applyLang();
+    if (currencies.EUR) render();
+  }));
   const [, ok] = await Promise.all([loadCurrencies(), loadPlotly().then(v => plotlyOk = v)]);
   readHash();
   syncPeriodButtons();
