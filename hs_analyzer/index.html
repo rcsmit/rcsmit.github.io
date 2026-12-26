@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>const version = "20261225-011943";</script>
+<script>const version = "20261226-011430";</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -30,7 +30,7 @@
   #drop strong { display:block; font:400 32px/1.1 'Bebas Neue',sans-serif; letter-spacing:1.5px; margin-bottom:8px; }
   #drop p { color:#bdb8ae; margin-bottom:20px; }
   #stage.over { outline:3px dashed #7db4ff; outline-offset:-12px; }
-  #busy { position:absolute; left:16px; right:16px; bottom:16px; margin:auto; max-width:460px; background:var(--panel); padding:14px 16px; border-radius:6px; z-index:4; }
+  #busy { flex:none; background:var(--panel); border-top:1px solid var(--line); padding:12px 16px; }
   #busy .row { justify-content:space-between; margin-bottom:8px; flex-wrap:nowrap; }
   progress { width:100%; height:6px; accent-color:var(--good); display:block; }
   #busySub { color:var(--muted); font-size:12px; margin-top:6px; min-height:18px; }
@@ -99,11 +99,11 @@
         <img id="photo" alt="Your handstand photo" hidden>
         <canvas id="view"></canvas>
       </div>
-      <div id="busy" role="status" hidden>
-        <div class="row"><b id="busyTitle"></b><button id="cancelBtn">Cancel</button></div>
-        <progress id="busyBar" max="1"></progress>
-        <div id="busySub"></div>
-      </div>
+    </div>
+    <div id="busy" role="status" hidden>
+      <div class="row"><b id="busyTitle"></b><button id="cancelBtn">Cancel</button></div>
+      <progress id="busyBar" max="1"></progress>
+      <div id="busySub"></div>
     </div>
     <div id="transport" hidden>
       <button id="playBtn" aria-label="Play">Play</button>
@@ -174,8 +174,8 @@
         <label><input type="checkbox" data-opt="angles" checked> Angles</label>
         <label><input type="checkbox" data-opt="score" checked> Score</label>
         <label><input type="checkbox" data-opt="plumb" checked> Plumb line</label>
-        <label><input type="checkbox" data-opt="gScore" checked> Score graph</label>
         <label><input type="checkbox" data-opt="gShoulder" checked> Shoulder graph</label>
+        <label><input type="checkbox" data-opt="gScore" checked> Score graph</label>
       </div>
       <div class="field"><label for="graphPos">Graphs</label><select id="graphPos"><option value="bottom">At the bottom</option><option value="top">At the top</option></select></div>
       <div class="field" id="fpsField"><label for="fps">Measurements per second</label><select id="fps"><option>10</option><option selected>15</option><option>30</option></select></div>
@@ -238,7 +238,9 @@ const fmtT = t => `${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,"0")}`;
 const median = a => { const s = [...a].sort((x,y) => x-y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1]+s[m])/2; };
 function showError(msg){ $("error").textContent = msg || ""; $("error").hidden = !msg; if (msg) $("error").scrollIntoView({ block:"nearest" }); }
 function setBusy(title, frac, sub){
-  $("busy").hidden = !title; if (!title) return;
+  // The panel sits under the video, so the video area changes size when it appears or goes away
+  if ($("busy").hidden !== !title){ $("busy").hidden = !title; fit(); if (data) render(); }
+  if (!title) return;
   $("busyTitle").textContent = title;
   if (frac == null) $("busyBar").removeAttribute("value"); else $("busyBar").value = frac;
   $("busySub").textContent = sub || "";
@@ -400,7 +402,7 @@ function torques(lm, side){
 function box(c, x, y, w, h, r){ c.beginPath(); c.roundRect ? c.roundRect(x,y,w,h,r) : c.rect(x,y,w,h); }
 function drawOverlay(c, w, h, t, row, { edit = false, boxes = null } = {}){
   const u = Math.min(w, h)/1080, live = mode === "camera", graphs = mode !== "photo" && data?.rows.length > 1;
-  const list = graphs ? [opts.gScore && "score", opts.gShoulder && "shoulder"].filter(Boolean) : [];
+  const list = graphs ? [opts.gShoulder && "shoulder", opts.gScore && "score"].filter(Boolean) : [];
   const m = 24*u, gh = 190*u, gy = opts.graphPos === "top" ? m : h-gh-m;
   if (boxes) boxes.length = 0;
   c.save(); c.lineJoin = c.lineCap = "round";
