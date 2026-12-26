@@ -32,6 +32,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [hs_reels](https://rcsmit.github.io/hs_reels) | Handstand reels on instagram classified into groups |
 | [acroyoga](https://rcsmit.github.io/acroyoga) | Acroyoga interactive flowchart |
 | [yogaphilo](https://rcsmit.github.io/yogaphilo) | Animations about Tattvas - Sutras from Patanjali - Bhagvad Gita |
+| [fitnessplan](https://rcsmit.github.io/fitnessplan) | 12-week plan for general strength and handstands, with 3D exercise previews, set tracker and rest timer |
 
 ---
 
