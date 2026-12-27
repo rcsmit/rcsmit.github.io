@@ -526,7 +526,17 @@ const DATA = __DATA__;
     var colorscale = [];
     for (var zz = 0; zz <= 500; zz += 25) colorscale.push([zz / 500, aqiColor(zz)]);
     var tickv = [], tickt = [];
-    for (var m = 1; m <= 12; m++) { tickv.push(doy(2021, m, 1)); tickt.push(MONTHS[m - 1]); }
+    for (var m = 1; m <= 12; m++) {
+      var ml = (Date.UTC(2021, m, 1) - Date.UTC(2021, m - 1, 1)) / 86400000;
+      tickv.push(doy(2021, m, 1) + (ml - 1) / 2); tickt.push(MONTHS[m - 1]);
+    }
+    var mshapes = [];
+    ys.forEach(function (y, i) {
+      for (var m = 2; m <= 12; m++) {
+        var xb = doy(y, m, 1) - 0.5;
+        mshapes.push({ type: "line", xref: "x", yref: "y", x0: xb, x1: xb, y0: i - 0.5, y1: i + 0.5, line: { color: "#222", width: 1 }, layer: "above" });
+      }
+    });
     var rows = ys.map(function (_, i) { return i; });
     var trace = {
       type: "heatmap", z: z, x: Array.from({ length: 366 }, function (_, i) { return i + 1; }), y: rows, customdata: cd,
@@ -538,7 +548,7 @@ const DATA = __DATA__;
       title: { text: "<b>Alle jaren per dag van het jaar</b>", x: 0.01, xanchor: "left", y: 0.97, yanchor: "top", font: { size: 20 } },
       xaxis: { side: "top", tickmode: "array", tickvals: tickv, ticktext: tickt, showgrid: false, zeroline: false, fixedrange: true, range: [0.5, 366.5], ticks: "", tickfont: { size: 12, color: "#555" } },
       yaxis: { tickmode: "array", tickvals: rows, ticktext: ys.map(String), showgrid: false, zeroline: false, fixedrange: true, range: [ys.length - 0.5, -0.5], ticks: "", tickfont: { size: 12, color: "#555" } },
-      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#ffffff", font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }
+      shapes: mshapes, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#ffffff", font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }
     };
     return { traces: [trace], layout: layout };
   }
