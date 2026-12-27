@@ -141,6 +141,12 @@ const DATA = __DATA__;
 <script>
 (function () {
   "use strict";
+  /* Vaste hoogte per grafiek: voorkomt dat Plotly bij een resize (mobiele adresbalk) inklapt. */
+  function P(el, tr, lay, cfg) {
+    if (typeof el === "string") el = document.getElementById(el);
+    el.style.height = (lay.height || 450) + "px";
+    return Plotly.react(el, tr, lay, cfg);
+  }
   var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var WDAYS  = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
@@ -373,7 +379,7 @@ const DATA = __DATA__;
     var bands = [[0,50],[50,100],[100,150],[150,200],[200,300]].map(function (b, i) {
       return { type: "rect", xref: "paper", x0: 0, x1: 1, yref: "y", y0: b[0], y1: b[1], fillcolor: aqiColor(b[0] + 26), opacity: 0.10, line: { width: 0 }, layer: "below" };
     });
-    Plotly.react("cmpLine", tr, {
+    P("cmpLine", tr, {
       height: 460, margin: { l: 54, r: 20, t: 14, b: 40 }, hovermode: "closest",
       xaxis: { tickmode: "array", tickvals: tickv, ticktext: tickt, range: [1, 366], showgrid: true, gridcolor: "#e6e8ee", fixedrange: true },
       yaxis: { title: "AQI (PM2.5)", rangemode: "tozero", gridcolor: "#e6e8ee", fixedrange: true },
@@ -414,7 +420,7 @@ const DATA = __DATA__;
     });
     var cs = []; for (var q = 0; q <= 300; q += 25) cs.push([q / 300, aqiColor(q)]);
     var yl = ascYears.map(function (y, i) { return i; });
-    Plotly.newPlot("cmpHeat", [{ type: "heatmap", z: z, x: MONTHS, y: yl, text: hov, hoverinfo: "text", colorscale: cs, zmin: 0, zmax: 300, showscale: false, xgap: 2, ygap: 2, hoverongaps: false }], {
+    P("cmpHeat", [{ type: "heatmap", z: z, x: MONTHS, y: yl, text: hov, hoverinfo: "text", colorscale: cs, zmin: 0, zmax: 300, showscale: false, xgap: 2, ygap: 2, hoverongaps: false }], {
       height: Math.max(260, 34 * ascYears.length + 70), margin: { l: 50, r: 14, t: 30, b: 8 },
       annotations: (function () { var a = []; z.forEach(function (r, i) { r.forEach(function (v, j) { if (v !== null) a.push({ x: MONTHS[j], y: yl[i], text: txt[i][j], showarrow: false, font: { size: 12, color: textOn(aqiColor(v)) } }); }); }); return a; })(),
       xaxis: { side: "top", fixedrange: true }, yaxis: { tickmode: "array", tickvals: yl, ticktext: ascYears.map(String), range: [ascYears.length - 0.5, -0.5], fixedrange: true },
@@ -438,7 +444,7 @@ const DATA = __DATA__;
         text: series[k].map(function (v) { return v >= 10 ? String(v) : ""; }), textposition: "inside", textfont: { color: textOn(d[1]) },
         hovertemplate: "%{x}: %{y} days " + d[0] + "<extra></extra>" };
     });
-    Plotly.newPlot("cmpBars", tr, { barmode: "stack", height: 360, margin: { l: 50, r: 14, t: 14, b: 40 }, yaxis: { title: "days", gridcolor: "#e6e8ee", fixedrange: true }, xaxis: { type: "category", fixedrange: true },
+    P("cmpBars", tr, { barmode: "stack", height: 360, margin: { l: 50, r: 14, t: 14, b: 40 }, yaxis: { title: "days", gridcolor: "#e6e8ee", fixedrange: true }, xaxis: { type: "category", fixedrange: true },
       legend: { orientation: "h", y: -0.18 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" } },
       { displayModeBar: false, responsive: true });
   }
@@ -460,7 +466,7 @@ const DATA = __DATA__;
       var a = 0, c = 0; for (var m2 = 2; m2 <= 4; m2++) for (var d2 = 1; d2 <= dim(y, m2); d2++) { var v = days[iso(y, m2, d2)]; if (v !== undefined) { a += v; c++; } }
       ys.push(String(y)); tot.push(s); aqi.push(c >= 40 ? Math.round(a / c * 10) / 10 : null);
     });
-    Plotly.react("fireYear", [
+    P("fireYear", [
       { type: "bar", x: ys, y: tot, name: "Fire hotspots Jan–May", marker: { color: "#e0632f" }, text: tot.map(function (v) { return v.toLocaleString("en-GB"); }), textposition: "outside", cliponaxis: false,
         hovertemplate: "%{x}: %{y:,} hotspots (Jan–May)<extra></extra>" },
       { type: "scatter", mode: "lines+markers", x: ys, y: aqi, yaxis: "y2", name: "Avg AQI Feb–Apr", line: { color: "#1f4e9c", width: 3 }, marker: { size: 8 },
@@ -482,7 +488,7 @@ const DATA = __DATA__;
     });
     var tv = [], tt = []; for (var m = 1; m <= 12; m++) { tv.push(doy(2021, m, 1)); tt.push(MONTHS[m - 1]); }
     var noFire = tr.length === 0;
-    Plotly.react("fireLine", tr, { height: 400, margin: { l: 60, r: 20, t: 14, b: 40 }, hovermode: "closest",
+    P("fireLine", tr, { height: 400, margin: { l: 60, r: 20, t: 14, b: 40 }, hovermode: "closest",
       annotations: noFire ? [{ xref: "paper", yref: "paper", x: 0.5, y: 0.5, showarrow: false, font: { size: 16, color: "#5b6475" },
         text: "No fire hotspot data for the selected years. Pick a year up to " + fireYears[fireYears.length - 1] + "." }] : [],
       xaxis: { tickmode: "array", tickvals: tv, ticktext: tt, range: [1, 366], gridcolor: "#e6e8ee", fixedrange: true },
@@ -500,7 +506,7 @@ const DATA = __DATA__;
       }
       sc.push({ type: "scatter", mode: "markers", x: x, y: yv, text: tx, hoverinfo: "text", name: String(y), marker: { size: 9, color: colorOf[y], line: { color: "#fff", width: 1 } } });
     });
-    Plotly.react("fireScatter", sc, { height: 420, margin: { l: 60, r: 20, t: 14, b: 50 },
+    P("fireScatter", sc, { height: 420, margin: { l: 60, r: 20, t: 14, b: 50 },
       xaxis: { type: "log", title: "fire hotspots in the month (log)", gridcolor: "#e6e8ee", fixedrange: true },
       yaxis: { title: "average AQI", rangemode: "tozero", gridcolor: "#e6e8ee", fixedrange: true },
       legend: { orientation: "h", y: -0.2 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: FFONT }, { displayModeBar: false, responsive: true });
@@ -540,16 +546,17 @@ const DATA = __DATA__;
 
   /* ---------- tekenen ---------- */
   function render() {
+    try { if (!location.hash && "scrollRestoration" in history) history.scrollRestoration = "manual"; } catch (e) {}
     buildChips(); drawLine(); drawHeat(); drawCmpBars(); drawFire(); document.getElementById('fireLine').dataset.ready = '1';
     var cfg = { displayModeBar: false, responsive: true };
     var bg = document.getElementById("barsGrid"), cg = document.getElementById("calGrid");
     var dd = document.createElement("div"); dd.className = "card wide"; cg.appendChild(dd);
-    var f3 = dayGridFigure(); Plotly.newPlot(dd, f3.traces, f3.layout, cfg);
+    var p3 = document.createElement("div"); dd.appendChild(p3); var f3 = dayGridFigure(); P(p3, f3.traces, f3.layout, cfg);
     years.forEach(function (y) {
       var d1 = document.createElement("div"); d1.className = "card"; bg.appendChild(d1);
-      var f1 = barFigure(y); Plotly.newPlot(d1, f1.traces, f1.layout, cfg);
+      var p1 = document.createElement("div"); d1.appendChild(p1); var f1 = barFigure(y); P(p1, f1.traces, f1.layout, cfg);
       var d2 = document.createElement("div"); d2.className = "card wide"; cg.appendChild(d2);
-      var f2 = calFigure(y); Plotly.newPlot(d2, f2.traces, f2.layout, cfg);
+      var p2 = document.createElement("div"); d2.appendChild(p2); var f2 = calFigure(y); P(p2, f2.traces, f2.layout, cfg);
     });
   }
   if (typeof window.Plotly !== "undefined") render();
