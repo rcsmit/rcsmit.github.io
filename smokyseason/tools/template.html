@@ -85,7 +85,7 @@
 
   <section id="cal">
     <h2>Kalender per jaar</h2>
-    <p class="sub">Elk vakje is één dag (kolom = week, rij = weekdag). Dikke lijnen scheiden de maanden; wit = geen data.</p>
+    <p class="sub">Eerst alle jaren in één raster (rij = jaar, kolom = dag van het jaar; wijs aan voor de datum en het dagnummer). Daaronder één kalender per jaar (kolom = week, rij = weekdag). Dikke lijnen scheiden de maanden; wit = geen data.</p>
     <div id="calGrid"></div>
   </section>
 
@@ -505,11 +505,45 @@ const DATA = __DATA__;
       legend: { orientation: "h", y: -0.2 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff", font: FFONT }, { displayModeBar: false, responsive: true });
   }
 
+  /* ---------- 2b. alle jaren: rijen = jaren, kolommen = dag van het jaar ---------- */
+  function dayGridFigure() {
+    var ys = years.slice(), z = [], cd = [];
+    ys.forEach(function (y) {
+      var n = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000, rz = [], rc = [];
+      for (var i = 0; i < 366; i++) {
+        if (i >= n) { rz.push(null); rc.push(""); continue; }
+        var dt = new Date(Date.UTC(y, 0, 1 + i)), key = iso(y, dt.getUTCMonth() + 1, dt.getUTCDate()), v = days[key];
+        rz.push(v === undefined ? null : v); rc.push(key);
+      }
+      z.push(rz); cd.push(rc);
+    });
+    var colorscale = [];
+    for (var zz = 0; zz <= 500; zz += 25) colorscale.push([zz / 500, aqiColor(zz)]);
+    var tickv = [], tickt = [];
+    for (var m = 1; m <= 12; m++) { tickv.push(doy(2021, m, 1)); tickt.push(MONTHS[m - 1]); }
+    var rows = ys.map(function (_, i) { return i; });
+    var trace = {
+      type: "heatmap", z: z, x: Array.from({ length: 366 }, function (_, i) { return i + 1; }), y: rows, customdata: cd,
+      colorscale: colorscale, zmin: 0, zmax: 500, showscale: false, xgap: 0, ygap: 2, hoverongaps: false,
+      hovertemplate: "%{customdata}<br>Dag %{x} · AQI %{z}<extra></extra>"
+    };
+    var layout = {
+      height: Math.max(220, 34 * ys.length + 80), margin: { l: 56, r: 14, t: 62, b: 8 },
+      title: { text: "<b>Alle jaren per dag van het jaar</b>", x: 0.01, xanchor: "left", y: 0.97, yanchor: "top", font: { size: 20 } },
+      xaxis: { side: "top", tickmode: "array", tickvals: tickv, ticktext: tickt, showgrid: false, zeroline: false, fixedrange: true, range: [0.5, 366.5], ticks: "", tickfont: { size: 12, color: "#555" } },
+      yaxis: { tickmode: "array", tickvals: rows, ticktext: ys.map(String), showgrid: false, zeroline: false, fixedrange: true, range: [ys.length - 0.5, -0.5], ticks: "", tickfont: { size: 12, color: "#555" } },
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#ffffff", font: { family: "system-ui,-apple-system,Segoe UI,Roboto,sans-serif" }
+    };
+    return { traces: [trace], layout: layout };
+  }
+
   /* ---------- tekenen ---------- */
   function render() {
     buildChips(); drawLine(); drawHeat(); drawCmpBars(); drawFire(); document.getElementById('fireLine').dataset.ready = '1';
     var cfg = { displayModeBar: false, responsive: true };
     var bg = document.getElementById("barsGrid"), cg = document.getElementById("calGrid");
+    var dd = document.createElement("div"); dd.className = "card wide"; cg.appendChild(dd);
+    var f3 = dayGridFigure(); Plotly.newPlot(dd, f3.traces, f3.layout, cfg);
     years.forEach(function (y) {
       var d1 = document.createElement("div"); d1.className = "card"; bg.appendChild(d1);
       var f1 = barFigure(y); Plotly.newPlot(d1, f1.traces, f1.layout, cfg);
