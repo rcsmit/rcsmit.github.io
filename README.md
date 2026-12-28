@@ -33,6 +33,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [acroyoga](https://rcsmit.github.io/acroyoga) | Acroyoga interactive flowchart |
 | [yogaphilo](https://rcsmit.github.io/yogaphilo) | Animations about Tattvas - Sutras from Patanjali - Bhagvad Gita |
 | [fitnessplan](https://rcsmit.github.io/fitnessplan) | Two 12-week strength plans, one with handstands and one with basic equipment, with 3D exercise previews, set tracker and rest timer |
+| [jezus](https://rcsmit.github.io/jezus) | Who is who around Jesus: interactive relationship map of the names in the gospels (NL/EN) |
 
 ---
 
