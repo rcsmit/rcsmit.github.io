@@ -174,8 +174,10 @@
    # version : 20261225-130921 - config.listStyle: another look for the place list: a CSS file in the folder of the map
    #                             (listStyle: "cards.css"). The standard look stays in citymap.css. The HTML is the same for
    #                             all looks, so a new look is only a new file. New: config.layerEmoji and column "emoji" (layers tab)
+   # version : 20261228-154839 - Faster switching of layers and favourites on maps with many places: the map changes first, the
+   #                             place list is built once (was twice) and in small steps, popups are made when they open
    ========================================================================= */
-const version = "20261225-130921";
+const version = "20261228-154839";
 
 (function () {
   'use strict';
@@ -1299,7 +1301,7 @@ const version = "20261225-130921";
     map = L.map('map', { center: cfg.center, zoom: cfg.zoom, maxZoom: cfg.maxZoom, zoomControl: false });
     L.control.zoom({ position: 'topright' }).addTo(map);
     // Keep the bottom table in sync with what is actually visible.
-    map.on('moveend', () => buildTable(visibleTableData()));
+    map.on('moveend', scheduleTable);
     map.on('zoomend moveend resize', scheduleDeclutter);
     // Recompute popup width at the moment each popup opens (viewport may have been resized/rotated).
     map.on('popupopen', e => {
@@ -1322,12 +1324,12 @@ const version = "20261225-130921";
     initResetView();
   }
 
-  function fitMapToVisible(data) {
+  function fitMapToVisible(data, animate) {
     const pts = data.filter(r => activeLayers.has(r._lk))
       .map(r => [toFloat(r[F.lat]), toFloat(r[F.lon])]).filter(([a, o]) => !isNaN(a) && !isNaN(o));
     if (!pts.length) return;
-    if (pts.length === 1) { map.setView(pts[0], 15); return; }
-    map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+    if (pts.length === 1) { map.setView(pts[0], 15, { animate: animate !== false }); return; }
+    map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16, animate: animate !== false });
   }
 
   // Opening view and layer changes: frame the most central cfg.startShare of the places, so that a few far-away places
@@ -1336,7 +1338,7 @@ const version = "20261225-130921";
     const share = Number(cfg.startShare);
     const pts = data.filter(r => activeLayers.has(r._lk))
       .map(r => [toFloat(r[F.lat]), toFloat(r[F.lon])]).filter(([a, o]) => !isNaN(a) && !isNaN(o));
-    if (!(share > 0 && share < 1) || pts.length < 3) { fitMapToVisible(data); return; }
+    if (!(share > 0 && share < 1) || pts.length < 3) { fitMapToVisible(data, false); return; }
     const median = i => pts.map(p => p[i]).sort((a, b) => a - b)[Math.floor(pts.length / 2)];
     const lat0 = median(0), lon0 = median(1), k = Math.cos(lat0 * Math.PI / 180);
     const dist = p => Math.hypot(p[0] - lat0, (p[1] - lon0) * k);
@@ -1440,12 +1442,15 @@ const version = "20261225-130921";
       </div>`;
   }
 
-  function buildLayers(data) {
+  function clearMarkers() {
     Object.values(clusterGroups).forEach(g => map.removeLayer(g));
     clusterGroups = {};
     Object.keys(markersById).forEach(k => delete markersById[k]);
     labelMarkers = [];
+  }
 
+  function buildLayers(data) {
+    clearMarkers();
     layerNamesOf(data).forEach(layer => {
       if (!activeLayers.has(layer)) return;
       const color = layerColors[layer];
@@ -1465,7 +1470,7 @@ const version = "20261225-130921";
         // Places with a reel keep their row on the popup; the content is built when it opens (see popupopen).
         const popup = L.popup(Object.assign({ maxWidth: popupMaxWidth() },
           instagramOf(row) ? { cmRow: row, className: 'cm-popup-insta' } : {}))
-          .setContent(popupHtml(row, 0));
+          .setContent(() => popupHtml(row, 0));   // a function: the HTML is made when the popup opens
         const marker = L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.9 })
           .bindPopup(popup).bindTooltip(escH(row[F.name] + favMarkText(row)), showNames
             ? { permanent: true, direction: 'right', offset: [LABEL_GAP, 0], className: 'cm-label' }
@@ -1978,15 +1983,30 @@ const version = "20261225-130921";
     return '#' + fg.map((v, i) => Math.round(bg[i] + (v - bg[i]) * amount).toString(16).padStart(2, '0')).join('');
   }
 
+  // The list follows the map: it is built after the map is on the screen, once for a series of changes.
+  let tableTimer = null;
+  let tableRun = 0;                // number of the latest build; an older build that is still busy stops
+  const TABLE_SLICE_MS = 12;       // longest working time before the browser gets a turn (taps, scrolling, drawing)
+  function scheduleTable() {
+    clearTimeout(tableTimer);
+    tableRun++;                    // a build that is still busy shows old data: stop it
+    tableTimer = setTimeout(() => buildTable(visibleTableData()), 60);
+  }
+
   function buildTable(data) {
+    clearTimeout(tableTimer);
+    const run = ++tableRun;
     computeScores();   // Q and P are recalculated in the browser on every (re)build of the lists, never stored
     const wrap = document.getElementById('table-wrap');
     const right = listRight();
     wrap.innerHTML = '';
-    layerNamesOf(data).forEach(layer => {
-      if (!activeLayers.has(layer)) return;
-      const rows = sortRows(data.filter(r => r._lk === layer));
-      if (!rows.length) return;
+    const byLayer = {};
+    data.forEach(r => { if (activeLayers.has(r._lk)) (byLayer[r._lk] = byLayer[r._lk] || []).push(r); });
+    const queue = allLeafKeys().filter(k => byLayer[k]);
+    if (right && queue.length) wrap.insertAdjacentHTML('afterbegin', sortBarHtml());
+
+    const addLayer = layer => {
+      const rows = sortRows(byLayer[layer]);
       const color = layerColors[layer] || '#333';
       // A sublayer without its own description shows the description of its layer.
       const meta = layerMeta[layer] || (leafInfo[layer] && layerMeta[leafInfo[layer].layer]) || {};
@@ -2047,8 +2067,16 @@ const version = "20261225-130921";
       });
       tbl.appendChild(tbody);
       group.appendChild(tbl);
-    });
-    if (right && wrap.firstChild) wrap.insertAdjacentHTML('afterbegin', sortBarHtml());
+    };
+
+    // Layer by layer, with a pause for the browser as soon as a step takes longer than TABLE_SLICE_MS.
+    const step = () => {
+      if (run !== tableRun) return;
+      const t = performance.now();
+      while (queue.length && performance.now() - t < TABLE_SLICE_MS) addLayer(queue.shift());
+      if (queue.length) setTimeout(step, 0);
+    };
+    step();
   }
 
   // Only rows inside the current map viewport are listed in the place list.
@@ -2859,11 +2887,13 @@ ${mapLayer}${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}${h
   function render(fitBounds) {
     applySearch();
     buildSidebar(filteredData);
-    buildLayers(filteredData);
-    buildTable(visibleTableData());
+    // Move the empty map first, then add the markers: they are placed and clustered only once, for the new view.
+    clearMarkers();
     // 'layers' (layer ticked, isolated, select all): central share. Search and filters: every result.
     if (fitBounds === 'layers') fitMapToStart(filteredData);
-    else if (fitBounds) fitMapToVisible(filteredData);
+    else if (fitBounds) fitMapToVisible(filteredData, false);
+    buildLayers(filteredData);
+    scheduleTable();
     updateEdgeHints();
     syncURL();
     document.getElementById('no-layers-msg').style.display = activeLayers.size === 0 ? 'flex' : 'none';
