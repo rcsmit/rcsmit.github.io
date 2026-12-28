@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version = "20261228-141052" -->
+<!-- version = "20261228-141358" -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
@@ -66,6 +66,26 @@ h2{font-size:40px;line-height:48px;margin-bottom:8px}
 .card h3 b{color:var(--familie);font-weight:400}
 .card p{margin:0 0 8px}.card strong{font-weight:700}
 .card p span{color:var(--mut)}
+.bar{display:flex;gap:4px;margin-bottom:32px}
+.bar a{min-width:0;color:var(--ink);text-decoration:none;font-size:14px;line-height:24px;white-space:nowrap;padding-top:16px;position:relative}
+.bar a::before{content:"";position:absolute;inset:0 0 auto;height:8px;border-radius:4px;background:var(--familie);opacity:.55}
+.bar a:hover::before,.bar a:focus-visible::before{opacity:1}
+.tl{list-style:none;margin:0;padding:0;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.tl>li{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:24px;scroll-margin-top:24px;display:flex;flex-direction:column}
+.tl>li:target{border-color:var(--familie)}
+.tl h3{font-size:28px;line-height:32px}.tl .when{color:var(--familie);font-weight:600}
+.tl p{margin:8px 0 16px}
+.ev{list-style:none;margin:0 0 16px;padding:0}
+.ev a{display:grid;grid-template-columns:72px 1fr auto;gap:8px;padding:4px 0;color:var(--ink);text-decoration:none;border-top:1px solid var(--line)}
+.ev a:hover span,.ev a:focus-visible span{text-decoration:underline}
+.ev time{color:var(--mut);font-variant-numeric:tabular-nums}
+.ev b{font-size:14px;color:var(--bg);background:var(--familie);border-radius:8px;padding:0 8px}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.who button{font:600 14px/24px Figtree,sans-serif;color:var(--ink);background:#1d2a4b;border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer}
+.who button:hover{border-color:#fff}
+.thread{margin:48px 0 0;max-width:800px}.thread h3{font-size:28px;line-height:32px}.thread p{font-size:20px;line-height:32px;margin:8px 0 0}
+.credit a{color:inherit}
+@media(max-width:700px){.bar a{font-size:0;padding-top:8px;height:24px}}
 .src{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));margin-top:24px}
 a.card{display:block;margin:0;color:var(--ink);text-decoration:none}a.card:hover,a.card:focus-visible{border-color:#fff}
 a.card>*{display:block}a.card strong{font-size:20px;line-height:32px;text-decoration:underline;text-underline-offset:4px}a.card span{color:var(--mut)}
@@ -84,6 +104,10 @@ footer a{color:var(--mut);font-size:14px}
 <div class="legend" id="legend"></div>
 <p class="hint" data-t="hint">Schuif de kaart opzij om alles te zien.</p>
 <div class="scroll"><svg id="map" viewBox="0 170 1760 1130" role="group" aria-label="Relatiekaart"></svg></div>
+<section id="tijdlijn"><h2 data-t="tlT">Tijdlijn</h2><p class="lead" data-t="tlL"></p>
+<div class="bar" id="bar"></div><ol class="tl" id="tl"></ol>
+<div class="thread"><h3 data-t="thT"></h3><p data-t="thD"></p></div>
+<p class="credit"><small><span data-t="tlC"></span> <a href="https://www.youtube.com/@Th3Jez" target="_blank" rel="noopener">@Th3Jez</a></small></p></section>
 <section><h2 data-t="dupT">Dezelfde naam, andere persoon</h2><p class="lead" data-t="dupL">Hier raak je het snelst de draad kwijt.</p><div class="grid" id="dup"></div></section>
 <section><h2 data-t="allT">Iedereen op een rij</h2><p class="lead" data-t="allL">Per groep, met wat die persoon in het verhaal doet.</p><div class="grid" id="all"></div></section>
 <section><h2 data-t="srcT">Bron en verder kijken</h2><div class="src">
@@ -94,7 +118,7 @@ footer a{color:var(--mut);font-size:14px}
 <div id="info" hidden aria-live="polite"></div>
 <footer><a href="https://rcsmit.github.io/legal/">Legal</a></footer>
 <script>
-const version = "20261228-141052";
+const version = "20261228-141358";
 const L={nl:(()=>{
 const T={familie:'Familie',huwelijk:'Huwelijk',volger:'Volgt, helpt of ontmoet',conflict:'Conflict of verraad',gezag:'Gezag'};
 const P=[ // groep, x, y, breedte, hoogte
@@ -215,7 +239,15 @@ const R=[
 ['aar','moz','familie','Aäron is de broer van Mozes.',0,1],['ela','els','volger','Elisa is de opvolger van Elia.',0,1],
 ['els','naa','volger','Naäman wordt genezen in de tijd van Elisa.',1],['jes','jez','volger','Jezus past de woorden van Jesaja op zichzelf toe.'],['rac','hgr','conflict','Rachels verdriet wordt aangehaald bij de kindermoord van Herodes.']];
 const D={Maria:['mar','mag','mbe','mja'],Simon:['pet','zel','sfa','cyr','siv'],Jakobus:['jak','jaa','jav'],Johannes:['jod','joh'],Judas:['isk','jud'],Herodes:['hgr','han'],Jozef:['joz','joa'],Lazarus:['laz','lbe']};
-return {T,P,N,R,D,ui:{title:'Wie is wie rond Jezus',intro:'Alle namen uit de film op één kaart. Klik op een naam om te zien met wie die persoon te maken heeft.',hint:'Schuif de kaart opzij om alles te zien.',dupT:'Dezelfde naam, andere persoon',dupL:'Hier raak je het snelst de draad kwijt.',allT:'Iedereen op een rij',allL:'Per groep, met wat die persoon in het verhaal doet.',srcT:'Bron en verder kijken',src1K:'Bron',src1D:'De film van ruim drie uur op YouTube, gemaakt met AI. De namen op deze kaart komen hieruit.',src2K:'Verder kijken',src2D:'Interactieve kaart van de hele Bijbel, met onder meer personen, plaatsen en gebeurtenissen. In het Engels.',map:'Relatiekaart',ext:'(niet uit de film)',close:'Sluit'}}})(),
+return {T,P,N,R,D,ui:{title:'Wie is wie rond Jezus',intro:'Alle namen uit de film op één kaart. Klik op een naam om te zien met wie die persoon te maken heeft.',hint:'Schuif de kaart opzij om alles te zien.',dupT:'Dezelfde naam, andere persoon',dupL:'Hier raak je het snelst de draad kwijt.',allT:'Iedereen op een rij',allL:'Per groep, met wat die persoon in het verhaal doet.',tlT:'Tijdlijn van de film',tlL:'De vier evangeliën zijn samengevoegd tot één verhaal. Klik op een scène om de film op dat moment te openen, of op een naam om die persoon op de kaart te zien.',tip:'Aanrader',
+thT:'De rode draad',thD:'Jezus kiest steeds voor mensen die er niet bij horen, zoals zieken, tollenaars, Samaritanen en zondaars. Dat botst met de religieuze elite. Zijn kernboodschap is liefde voor God en je naaste, vergeving, en leiden door te dienen.',tlC:'Tijdcodes grotendeels uit de YouTube-reactie van',
+tl:[
+['Geboorte en jeugd','De engel Gabriël kondigt Johannes de Doper en Jezus aan. Na de geboorte in Betlehem vlucht het gezin naar Egypte.',['Aankondiging aan Maria','Geboorte en de herders','De wijzen','Vlucht naar Egypte','Twaalf jaar oud in de tempel']],
+['Begin van zijn optreden','Jezus wordt gedoopt, geneest zieken en kiest twaalf apostelen. In Nazaret, waar hij opgroeide, jagen ze hem weg.',['Doop in de Jordaan','Verleiding in de woestijn','Water wordt wijn','Weggejaagd uit Nazaret','Keuze van de twaalf']],
+['Onderwijs en wonderen','Het langste deel, met zijn bekendste toespraken, wonderen en gelijkenissen.',['Bergrede','Storm op het meer','Eten voor 5.000 mensen','Lopen over water','Barmhartige Samaritaan','Verloren zoon','Opwekking van Lazarus']],
+['Conflict in Jeruzalem','De religieuze leiders besluiten dat hij dood moet. Jezus ontwijkt hun strikvragen.',['Plan om hem te doden','Zacheüs in de boom','Intocht op een ezel','Handelaren uit de tempel','Belasting aan de keizer']],
+['Lijden en dood','Judas verraadt hem voor dertig zilverstukken. Na het proces bij Pilatus wordt Jezus gekruisigd en begraven.',['Afspraak met Judas','Laatste avondmaal','Getsemane','Petrus verloochent Jezus','Proces bij Pilatus en Herodes','Kruisiging','Begrafenis']],
+['Opstanding','Het graf is leeg. Jezus verschijnt aan zijn volgelingen en stuurt hen de wereld in.',['Het lege graf','Maria Magdalena ziet Jezus','Op weg naar Emmaüs','De twijfel van Tomas','Herstel van Petrus','Hemelvaart']]],srcT:'Bron en verder kijken',src1K:'Bron',src1D:'De film van ruim drie uur op YouTube, gemaakt met AI. De namen op deze kaart komen hieruit.',src2K:'Verder kijken',src2D:'Interactieve kaart van de hele Bijbel, met onder meer personen, plaatsen en gebeurtenissen. In het Engels.',map:'Relatiekaart',ext:'(niet uit de film)',close:'Sluit'}}})(),
 en:(()=>{
 const T={familie:'Family',huwelijk:'Marriage',volger:'Follows, helps or meets',conflict:'Conflict or betrayal',gezag:'Authority'};
 const P=[ // group, x, y, width, height
@@ -336,7 +368,25 @@ const R=[
 ['aar','moz','familie','Aaron is the brother of Moses.',0,1],['ela','els','volger','Elisha is the successor of Elijah.',0,1],
 ['els','naa','volger','Naaman is healed in the time of Elisha.',1],['jes','jez','volger','Jesus applies the words of Isaiah to himself.'],['rac','hgr','conflict','Rachel’s grief is quoted when Herod has the boys killed.']];
 const D={Mary:['mar','mag','mbe','mja'],Simon:['pet','zel','sfa','cyr','siv'],James:['jak','jaa','jav'],John:['jod','joh'],Judas:['isk','jud'],Herod:['hgr','han'],Joseph:['joz','joa'],Lazarus:['laz','lbe']};
-return {T,P,N,R,D,ui:{title:'Who is who around Jesus',intro:'All the names from the film on one map. Click a name to see who that person is connected to.',hint:'Swipe the map sideways to see everything.',dupT:'Same name, different person',dupL:'This is where it is easiest to lose track.',allT:'Everyone at a glance',allL:'By group, with what each person does in the story.',srcT:'Source and further exploring',src1K:'Source',src1D:'The film of just over three hours on YouTube, made with AI. The names on this map come from it.',src2K:'Explore further',src2D:'Interactive map of the whole Bible, including people, places and events.',map:'Relationship map',ext:'(not in the film)',close:'Close'}}})()};
+return {T,P,N,R,D,ui:{title:'Who is who around Jesus',intro:'All the names from the film on one map. Click a name to see who that person is connected to.',hint:'Swipe the map sideways to see everything.',dupT:'Same name, different person',dupL:'This is where it is easiest to lose track.',allT:'Everyone at a glance',allL:'By group, with what each person does in the story.',tlT:'Timeline of the film',tlL:'The four gospels are merged into one story. Click a scene to open the film at that moment, or a name to see that person on the map.',tip:'Must-see',
+thT:'The common thread',thD:'Jesus keeps choosing people who do not belong, such as the sick, tax collectors, Samaritans and sinners. That clashes with the religious elite. His core message is love for God and your neighbor, forgiveness, and leading by serving.',tlC:'Most timestamps come from the YouTube comment by',
+tl:[
+['Birth and childhood','The angel Gabriel announces John the Baptist and Jesus. After the birth in Bethlehem, the family flees to Egypt.',['The news to Mary','Birth and the shepherds','The wise men','Flight to Egypt','Twelve years old in the temple']],
+['Start of his ministry','Jesus is baptized, heals the sick and chooses twelve apostles. In Nazareth, where he grew up, they drive him out.',['Baptism in the Jordan','Temptation in the wilderness','Water becomes wine','Driven out of Nazareth','Choosing the twelve']],
+['Teaching and miracles','The longest part, with his best-known speeches, miracles and parables.',['Sermon on the Mount','Storm on the lake','Food for 5,000 people','Walking on water','The Good Samaritan','The prodigal son','Raising of Lazarus']],
+['Conflict in Jerusalem','The religious leaders decide that he must die. Jesus avoids their trick questions.',['Plot to kill him','Zacchaeus in the tree','Entry on a donkey','Traders out of the temple','Taxes to Caesar']],
+['Suffering and death','Judas betrays him for thirty pieces of silver. After the trial before Pilate, Jesus is crucified and buried.',['The deal with Judas','The Last Supper','Gethsemane','Peter denies Jesus','Trial before Pilate and Herod','Crucifixion','Burial']],
+['Resurrection','The tomb is empty. Jesus appears to his followers and sends them into the world.',['The empty tomb','Mary Magdalene sees Jesus','On the road to Emmaus','Thomas doubts','Peter is restored','Ascension']]],srcT:'Source and further exploring',src1K:'Source',src1D:'The film of just over three hours on YouTube, made with AI. The names on this map come from it.',src2K:'Explore further',src2D:'Interactive map of the whole Bible, including people, places and events.',map:'Relationship map',ext:'(not in the film)',close:'Close'}}})()};
+// start, eind (s), tijd als tekst, scènes (s), personen
+const TL=[
+[0,1104,'0:00–0:18',[188,460,702,850,958],['gab','zac','eli','mar','joz','sim','ann','hgr']],
+[1104,2884,'0:18–0:48',[1215,1273,1551,1977,2835],['jod','sat','pet','and','fil','nat','nik','mat']],
+[2884,6837,'0:48–1:54',[2884,3586,4168,4304,5285,6070,6580],['leg','jai','han','hdi','mrt','mbe','laz','lbe']],
+[6837,8122,'1:54–2:15',[6837,7067,7298,7461,7689],['kaj','zch','mbe','isk']],
+[8122,10379,'2:15–2:53',[8122,8432,8692,9113,9283,9796,10208],['isk','pet','mal','anas','kaj','pil','han','brb','cyr','joa','nik']],
+[10379,11444,'2:53–3:10',[10379,10525,10660,10820,10995,11300],['mag','mja','sal','pet','joh','tom']]];
+const TIP=[3586,6070,6580,8432];
+const YT='https://www.youtube.com/watch?v=HirnUDceFbY&t=',hms=t=>`${t/3600|0}:${String((t/60|0)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
 let T,P,N,R,D,ui,lang,cur=null;
 const $=i=>document.getElementById(i),c=t=>`var(--${t})`;
 const m=$('map');
@@ -352,6 +402,8 @@ for(const k in N){const n=N[k];h+=`<g class="n ${k==='jez'?'jez':''} ${n[6]?'un'
 (k==='jez'?`<circle cx="${n[3]}" cy="${n[4]}" r="80"/>`:`<rect x="${n[3]-76}" y="${n[4]-28}" width="152" height="56" rx="12"/>`)+
 `<text x="${n[3]}" y="${n[4]-(k==='jez'?-4:3)}"${n[0].length>15?' style="font-size:16px"':''}>${n[0]}</text><text class="s" x="${n[3]}" y="${n[4]+(k==='jez'?28:17)}">${n[1]}</text></g>`}
 m.innerHTML=h;m.setAttribute('aria-label',ui.map);
+$('bar').innerHTML=TL.map((t,i)=>`<a href="#deel${i+1}" style="flex:${t[1]-t[0]} 1 0" aria-label="${ui.tl[i][0]}, ${t[2]}" title="${ui.tl[i][0]}">${t[2]}</a>`).join('');
+$('tl').innerHTML=TL.map((t,i)=>{const u=ui.tl[i];return `<li id="deel${i+1}"><h3>${u[0]}</h3><div class="when">${t[2]}</div><p>${u[1]}</p><ul class="ev">${t[3].map((x,j)=>`<li><a href="${YT}${x}s" target="_blank" rel="noopener"><time>${hms(x)}</time><span>${u[2][j]}</span>${TIP.includes(x)?`<b>${ui.tip}</b>`:''}</a></li>`).join('')}</ul><div class="who">${t[4].map(k=>`<button type="button" data-p="${k}">${D[N[k][0]]&&k!=='pet'?N[k][0]+' '+(k==='han'?'Antipas':k==='isk'?'':N[k][1].replace(/^(koning|king), /,'')):N[k][0]}</button>`).join('')}</div></li>`}).join('');
 $('dup').innerHTML=Object.entries(D).map(([n,a])=>`<div class="card"><h3>${n} <b>× ${a.length}</b></h3>${a.map(k=>k==='pet'?row(k):row(k,1)).join('')}</div>`).join('');
 $('all').innerHTML=P.map((p,i)=>`<div class="card"><h3>${p[0]}</h3>${Object.keys(N).filter(k=>N[k][2]===i).map(k=>row(k)).join('')}</div>`).join('');
 }
@@ -361,6 +413,7 @@ R.forEach((r,i)=>{if(r[0]!==k&&r[1]!==k)return;$('e'+i).classList.add('act');$('
 $('info').innerHTML=`<button type="button">${ui.close}</button><h3>${N[k][0]} <small>${N[k][1]}</small></h3>${N[k][5]}<ul>${l}</ul>`;$('info').hidden=false;$('info').scrollTop=0;$('info').querySelector('button').onclick=clear}
 m.addEventListener('click',e=>{const g=e.target.closest('.n');g?pick(g.dataset.k):clear()});
 m.addEventListener('keydown',e=>{const g=e.target.closest('.n');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(g.dataset.k)}});
+$('tl').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;clear();pick(b.dataset.p);const n=$('n-'+b.dataset.p),w=m.parentElement;scrollTo(0,scrollY+n.getBoundingClientRect().top-innerHeight*.35);w.scrollLeft+=n.getBoundingClientRect().left-w.getBoundingClientRect().left-w.clientWidth/2+70});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')clear()});
 const row=(k,s)=>`<p><strong>${s?'':N[k][0]+', '}${N[k][1]}</strong><br><span>${N[k][5]}</span></p>`;
 function setLang(l){const k=cur;lang=l;({T,P,N,R,D,ui}=L[l]);document.documentElement.lang=l;document.title=ui.title;
