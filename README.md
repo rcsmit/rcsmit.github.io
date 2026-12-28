@@ -100,6 +100,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [keys2midi](https://rcsmit.github.io/keys2midi) | Play a song on your computer keyboard, download it as MIDI and ABC notation |
 | [yehudastoy](https://rcsmit.github.io/yehudastoy) | Yehuda's Toy: show solfège hand signs to your camera and a choir sings do re mi fa sol la si |
 | [tablepiano](https://rcsmit.github.io/tablepiano) | Table Piano: point your webcam at the table and play piano on the tabletop or a paper keyboard |
+| [locolive](https://rcsmit.github.io/locolive) | Flyer maker for the Loco Live streams of Disar Marxin: episode, date and two colors, exports SVG and JPG |
 
 ---
 
