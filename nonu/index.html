@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-    <script>const version = "20261212-122500";</script>
+    <script>const version = "20261229-133500";</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoNu · Thai Transcription</title>
@@ -279,6 +279,9 @@
             font-size: 1.5rem;
             color: var(--text);
             min-width: 0;
+            line-height: 1.4;
+            resize: vertical;
+            max-height: 60vh;
         }
 
         #thaiInput::placeholder { color: var(--text-dim); font-style: italic; }
@@ -340,6 +343,9 @@
         }
 
         .phoneme-space { width: 0.5rem; }
+        .phoneme-break { flex-basis: 100%; height: 0; }
+        .phoneme-break.blank { height: 1.6rem; }
+        .phoneme-pass { font-family: 'Cinzel', serif; font-size: 0.95rem; color: var(--text); white-space: pre; padding: 0 0.15rem; }
 
         @keyframes chipIn {
             from { opacity: 0; transform: translateY(4px); }
@@ -499,7 +505,7 @@
             cursor: pointer;
         }
         .translation-tools a { font-size: 0.8rem; color: var(--gold); text-decoration: none; border-bottom: 1px solid var(--gold-dim); }
-        .translation-text { font-size: 1.15rem; color: var(--text); line-height: 1.5; }
+        .translation-text { font-size: 1.15rem; color: var(--text); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
         .translation-text.muted { color: var(--text-muted); font-style: italic; font-size: 0.95rem; }
         .translation-text.error { color: var(--red); font-style: italic; font-size: 0.95rem; }
 
@@ -673,14 +679,13 @@
     <div class="input-section">
         <label class="input-label" for="thaiInput">Enter Thai text</label>
         <div class="input-wrapper">
-            <input
-                type="text"
+            <textarea
                 id="thaiInput"
+                rows="1"
                 placeholder="สวัสดี ฉันชื่อเรเน่"
-                value="สวัสดี ฉันชื่อเรเน่"
                 autocomplete="off"
                 spellcheck="false"
-            >
+            >สวัสดี ฉันชื่อเรเน่</textarea>
             <div class="btn-group">
                 <button class="btn btn-primary"   onclick="searchCharacters()">◈ Transcribe</button>
                 <button class="btn btn-secondary" onclick="openOcr()" title="Recognize Thai text from a photo">📷 Photo</button>
@@ -853,6 +858,29 @@
         return out2;
     }
 
+    // Line breaks, # and other signs are kept as they are; only the Thai pieces are translated.
+    const KEEP_RE = /(\n|#+|-{2,}|[\[\](){}|*_~•=<>+]+|\p{Extended_Pictographic}+)/u;
+
+    async function translateKeepingLayout(text, tl) {
+        const parts = text.split(KEEP_RE);
+        const todo = [...new Set(parts.map(p => p.trim()).filter(p => /[\u0E00-\u0E7F]/.test(p)))];
+        let next = 0;
+        async function run() {
+            while (next < todo.length) {
+                const piece = todo[next++];
+                const key = tl + '|' + piece;
+                if (!trCache.has(key)) trCache.set(key, await fetchTranslation(piece, tl));
+            }
+        }
+        await Promise.all([run(), run(), run()]);
+        return parts.map(p => {
+            const core = p.trim();
+            if (!/[\u0E00-\u0E7F]/.test(core)) return p;
+            const start = p.indexOf(core);
+            return p.slice(0, start) + trCache.get(tl + '|' + core) + p.slice(start + core.length);
+        }).join('');
+    }
+
     function scheduleTranslate(delay) {
         clearTimeout(trTimer);
         trTimer = setTimeout(translateNow, delay);
@@ -864,13 +892,10 @@
         const tl = trLangSel.value;
         trLink.href = googleTranslateUrl(text);
         trBox.classList.add('visible');
-        const key = tl + '|' + text;
-        if (trCache.has(key)) { setTrText(trCache.get(key)); return; }
         const seq = ++trSeq;
         setTrText('Translating…', 'muted');
         try {
-            const out = await fetchTranslation(text, tl);
-            trCache.set(key, out);
+            const out = await translateKeepingLayout(text, tl);
             if (seq === trSeq) setTrText(out);
         } catch (err) {
             console.error(err);
@@ -880,6 +905,7 @@
 
     function clearInput() {
         document.getElementById('thaiInput').value = '';
+        fitInput();
         clearTimeout(trTimer); trSeq++;
         trBox.classList.remove('visible');
         document.getElementById('results_word').innerHTML = '';
@@ -901,18 +927,44 @@
         const found = [];
         let delay = 0;
 
-        [...input].forEach(char => {
-            if (char === ' ') { wordDiv.insertAdjacentHTML('beforeend', '<span class="phoneme-space"></span>'); return; }
+        let pass = '';          // run of non-Thai characters, shown unchanged
+        let lineEmpty = true;
+        const flushPass = () => {
+            if (!pass) return;
+            const span = document.createElement('span');
+            span.className = 'phoneme-pass';
+            span.textContent = pass;
+            wordDiv.appendChild(span);
+            pass = '';
+        };
+
+        [...input.replace(/\r\n?/g, '\n')].forEach(char => {
+            if (char === '\n') {
+                flushPass();
+                wordDiv.insertAdjacentHTML('beforeend', `<span class="phoneme-break${lineEmpty ? ' blank' : ''}"></span>`);
+                lineEmpty = true;
+                return;
+            }
+            if (char === ' ' || char === '\t') {
+                flushPass();
+                wordDiv.insertAdjacentHTML('beforeend', '<span class="phoneme-space"></span>');
+                return;
+            }
+            lineEmpty = false;
             const info = thaiCharacters.find(c => c.Letter === char);
             if (info) {
+                flushPass();
                 const sound = (info.sound || '').trim();
                 if (sound && sound !== '-') {
                     wordDiv.insertAdjacentHTML('beforeend', `<span class="phoneme-chip" style="animation-delay:${delay * 0.04}s">${sound}</span>`);
                     delay++;
                 }
                 found.push({ char, info });
+            } else if (!/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(char)) {
+                pass += char;
             }
         });
+        flushPass();
 
         if (found.length === 0) {
             resultsDiv.innerHTML = `<div class="empty-state"><span class="empty-glyph" style="font-size:2rem">?</span><p>No Thai characters recognized</p><small>Try entering Thai script text</small></div>`;
@@ -1145,13 +1197,14 @@
             .split(/\r?\n/)
             .map(line => {
                 let l = line;
-                if (thaiOnly) l = l.replace(new RegExp('[^' + THAI + '\\s]', 'g'), ' ');
+                if (thaiOnly) l = l.replace(new RegExp('[^' + THAI + '#\\s]', 'g'), ' ');
                 // Tesseract often puts spaces between Thai letters: remove them
                 l = l.replace(new RegExp('([' + THAI + '])\\s+(?=[' + THAI + '])', 'g'), '$1');
                 return l.replace(/\s+/g, ' ').trim();
             })
-            .filter(Boolean)
-            .join(' ');
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
     }
 
     function showOcrResult() {
@@ -1200,11 +1253,18 @@
         if (!text) return;
         document.getElementById('thaiInput').value = text;
         closeOcr();
+        fitInput();
         searchCharacters();
         scheduleTranslate(0);
     }
 
-    document.getElementById('thaiInput').addEventListener('input', () => { searchCharacters(); scheduleTranslate(900); });
+    function fitInput() {
+        const el = document.getElementById('thaiInput');
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+    }
+    document.getElementById('thaiInput').addEventListener('input', () => { fitInput(); searchCharacters(); scheduleTranslate(900); });
+    fitInput();
     scheduleTranslate(0);
     if (thaiCharacters.length > 0) searchCharacters();
 </script>
