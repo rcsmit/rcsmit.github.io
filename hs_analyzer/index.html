@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>const version = "20261230-011200";</script>
+<script>const version = "20261230-012000";</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -198,7 +198,7 @@
         <p>The tool finds your wrist, elbow, shoulder, hip, knee, ankle and toe on the side that faces the camera. It measures the angle at each joint.</p>
         <p>The <b>bend</b> of a joint is how far it is from a straight line: 180° minus the angle. A fully straight joint has a bend of 0°.</p>
         <p>You start with 100 points. Each degree of bend costs points:</p>
-        <p style="font-weight:500">score = 100 − 0.5 × shoulder bend − 0.5 × hip bend − 0.3 × knee bend (max 20°)</p>
+        <p style="font-weight:500">score = 100 − 0.6 × shoulder bend − 0.35 × hip bend (max 45°) − 0.4 × knee bend (max 20°)</p>
         <p>Elbow, ankle and body lean cost no points. They only get a colour, so you can see them.</p>
         <table><thead><tr><th style="text-align:left">Part</th><th>Points per °</th><th>Yellow from</th><th>Red above</th></tr></thead><tbody id="howBody"></tbody></table>
         <ul>
@@ -207,7 +207,7 @@
           <li><b>Average</b> is the mean score in your longest hold.</li>
           <li>Score colour: red below 85, yellow from 85, blue from 93.</li>
         </ul>
-        <p>The weights and colour limits come from comparing screenshots of the Handstand Lab app (13 side-view frames, about ±2 points). They are an estimate, not that app's real formula.</p>
+        <p>The weights and colour limits come from comparing screenshots of the Handstand Lab app (24 side-view frames of 3 people, on average 2 points off). They are an estimate, not that app's real formula.</p>
         <p><b>CAUTION:</b> Film from the side, with the camera level at hip height. From a low or tilted camera, the angles and the score are not correct.</p>
       </details>
     </section>
@@ -232,15 +232,15 @@ const SIDES = {
   right: { ear:8, shoulder:12, elbow:14, wrist:16, hip:24, knee:26, ankle:28, toe:32 }
 };
 const CHAIN = ["wrist","elbow","shoulder","hip","knee","ankle","toe"];
-// Score model fitted to Handstand Lab screenshots (side view, 13 frames, about ±2.5 points):
+// Score model fitted to Handstand Lab screenshots (side view, 24 frames, 3 people, about ±2 points):
 //   score = 100 − Σ per × bend, where bend = 180° − joint angle (degrees away from straight).
 // `per` = points lost per degree; `cap` = largest bend that counts. Parts with per 0 only get a colour.
 // `warn` / `bad` = bend in degrees where the joint turns yellow / red.
 const PARTS = [
-  { key:"shoulder", name:"Shoulder",  pts:["elbow","shoulder","hip"],  per:.5, cap:90, warn:6,  bad:10,  tip:"Push the floor away and open your shoulders." },
-  { key:"hip",      name:"Hip",       pts:["shoulder","hip","knee"],   per:.5, cap:90, warn:5,  bad:7.5, tip:"Flatten the hip angle: ribs in, glutes on." },
-  { key:"knee",     name:"Knee",      pts:["hip","knee","ankle"],      per:.3, cap:20, warn:5,  bad:15,  tip:"Straighten your knees." },
-  { key:"elbow",    name:"Elbow",     pts:["wrist","elbow","shoulder"],per:0,  cap:0,  warn:23, bad:35,  tip:"Lock your elbows." },
+  { key:"shoulder", name:"Shoulder",  pts:["elbow","shoulder","hip"],  per:.6, cap:90, warn:5,  bad:10,  tip:"Push the floor away and open your shoulders." },
+  { key:"hip",      name:"Hip",       pts:["shoulder","hip","knee"],   per:.35,cap:45, warn:4.5,bad:7.5, tip:"Flatten the hip angle: ribs in, glutes on." },
+  { key:"knee",     name:"Knee",      pts:["hip","knee","ankle"],      per:.4, cap:20, warn:4,  bad:15,  tip:"Straighten your knees." },
+  { key:"elbow",    name:"Elbow",     pts:["wrist","elbow","shoulder"],per:0,  cap:0,  warn:30, bad:50,  tip:"Lock your elbows." },
   { key:"ankle",    name:"Ankle",     pts:["knee","ankle","toe"],      per:0,  cap:0,  warn:38, bad:45,  tip:"Point your toes." },
   { key:"lean",     name:"Body lean", pts:null,                        per:0,  cap:0,  warn:3,  bad:8,   tip:"Bring your ankles over your wrists." }
 ];
