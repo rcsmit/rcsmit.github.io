@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>const version = "20261230-011000";</script>
+<script>const version = "20261230-011200";</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -56,6 +56,11 @@
   th:first-child, td:first-child { text-align:left; }
   #coach { list-style:none; display:grid; gap:10px; }
   #coach small { display:block; color:var(--muted); font-size:12px; }
+  #howto summary { cursor:pointer; font:400 20px/1 'Bebas Neue',sans-serif; letter-spacing:1px; list-style:none; }
+  #howto summary::-webkit-details-marker { display:none; }
+  #howto summary::after { content:" +"; } #howto[open] summary::after { content:" −"; }
+  #howto p, #howto li { font-size:13px; margin-top:10px; } #howto ul { padding-left:18px; }
+  #howto table { margin-top:10px; } #howto td, #howto th { font-size:12px; }
   .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; }
   .seg button { border-radius:0; margin-left:-1px; padding:10px 6px; }
   .seg button:first-child { border-radius:5px 0 0 5px; margin-left:0; }
@@ -185,6 +190,26 @@
 
     <section id="secOpen" hidden>
       <div class="row"><button id="openBtn2">Open another file</button><button id="camBtn2">Use camera</button></div>
+    </section>
+
+    <section id="secHow">
+      <details id="howto">
+        <summary>How the score works</summary>
+        <p>The tool finds your wrist, elbow, shoulder, hip, knee, ankle and toe on the side that faces the camera. It measures the angle at each joint.</p>
+        <p>The <b>bend</b> of a joint is how far it is from a straight line: 180° minus the angle. A fully straight joint has a bend of 0°.</p>
+        <p>You start with 100 points. Each degree of bend costs points:</p>
+        <p style="font-weight:500">score = 100 − 0.5 × shoulder bend − 0.5 × hip bend − 0.3 × knee bend (max 20°)</p>
+        <p>Elbow, ankle and body lean cost no points. They only get a colour, so you can see them.</p>
+        <table><thead><tr><th style="text-align:left">Part</th><th>Points per °</th><th>Yellow from</th><th>Red above</th></tr></thead><tbody id="howBody"></tbody></table>
+        <ul>
+          <li><b>Now</b> is the score of the current frame.</li>
+          <li><b>Best held 2 s</b> is the highest score that you stay at or above for 2 seconds.</li>
+          <li><b>Average</b> is the mean score in your longest hold.</li>
+          <li>Score colour: red below 85, yellow from 85, blue from 93.</li>
+        </ul>
+        <p>The weights and colour limits come from comparing screenshots of the Handstand Lab app (13 side-view frames, about ±2 points). They are an estimate, not that app's real formula.</p>
+        <p><b>CAUTION:</b> Film from the side, with the camera level at hip height. From a low or tilted camera, the angles and the score are not correct.</p>
+      </details>
     </section>
 
     <footer>
@@ -888,6 +913,8 @@ function saveCsv(){
   for (const r of data.rows) lines.push([r.t.toFixed(3), data.holds.some(h => r.t >= h.a && r.t <= h.b) ? 1 : 0, n(r.score), ...PARTS.map(p => n(r[p.key])), ...PARTS.map(p => n(r.parts[p.key])), ...PARTS.map(p => r.cls?.[p.key] ?? "")].join(","));
   deliver(new Blob([lines.join("\n")], { type:"text/csv" }), `${fileName}_data.csv`);
 }
+
+$("howBody").innerHTML = PARTS.map(p => `<tr><td style="text-align:left">${p.name}</td><td>${p.per ? p.per+(p.cap < 90 ? ` (max ${p.cap}°)` : "") : "colour only"}</td><td>${p.warn}°</td><td>${p.bad}°</td></tr>`).join("");
 
 /* ───────────────────────── Controls ───────────────────────── */
 for (const id of ["openBtn","openBtn2"]) $(id).onclick = () => $("file").click();
