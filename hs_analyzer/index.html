@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>const version = "20261226-011430";</script>
+<script>const version = "20261230-011000";</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -46,7 +46,7 @@
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   aside { background:var(--panel); border-left:1px solid var(--line); overflow-y:auto; }
   section { padding:18px 20px; border-bottom:1px solid var(--line); }
-  .nums { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .nums { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
   .nums b { display:block; font:400 42px/1 'Bebas Neue',sans-serif; font-variant-numeric:tabular-nums; }
   .nums span, .hint, label.small { font-size:12px; color:var(--muted); }
   .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
@@ -120,6 +120,7 @@
       <h2 id="scoreTitle">Score</h2>
       <div class="nums">
         <div><b id="nNow">–</b><span>now</span></div>
+        <div><b id="nHeld">–</b><span id="lHeld">best held 2 s</span></div>
         <div><b id="nAvg">–</b><span id="lAvg">average in hold</span></div>
         <div><b id="nHold">–</b><span id="lHold">longest hold (s)</span></div>
       </div>
@@ -136,7 +137,7 @@
 
     <section id="secTable" hidden>
       <h2>This frame</h2>
-      <table><thead><tr><th>Part</th><th>Measured</th><th>Score</th><th>Weight</th></tr></thead><tbody id="tbody"></tbody></table>
+      <table><thead><tr><th>Part</th><th>Measured</th><th>Points lost</th><th>Counts</th></tr></thead><tbody id="tbody"></tbody></table>
       <p class="hint" id="torque"></p>
     </section>
 
@@ -206,17 +207,24 @@ const SIDES = {
   right: { ear:8, shoulder:12, elbow:14, wrist:16, hip:24, knee:26, ankle:28, toe:32 }
 };
 const CHAIN = ["wrist","elbow","shoulder","hip","knee","ankle","toe"];
-// Each part scores 100 at `full` and falls in a straight line to 0 at `zero`. Weights add up to 100.
+// Score model fitted to Handstand Lab screenshots (side view, 13 frames, about ±2.5 points):
+//   score = 100 − Σ per × bend, where bend = 180° − joint angle (degrees away from straight).
+// `per` = points lost per degree; `cap` = largest bend that counts. Parts with per 0 only get a colour.
+// `warn` / `bad` = bend in degrees where the joint turns yellow / red.
 const PARTS = [
-  { key:"shoulder", name:"Shoulder",  pts:["elbow","shoulder","hip"], full:175, zero:120, weight:30, tip:"Push the floor away and open your shoulders." },
-  { key:"lean",     name:"Body lean", pts:null,                       full:2,   zero:25,  weight:20, tip:"Bring your ankles over your wrists." },
-  { key:"elbow",    name:"Elbow",     pts:["wrist","elbow","shoulder"],full:175, zero:130, weight:15, tip:"Lock your elbows." },
-  { key:"hip",      name:"Hip",       pts:["shoulder","hip","knee"],  full:177, zero:130, weight:15, tip:"Flatten the hip angle: ribs in, glutes on." },
-  { key:"knee",     name:"Knee",      pts:["hip","knee","ankle"],     full:177, zero:140, weight:10, tip:"Straighten your knees." },
-  { key:"ankle",    name:"Ankle",     pts:["knee","ankle","toe"],     full:155, zero:90,  weight:10, tip:"Point your toes." }
+  { key:"shoulder", name:"Shoulder",  pts:["elbow","shoulder","hip"],  per:.5, cap:90, warn:6,  bad:10,  tip:"Push the floor away and open your shoulders." },
+  { key:"hip",      name:"Hip",       pts:["shoulder","hip","knee"],   per:.5, cap:90, warn:5,  bad:7.5, tip:"Flatten the hip angle: ribs in, glutes on." },
+  { key:"knee",     name:"Knee",      pts:["hip","knee","ankle"],      per:.3, cap:20, warn:5,  bad:15,  tip:"Straighten your knees." },
+  { key:"elbow",    name:"Elbow",     pts:["wrist","elbow","shoulder"],per:0,  cap:0,  warn:23, bad:35,  tip:"Lock your elbows." },
+  { key:"ankle",    name:"Ankle",     pts:["knee","ankle","toe"],      per:0,  cap:0,  warn:38, bad:45,  tip:"Point your toes." },
+  { key:"lean",     name:"Body lean", pts:null,                        per:0,  cap:0,  warn:3,  bad:8,   tip:"Bring your ankles over your wrists." }
 ];
+const HELD = 2;             // seconds for "best held" (like Handstand Lab)
 const COL = { good:"#5aa9ff", warn:"#ffc53d", bad:"#ff625a", none:"#c9c9c9" };
-const quality = s => s == null ? "none" : s >= 85 ? "good" : s >= 60 ? "warn" : "bad";
+// Total score colours: Handstand Lab shows red up to 84 and its top colour from about 93.
+const quality = s => s == null ? "none" : s >= 93 ? "good" : s >= 85 ? "warn" : "bad";
+const bendOf = (p, v) => v == null ? null : p.pts ? Math.max(0, 180-v) : v;
+const jointQ = (p, v) => { const b = bendOf(p, v); return b == null ? "none" : b > p.bad ? "bad" : b >= p.warn ? "warn" : "good"; };
 
 /* ───────────────────────── State ───────────────────────── */
 const $ = id => document.getElementById(id);
@@ -336,16 +344,31 @@ function measure(lm, side){
   m.up = m.inverted && Math.max(lm[27].y, lm[28].y) < y2("hip") && m.lean != null && m.lean <= 30;
   return m;
 }
-const partScore = (p, v) => v == null ? null : clamp((v-p.zero)/(p.full-p.zero), 0, 1)*100;
+// m.parts[key] = points lost by that part, m.cls[key] = its colour class
 function addScore(m){
-  m.parts = {}; let sum = 0, weight = 0;
+  m.parts = {}; m.cls = {}; let lost = 0;
   for (const p of PARTS){
-    const s = m.inverted ? partScore(p, m[p.key]) : null;
-    m.parts[p.key] = s;
-    if (s != null){ sum += s*p.weight; weight += p.weight; }
+    const b = m.inverted ? bendOf(p, m[p.key]) : null;
+    m.parts[p.key] = b == null ? null : p.per*Math.min(b, p.cap);
+    m.cls[p.key] = m.inverted ? jointQ(p, m[p.key]) : "none";
+    if (b != null) lost += m.parts[p.key];
   }
-  m.score = weight >= 60 ? sum/weight : null;
+  m.score = m.parts.shoulder != null && m.parts.hip != null ? clamp(100-lost, 0, 100) : null;
   return m;
+}
+// Best held: the highest score you stay at or above for HELD seconds (the big number in Handstand Lab)
+function bestHeld(rows){
+  let best = null;
+  for (let i = 0; i < rows.length; i++){
+    let lo = Infinity, j = i;
+    for (; j < rows.length && rows[j].t <= rows[i].t+HELD+1e-6; j++){
+      if (rows[j].score == null || (j > i && rows[j].t-rows[j-1].t > .35)) { lo = -1; break; }
+      lo = Math.min(lo, rows[j].score);
+    }
+    if (lo < 0 || rows[j-1].t-rows[i].t < HELD-step-1e-6) continue;
+    if (!best || lo > best.score) best = { score:lo, t:rows[i].t };
+  }
+  return best;
 }
 function pickSide(frames){
   if (sideChoice !== "auto") return sideChoice;
@@ -356,7 +379,7 @@ function pickSide(frames){
 function compute(live){
   const side = pickSide(raw), base = raw.map(f => f.lm ? measure(f.lm, side) : null), half = MEDIAN >> 1;
   const rows = base.map((m, i) => {
-    if (!m) return { t:raw[i].t, lm:null, score:null, parts:{} };
+    if (!m) return { t:raw[i].t, lm:null, score:null, parts:{}, cls:{} };
     const o = { t:raw[i].t, lm:raw[i].lm, inverted:m.inverted, up:m.up };
     const near = base.slice(Math.max(0, i-(live ? MEDIAN-1 : half)), live ? i+1 : i+half+1).filter(n => n && n.inverted === m.inverted);
     for (const p of PARTS){
@@ -373,8 +396,9 @@ function compute(live){
   const good = holds.filter(h => h.b-h.a >= .5), hold = good.reduce((x, h) => !x || h.b-h.a > x.b-x.a ? h : x, null);
   const inHold = hold ? rows.filter(r => r.t >= hold.a && r.t <= hold.b && r.score != null) : [];
   const pool = inHold.length ? inHold : rows.filter(r => r.score != null);
+  const heldRows = hold ? rows.filter(r => r.t >= hold.a && r.t <= hold.b) : rows;
   data = { side, rows, holds:good, hold, avg: pool.length ? pool.reduce((s, r) => s+r.score, 0)/pool.length : null,
-           best: pool.reduce((x, r) => !x || r.score > x.score ? r : x, null), pool };
+           best: pool.reduce((x, r) => !x || r.score > x.score ? r : x, null), pool, held: bestHeld(heldRows) };
 }
 // Row at time t, with landmarks interpolated so the lines move smoothly between measurements
 function rowAt(t){
@@ -424,7 +448,7 @@ function drawOverlay(c, w, h, t, row, { edit = false, boxes = null } = {}){
       for (const k of CHAIN){
         const p = P(k); if (p.v < .3 && !edit) continue;
         c.beginPath(); c.arc(p.x, p.y, (edit ? 18 : 13)*u, 0, 7);
-        c.fillStyle = COL[quality(row.parts[k])]; c.fill();
+        c.fillStyle = COL[row.cls?.[k] ?? "none"]; c.fill();
         c.lineWidth = 4*u; c.strokeStyle = edit && dragKey === k ? "#000" : "#fff"; c.stroke();
       }
     }
@@ -434,7 +458,7 @@ function drawOverlay(c, w, h, t, row, { edit = false, boxes = null } = {}){
         const q = P(p.key), txt = Math.round(row[p.key])+"°", tw = c.measureText(txt).width+20*u;
         const x = q.x+34*u+tw > w ? q.x-34*u-tw : q.x+34*u;
         c.fillStyle = "rgba(14,15,19,.72)"; box(c, x, q.y-22*u, tw, 44*u, 8*u); c.fill();
-        c.fillStyle = COL[quality(row.parts[p.key])]; c.fillText(txt, x+10*u, q.y+2*u);
+        c.fillStyle = COL[row.cls?.[p.key] ?? "none"]; c.fillText(txt, x+10*u, q.y+2*u);
       }
     }
   }
@@ -458,10 +482,10 @@ function drawOverlay(c, w, h, t, row, { edit = false, boxes = null } = {}){
 }
 function graphRange(live, t){ return live ? [Math.max(0, t-20), Math.max(20, t)] : [0, video.duration || data.rows.at(-1).t]; }
 function drawGraph(c, x, y, w, h, u, key, t, row, live){
-  const sc = key === "score", min = sc ? 0 : 120, max = sc ? 100 : 180, target = sc ? null : 175;
+  const sc = key === "score", min = sc ? 0 : 120, max = sc ? 100 : 180, target = sc ? null : 180-PARTS[0].warn;
   const [t0, t1] = graphRange(live, t), pad = 16*u, gx = x+pad, gw = w-2*pad, gt = y+58*u, gb = y+h-pad;
   const X = v => gx+(v-t0)/(t1-t0)*gw, Y = v => gb-(clamp(v,min,max)-min)/(max-min)*(gb-gt);
-  const part = PARTS[0], q = r => quality(sc ? r.score : r.parts.shoulder), val = r => sc ? r.score : r.inverted ? r.shoulder : null;
+  const q = r => sc ? quality(r.score) : r.cls?.shoulder ?? "none", val = r => sc ? r.score : r.inverted ? r.shoulder : null;
   c.save();
   c.fillStyle = "rgba(14,15,19,.72)"; box(c, x, y, w, h, 12*u); c.fill();
   c.textBaseline = "alphabetic"; c.fillStyle = "#fff"; c.textAlign = "left"; c.font = `500 ${26*u}px 'DM Mono',monospace`;
@@ -510,26 +534,27 @@ function setNum(el, s){ el.textContent = s == null ? "–" : Math.round(s); el.c
 function renderPanel(row){
   setNum($("nNow"), row?.score);
   $("tbody").innerHTML = PARTS.map(p => {
-    const v = row?.[p.key], s = row?.parts[p.key];
-    return `<tr><td>${p.name}</td><td>${v == null ? "–" : Math.round(v)+"°"}</td><td class="${s == null ? "" : quality(s)}">${s == null ? "–" : Math.round(s)}</td><td>${p.weight}%</td></tr>`;
+    const v = row?.[p.key], s = row?.parts[p.key], c = row?.cls?.[p.key];
+    return `<tr><td>${p.name}</td><td class="${c && c !== "none" ? c : ""}">${v == null ? "–" : Math.round(v)+"°"}</td><td>${s == null ? "–" : s ? "−"+s.toFixed(1) : "0"}</td><td>${p.per ? p.per+" /°" : "colour only"}</td></tr>`;
   }).join("");
   const tq = row?.lm && row.inverted ? torques(row.lm, data.side) : null, f = v => `${Math.abs(Math.round(v))} Nm ${v >= 0 ? "to the right" : "to the left"}`;
   $("torque").textContent = tq ? `Estimated load: wrist ${f(tq.wrist)}, shoulder ${f(tq.shoulder)} (68 kg person).` : row?.lm && !row.inverted ? "Not upside down, so there is no score here." : "";
 }
 function renderSummary(){
   const vid = mode === "video", h = data.hold;
-  setNum($("nAvg"), data.avg);
+  setNum($("nAvg"), data.avg); setNum($("nHeld"), data.held?.score);
   $("lAvg").textContent = h ? "average in hold" : "average";
   $("nHold").textContent = h ? (h.b-h.a).toFixed(1) : "–";
-  $("nAvg").parentElement.hidden = $("nHold").parentElement.hidden = mode === "photo";
+  $("nAvg").parentElement.hidden = $("nHold").parentElement.hidden = $("nHeld").parentElement.hidden = mode === "photo";
   $("jumpRow").hidden = !vid; $("bestBtn").disabled = !data.best; $("holdBtn").disabled = !h;
   $("range").options[1].disabled = !h; if (!h) $("range").value = "all";
   const lost = PARTS.map(p => {
     const v = data.pool.filter(r => r.parts[p.key] != null);
-    return { p, n: v.length ? v.reduce((s, r) => s+100-r.parts[p.key], 0)/v.length*p.weight/100 : 0 };
-  }).filter(x => x.n >= .5).sort((a, b) => b.n-a.n).slice(0, 3);
+    return { p, n: v.length ? v.reduce((s, r) => s+r.parts[p.key], 0)/v.length : 0,
+             bad: v.length ? v.filter(r => r.cls[p.key] !== "good").length/v.length : 0 };
+  }).filter(x => x.n >= .5 || (!x.p.per && x.bad >= .5)).sort((a, b) => b.n-a.n).slice(0, 3);
   $("coach").innerHTML = !data.pool.length ? "<li>No handstand found. Check that your whole body is in view, from the side.</li>"
-    : lost.length ? lost.map(x => `<li>${x.p.tip}<small>${x.p.name}: ${x.n.toFixed(1)} points lost${mode === "photo" ? "" : h ? " on average in the hold" : " on average"}</small></li>`).join("")
+    : lost.length ? lost.map(x => `<li>${x.p.tip}<small>${x.p.name}: ${x.p.per ? x.n.toFixed(1)+" points lost"+(mode === "photo" ? "" : h ? " on average in the hold" : " on average") : "not in the score, but often outside the line"}</small></li>`).join("")
     : "<li>Hardly any points lost. Beautiful line.</li>";
   document.querySelectorAll("#side button").forEach(b => {
     b.setAttribute("aria-pressed", b.dataset.side === sideChoice);
@@ -859,8 +884,8 @@ async function saveImage(){
 }
 function saveCsv(){
   const n = v => v == null ? "" : v.toFixed(1);
-  const lines = [["time_s","in_hold","score",...PARTS.map(p => p.key+"_deg"),...PARTS.map(p => p.key+"_score")].join(",")];
-  for (const r of data.rows) lines.push([r.t.toFixed(3), data.holds.some(h => r.t >= h.a && r.t <= h.b) ? 1 : 0, n(r.score), ...PARTS.map(p => n(r[p.key])), ...PARTS.map(p => n(r.parts[p.key]))].join(","));
+  const lines = [["time_s","in_hold","score",...PARTS.map(p => p.key+"_deg"),...PARTS.map(p => p.key+"_lost"),...PARTS.map(p => p.key+"_colour")].join(",")];
+  for (const r of data.rows) lines.push([r.t.toFixed(3), data.holds.some(h => r.t >= h.a && r.t <= h.b) ? 1 : 0, n(r.score), ...PARTS.map(p => n(r[p.key])), ...PARTS.map(p => n(r.parts[p.key])), ...PARTS.map(p => r.cls?.[p.key] ?? "")].join(","));
   deliver(new Blob([lines.join("\n")], { type:"text/csv" }), `${fileName}_data.csv`);
 }
 
