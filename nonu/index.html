@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-    <script>const version = "20261229-133800";</script>
+    <script>const version = "20261229-135000";</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoNu · Thai Transcription</title>
@@ -492,6 +492,7 @@
         .translation.visible { display: block; }
         #romanBox { margin: 0 0 1.5rem; }
         #romanText { width: 100%; min-height: 6rem; max-height: 60vh; resize: vertical; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 3px; padding: 0.6rem 0.8rem; font-family: 'Crimson Pro', Georgia, serif; font-size: 1.15rem; line-height: 1.5; }
+        .roman-status { font-size: 0.85rem; font-style: italic; color: var(--text-muted); margin-bottom: 0.35rem; }
         .roman-opt { font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.3rem; cursor: pointer; }
         .roman-copy { background: none; border: 1px solid var(--border); border-radius: 3px; color: var(--gold); font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 0.15em; padding: 0.3rem 0.8rem; cursor: pointer; }
         .translation-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.35rem; }
@@ -727,10 +728,15 @@
         <div class="translation-head">
             <span class="translation-label">Romanized text</span>
             <span class="translation-tools">
-                <label class="roman-opt"><input type="checkbox" id="romanTones"> tone notes</label>
+                <select id="romanMode" aria-label="Romanization method">
+                    <option value="syll">By syllable</option>
+                    <option value="letters">Letter by letter</option>
+                </select>
+                <label class="roman-opt"><input type="checkbox" id="romanTones"> tones</label>
                 <button type="button" class="roman-copy" id="romanCopy">Copy</button>
             </span>
         </div>
+        <div class="roman-status" id="romanStatus" hidden></div>
         <textarea id="romanText" readonly spellcheck="false" aria-label="Romanized text"></textarea>
     </div>
     <div id="results">
@@ -746,6 +752,7 @@
     <div class="overlay-card">
         <h2>About NoNu</h2>
         <p>NoNu transcribes Thai script character by character, showing romanization, pronunciation, and example words for each letter.</p>
+                    <p>The syllable romanization uses a word list from <a href="https://github.com/PyThaiNLP/pythainlp" target="_blank">PyThaiNLP</a> and pronunciations generated with <a href="https://pypi.org/project/tltk/" target="_blank">TLTK</a> (MIT). Names and rare words can be wrong.</p>
         <p>Sounds at <a href="https://thai-alphabet.com/" target="_blank">thai-alphabet.com</a></p>
         <p>Text recognition from photos runs in your browser with <a href="https://github.com/naptha/tesseract.js" target="_blank">Tesseract.js</a>. Photos are not uploaded.</p>
         <p>Made by <strong style="color:var(--text)">Rene Smit</strong> (@rcsmit)</p>
@@ -929,6 +936,7 @@
     }
 
     function showRoman(text) {
+        if (!text) romanSeq++;          // cancel a pending dictionary result
         const ta = document.getElementById('romanText');
         ta.value = text;
         document.getElementById('romanBox').classList.toggle('visible', !!text);
@@ -943,6 +951,139 @@
         catch (err) { ta.select(); ok = document.execCommand('copy'); }
         btn.textContent = ok ? 'Copied' : 'Press Ctrl+C';
         setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+
+    // ── ROMANIZATION BY SYLLABLE ──
+    // Dictionary: Thai word -> syllables in phoneme notation, e.g. "sa1 wat1 dii0"
+    let romanDict = null, romanDictPromise = null, romanMaxLen = 0, romanSeq = 0;
+    const romanModeSel = document.getElementById('romanMode');
+    try { romanModeSel.value = localStorage.getItem('NoNu-romanmode') || 'syll'; } catch (e) {}
+    if (!romanModeSel.value) romanModeSel.value = 'syll';
+
+    const VOWELS = { a:'a', aa:'aa', i:'i', ii:'ii', U:'ue', UU:'uue', u:'u', uu:'uu', e:'e', ee:'ee', x:'ae', xx:'aae',
+                     o:'o', oo:'oo', O:'aw', OO:'aaw', '@':'oe', '@@':'ooe', ia:'ia', iia:'iia', Ua:'uea', UUa:'uuea', ua:'ua', uua:'uua' };
+    const TONES = ['', '\u0300', '\u0302', '\u0301', '\u030C'];   // mid, low, falling, high, rising
+
+    function readableSyllable(code, tones) {
+        const m = code.match(/^([^aiUuexoO@]*)([aiUuexoO@]+)([^0-4]*)([0-4])$/);
+        if (!m) return code.replace(/[0-4?]/g, '');
+        let [, onset, vowel, coda, tone] = m;
+        onset = onset.replace(/\?/g, '').replace(/N/g, 'ng').replace(/j/g, 'y').replace(/c(?!h)/g, 'j');
+        let v = VOWELS[vowel] || vowel.toLowerCase();
+        coda = coda.replace(/\?/g, '').replace(/N/g, 'ng');
+        if (coda === 'j') {
+            if (vowel === 'O' || vowel === 'OO') { v = 'o'; }
+            coda = 'i';
+        } else if (coda === 'w') {
+            coda = /^(i|ii|ia|iia)$/.test(vowel) ? (vowel.length > 2 || vowel === 'ia' ? 'o' : 'u') : 'o';
+        }
+        if (tones && TONES[+tone]) v = (v[0] + TONES[+tone]).normalize('NFC') + v.slice(1);
+        return onset + v + coda;
+    }
+
+    function loadRomanDict() {
+        if (!romanDictPromise) {
+            romanDictPromise = fetch('thai_words_roman.json')
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(d => {
+                    romanDict = new Map(Object.entries(d));
+                    for (const w of romanDict.keys()) if (w.length > romanMaxLen) romanMaxLen = w.length;
+                })
+                .catch(err => { romanDictPromise = null; throw err; });
+        }
+        return romanDictPromise;
+    }
+
+    // Split a run of Thai text into dictionary words with as few pieces and unknown characters as possible
+    function segmentThai(run) {
+        const n = run.length;
+        const cost = new Array(n + 1).fill(Infinity), back = new Array(n + 1);
+        cost[0] = 0;
+        for (let i = 0; i < n; i++) {
+            if (cost[i] === Infinity) continue;
+            const step = (j, c, known) => { if (cost[i] + c < cost[j]) { cost[j] = cost[i] + c; back[j] = { from: i, known }; } };
+            step(i + 1, 10, false);
+            for (let j = i + 1; j <= Math.min(n, i + romanMaxLen); j++) {
+                if (romanDict.has(run.slice(i, j))) step(j, j - i === 1 ? 1.5 : 1, true);
+            }
+        }
+        const parts = [];
+        for (let j = n; j > 0; j = back[j].from) parts.unshift({ text: run.slice(back[j].from, j), known: back[j].known });
+        // join neighbouring unknown characters
+        return parts.reduce((out, p) => {
+            const last = out[out.length - 1];
+            if (last && !last.known && !p.known) last.text += p.text; else out.push({ ...p });
+            return out;
+        }, []);
+    }
+
+    const dictSound = (word, tones) => romanDict.get(word).split(' ').map(c => readableSyllable(c, tones)).join('-');
+
+    // The part that ๆ repeats: the last word, also when the dictionary lists a compound (ดีมาก -> มาก)
+    function repeatedPart(word) {
+        for (let i = 2; i <= word.length - 2; i++) {
+            if (romanDict.has(word.slice(0, i)) && romanDict.has(word.slice(i))) return word.slice(i);
+        }
+        return word;
+    }
+
+    function romanizeBySyllable(input, tones) {
+        const letterSounds = text => [...text.replace(/([เแโใไ])([\u0E01-\u0E2E])/g, '$2$1')].map(ch => {
+            const info = thaiCharacters.find(c => c.Letter === ch);
+            const sound = info ? (info.sound || '').trim() : '';
+            return sound === '-' ? '' : sound.replace(/\s*\[[^\]]*\]/g, '');
+        }).join('');
+
+        return input.replace(/\r\n?/g, '\n')
+            .replace(/[\u0E50-\u0E59]/g, d => String(d.charCodeAt(0) - 0x0E50))
+            .replace(/[\u0E01-\u0E4E]+/g, (run, offset, all) => {
+                const words = [];
+                let last = null;                       // last dictionary word, for ๆ
+                const before = all.slice(0, offset).match(/[\u0E01-\u0E45\u0E47-\u0E4E]+(?=\s*$)/);
+                if (run.startsWith('ๆ') && before) {   // ๆ written after a space
+                    const p = segmentThai(before[0]).pop();
+                    if (p && p.known) last = p.text;
+                }
+                run.split(/(ๆ|ฯ)/).filter(Boolean).forEach(chunk => {
+                    if (chunk === 'ๆ') { if (last) words.push(dictSound(repeatedPart(last), tones)); return; }
+                    if (chunk === 'ฯ') return;
+                    segmentThai(chunk).forEach(p => {
+                        const r = p.known ? dictSound(p.text, tones) : letterSounds(p.text);
+                        last = p.known ? p.text : null;
+                        if (r) words.push(r);
+                    });
+                });
+                return words.join(' ');
+            });
+    }
+
+    async function updateRoman(input, letterText) {
+        const seq = ++romanSeq;
+        const status = document.getElementById('romanStatus');
+        status.hidden = true;
+        if (romanModeSel.value === 'letters') { showRoman(letterText); return; }
+        try {
+            if (!romanDict) {
+                showRoman(letterText);
+                status.textContent = 'Loading the word list…';
+                status.hidden = false;
+                await loadRomanDict();
+            }
+            if (seq !== romanSeq) return;
+            status.hidden = true;
+            showRoman(romanizeBySyllable(input, document.getElementById('romanTones').checked));
+        } catch (err) {
+            console.error(err);
+            if (seq !== romanSeq) return;
+            showRoman(letterText);
+            status.textContent = 'Word list not available: showing letter by letter.';
+            status.hidden = false;
+        }
+    }
+
+    romanModeSel.addEventListener('change', () => {
+        try { localStorage.setItem('NoNu-romanmode', romanModeSel.value); } catch (e) {}
+        searchCharacters();
     });
 
     function searchCharacters() {
@@ -1005,7 +1146,7 @@
             }
         });
         flushPass();
-        if (found.length) showRoman(roman);
+        if (found.length) updateRoman(input, roman);
 
         if (found.length === 0) {
             resultsDiv.innerHTML = `<div class="empty-state"><span class="empty-glyph" style="font-size:2rem">?</span><p>No Thai characters recognized</p><small>Try entering Thai script text</small></div>`;
