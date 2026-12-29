@@ -1,4 +1,4 @@
-/* version = "20261225-130921"
+/* version = "20261230-013637"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -32,6 +32,7 @@
   # version : 20261225-125543 - mallorca: home switched on (Ca na Palova de baix)
   # version : 20261225-130435 - _all: edgeHints on for every city map (was only chiangmai)
   # version : 20261225-130921 - listStyle: another look for the place list, a CSS file in the folder of the map; md uses "cards.css"
+  # version : 20261230-013637 - New city block "gth": map for the guests of hotel Green Tiger House (tabs M_GTH / L_GTH in the FAQ sheet)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -757,6 +758,94 @@ window.CITYMAP_CITIES = {
       "Hikes & Nature": { description: "Hikes and nature (demo data).", source: "Demo data" },
       "Beaches & Coves": { description: "Beaches (demo data).", source: "Demo data" }
     }
+  },
+
+  // ══ gth — Green Tiger House, Chiang Mai (client map, embedded in greentigerhouse.com) ══
+  gth: {
+    // ── Identity ────────────────────────────────────────────────────────────────
+    name: "Discover Chiang Mai",
+    accentWord: "Chiang Mai",
+    tagline: "Tips from Green Tiger House",
+    city: "Chiang Mai",
+
+    // ── Map ─────────────────────────────────────────────────────────────────────
+    center: [18.7947929, 98.9842986],           // the hotel
+    zoom: 13,
+    // The hotel: own icon in the folder /gth/; the km column measures from here
+    home: { lat: 18.7947929, lon: 98.9842986, name: "Green Tiger House", text: "1/4 Soi 7, Sri Poom Road. Tel. +66 93 182 8188", icon: "gth-home.png", size: 40, anchor: "center" },
+    listPosition: "right",
+    favouritesDefault: false,                   // opens with all six layers; "Favourites only" shows the 21 favourite restaurants
+    // ── Data: tabs in the sheet of the hotel FAQ ("Anyone with the link can view") ─
+    sheet: {
+      id: "1JInddcOGmrRDVDcH_T9djE58wLgRJ6dykWg5iCVuSIE",
+      dataTab: "M_GTH",
+      layersTab: "L_GTH"
+    },
+
+    // ── Colours of greentigerhouse.com: dark teal header, turquoise, white ───────
+    theme: {
+      cream: "#f3f6f6",
+      warmWhite: "#ffffff",
+      accent: "#007a7a",
+      accentDark: "#103b3a",
+      gold: "#3ad9d6",
+      deep: "#103b3a",
+      muted: "#4f5f60",
+      border: "#d3dcdc",
+      borderSoft: "#e6ecec",
+      subtle: "#7d8b8c",
+      headerSub: "#b9d3d2",
+      disclaimerBg: "#eaf0f0",
+      disclaimerText: "#4f5f60",
+      warnBg: "#fff4d9",
+      warnBorder: "#ecce8a",
+      warnText: "#7a5200",
+      popupWarn: "#8a5200"
+    },
+    layerColors: {
+      "Vegan & Vegetarian Restaurants": "#c8450c",
+      "Art & Culture": "#7a3e9d",
+      "Activities": "#c2185b",
+      "Day Trips": "#8f6200",
+      "Parks & Nature": "#0b7c8c",
+      "Services": "#1f5fa8"
+    },
+    fonts: { heading: "Open Sans", body: "Open Sans" },
+
+    // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
+    info: {
+      title: "About this map",
+      text: [
+        "Places in and around Chiang Mai for guests of Green Tiger House. The distances are from the hotel.",
+        "A heart marks our favourite vegan restaurants. Tick \"Favourites only\" to see only these places.",
+        "Do you need help with a booking or transport? Our front desk is open 24 hours a day."
+      ],
+      links: [
+        { label: "Website", text: "greentigerhouse.com", url: "https://www.greentigerhouse.com/" },
+        { label: "Map made by", text: "René Smit", url: "https://rene-smit.com" }
+      ],
+      legal: { text: "Legal", url: "https://rcsmit.github.io/legal/#terms" }
+    },
+    allMapsLink: { url: "", text: "" },         // no link to the other city maps on the site of the hotel
+
+    // ── Disclaimer (sidebar footer) and popup warning ───────────────────────────
+    disclaimer: "Opening hours, prices and addresses can change. Please check before you go, or ask our front desk.",
+    popupWarning: "Please check the opening hours before you go",
+
+    // ── Behaviour ───────────────────────────────────────────────────────────────
+    storageKey: "gth",
+    mapColors: {
+      label: "Green Tiger House colours",
+      land: "#f5f6f4", water: "#a5d8dc", roads: "#dcdedb", mainRoads: "#e9cf9a",
+      parks: "#e7ebe6", buildings: "#ebebe8", rail: "#c5c8c6", borders: "#bfc6c6",
+      labels: "#37494a", waterLabels: "#1f6b72"
+    },
+    defaultBasemap: "city",
+    showMapStyle: false,
+    showStatus: false,
+    showFilters: false,
+    svgExport: false,
+    qr: { enabled: true, url: "https://rcsmit.github.io/gth/" }
   },
 
   // ══ kp_d — Daniella Noor's Koh Phangan Conscious Guide ════════════════════
