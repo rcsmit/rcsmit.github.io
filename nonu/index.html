@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-    <script>const version = "20261229-135000";</script>
+    <script>const version = "20261229-135500";</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoNu · Thai Transcription</title>
@@ -317,40 +317,6 @@
         .btn-clear { color: var(--text-dim); }
         .btn-clear:hover { color: var(--red); background: rgba(154, 40, 40, 0.06); }
 
-        /* ── PHONEME STRIP ── */
-        #results_word {
-            min-height: 2.8rem;
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 0.15rem;
-            padding: 0.2rem 0;
-            margin-bottom: 1.5rem;
-        }
-
-        .phoneme-chip {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.3rem 0.65rem;
-            background: var(--chip-bg);
-            border: 1px solid var(--border);
-            border-radius: 3px;
-            font-family: 'Cinzel', serif;
-            font-size: 0.82rem;
-            letter-spacing: 0.08em;
-            color: var(--gold);
-            animation: chipIn 0.2s ease both;
-        }
-
-        .phoneme-space { width: 0.5rem; }
-        .phoneme-break { flex-basis: 100%; height: 0; }
-        .phoneme-break.blank { height: 1.6rem; }
-        .phoneme-pass { font-family: 'Cinzel', serif; font-size: 0.95rem; color: var(--text); white-space: pre; padding: 0 0.15rem; }
-
-        @keyframes chipIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
 
         /* ── TABLE ── */
         .table-wrapper {
@@ -722,8 +688,6 @@
         </div>
     </div>
 
-    <div id="results_word"></div>
-
     <div class="translation" id="romanBox">
         <div class="translation-head">
             <span class="translation-label">Romanized text</span>
@@ -930,7 +894,6 @@
         fitInput();
         clearTimeout(trTimer); trSeq++;
         trBox.classList.remove('visible');
-        document.getElementById('results_word').innerHTML = '';
         showRoman('');
         document.getElementById('results').innerHTML = `<div class="empty-state"><span class="empty-glyph">ก</span><p>Type or paste Thai text above</p><small>Each character will be transcribed instantly</small></div>`;
     }
@@ -1089,8 +1052,6 @@
     function searchCharacters() {
         const input      = document.getElementById('thaiInput').value;
         const resultsDiv = document.getElementById('results');
-        const wordDiv    = document.getElementById('results_word');
-        wordDiv.innerHTML    = '';
         resultsDiv.innerHTML = '';
         showRoman('');
 
@@ -1100,52 +1061,19 @@
         }
 
         const found = [];
-        let delay = 0;
-
-        let pass = '';          // run of non-Thai characters, shown unchanged
-        let roman = '';         // plain-text version of the chips, for copying
+        let roman = '';         // letter-by-letter text for the Romanized box
         const toneNotes = document.getElementById('romanTones').checked;
-        let lineEmpty = true;
-        const flushPass = () => {
-            if (!pass) return;
-            const span = document.createElement('span');
-            span.className = 'phoneme-pass';
-            span.textContent = pass;
-            wordDiv.appendChild(span);
-            roman += pass;
-            pass = '';
-        };
 
         [...input.replace(/\r\n?/g, '\n')].forEach(char => {
-            if (char === '\n') {
-                flushPass();
-                roman += '\n';
-                wordDiv.insertAdjacentHTML('beforeend', `<span class="phoneme-break${lineEmpty ? ' blank' : ''}"></span>`);
-                lineEmpty = true;
-                return;
-            }
-            if (char === ' ' || char === '\t') {
-                flushPass();
-                roman += char;
-                wordDiv.insertAdjacentHTML('beforeend', '<span class="phoneme-space"></span>');
-                return;
-            }
-            lineEmpty = false;
             const info = thaiCharacters.find(c => c.Letter === char);
             if (info) {
-                flushPass();
                 const sound = (info.sound || '').trim();
-                if (sound && sound !== '-') {
-                    wordDiv.insertAdjacentHTML('beforeend', `<span class="phoneme-chip" style="animation-delay:${delay * 0.04}s">${sound}</span>`);
-                    delay++;
-                    roman += toneNotes ? sound : sound.replace(/\s*\[[^\]]*\]/g, '');
-                }
+                if (sound && sound !== '-') roman += toneNotes ? sound : sound.replace(/\s*\[[^\]]*\]/g, '');
                 found.push({ char, info });
             } else if (!/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(char)) {
-                pass += char;
+                roman += char;
             }
         });
-        flushPass();
         if (found.length) updateRoman(input, roman);
 
         if (found.length === 0) {
