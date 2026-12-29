@@ -1,4 +1,4 @@
-/* version = "20261230-015236"
+/* version = "20261230-020022"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -34,6 +34,7 @@
   # version : 20261225-130921 - listStyle: another look for the place list, a CSS file in the folder of the map; md uses "cards.css"
   # version : 20261230-013637 - New city block "gth": map for the guests of hotel Green Tiger House (tabs M_GTH / L_GTH in the FAQ sheet)
   # version : 20261230-015236 - gth: streets in the green of greentigerhouse.com, own look for list and popups (gth/guide.css)
+  # version : 20261230-020022 - gth: small streets much lighter, only the main roads are green
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -839,7 +840,7 @@ window.CITYMAP_CITIES = {
     mapColors: {                                // streets in the green of greentigerhouse.com (#689d45)
       label: "Green Tiger House colours",
       land: "#f7f7f4", water: "#a9d5dc",
-      motorways: "#4f7d33", mainRoads: "#689d45", roads: "#abca95", paths: "#cfdfc3",
+      motorways: "#4f7d33", mainRoads: "#689d45", roads: "#e2e8da", paths: "#eaeee4", airport: "#e9ebe5",
       parks: "#ecefe6", forest: "#e8ece2", buildings: "#ecebe6", rail: "#b9b7b0", borders: "#c9c7bf",
       labels: "#1f2a26", waterLabels: "#1f6b72", labelHalo: 2.4   // wide light edge: names stay readable on the green
     },
