@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
-    <script>const version = "20261229-133500";</script>
+    <script>const version = "20261229-133800";</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>NoNu · Thai Transcription</title>
@@ -490,6 +490,10 @@
             animation: fadeUp 0.25s ease both;
         }
         .translation.visible { display: block; }
+        #romanBox { margin: 0 0 1.5rem; }
+        #romanText { width: 100%; min-height: 6rem; max-height: 60vh; resize: vertical; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 3px; padding: 0.6rem 0.8rem; font-family: 'Crimson Pro', Georgia, serif; font-size: 1.15rem; line-height: 1.5; }
+        .roman-opt { font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+        .roman-copy { background: none; border: 1px solid var(--border); border-radius: 3px; color: var(--gold); font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 0.15em; padding: 0.3rem 0.8rem; cursor: pointer; }
         .translation-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.35rem; }
         .translation-label { font-size: 0.62rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-muted); }
         .translation-tools { display: flex; align-items: center; gap: 0.6rem; }
@@ -718,6 +722,17 @@
     </div>
 
     <div id="results_word"></div>
+
+    <div class="translation" id="romanBox">
+        <div class="translation-head">
+            <span class="translation-label">Romanized text</span>
+            <span class="translation-tools">
+                <label class="roman-opt"><input type="checkbox" id="romanTones"> tone notes</label>
+                <button type="button" class="roman-copy" id="romanCopy">Copy</button>
+            </span>
+        </div>
+        <textarea id="romanText" readonly spellcheck="false" aria-label="Romanized text"></textarea>
+    </div>
     <div id="results">
         <div class="empty-state">
             <span class="empty-glyph">ก</span>
@@ -909,8 +924,26 @@
         clearTimeout(trTimer); trSeq++;
         trBox.classList.remove('visible');
         document.getElementById('results_word').innerHTML = '';
+        showRoman('');
         document.getElementById('results').innerHTML = `<div class="empty-state"><span class="empty-glyph">ก</span><p>Type or paste Thai text above</p><small>Each character will be transcribed instantly</small></div>`;
     }
+
+    function showRoman(text) {
+        const ta = document.getElementById('romanText');
+        ta.value = text;
+        document.getElementById('romanBox').classList.toggle('visible', !!text);
+        if (text) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; }
+    }
+
+    document.getElementById('romanTones').addEventListener('change', () => searchCharacters());
+    document.getElementById('romanCopy').addEventListener('click', async e => {
+        const btn = e.currentTarget, ta = document.getElementById('romanText');
+        let ok = false;
+        try { await navigator.clipboard.writeText(ta.value); ok = true; }
+        catch (err) { ta.select(); ok = document.execCommand('copy'); }
+        btn.textContent = ok ? 'Copied' : 'Press Ctrl+C';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
 
     function searchCharacters() {
         const input      = document.getElementById('thaiInput').value;
@@ -918,6 +951,7 @@
         const wordDiv    = document.getElementById('results_word');
         wordDiv.innerHTML    = '';
         resultsDiv.innerHTML = '';
+        showRoman('');
 
         if (!input.trim()) {
             resultsDiv.innerHTML = `<div class="empty-state"><span class="empty-glyph">ก</span><p>Type or paste Thai text above</p><small>Each character will be transcribed instantly</small></div>`;
@@ -928,6 +962,8 @@
         let delay = 0;
 
         let pass = '';          // run of non-Thai characters, shown unchanged
+        let roman = '';         // plain-text version of the chips, for copying
+        const toneNotes = document.getElementById('romanTones').checked;
         let lineEmpty = true;
         const flushPass = () => {
             if (!pass) return;
@@ -935,18 +971,21 @@
             span.className = 'phoneme-pass';
             span.textContent = pass;
             wordDiv.appendChild(span);
+            roman += pass;
             pass = '';
         };
 
         [...input.replace(/\r\n?/g, '\n')].forEach(char => {
             if (char === '\n') {
                 flushPass();
+                roman += '\n';
                 wordDiv.insertAdjacentHTML('beforeend', `<span class="phoneme-break${lineEmpty ? ' blank' : ''}"></span>`);
                 lineEmpty = true;
                 return;
             }
             if (char === ' ' || char === '\t') {
                 flushPass();
+                roman += char;
                 wordDiv.insertAdjacentHTML('beforeend', '<span class="phoneme-space"></span>');
                 return;
             }
@@ -958,6 +997,7 @@
                 if (sound && sound !== '-') {
                     wordDiv.insertAdjacentHTML('beforeend', `<span class="phoneme-chip" style="animation-delay:${delay * 0.04}s">${sound}</span>`);
                     delay++;
+                    roman += toneNotes ? sound : sound.replace(/\s*\[[^\]]*\]/g, '');
                 }
                 found.push({ char, info });
             } else if (!/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(char)) {
@@ -965,6 +1005,7 @@
             }
         });
         flushPass();
+        if (found.length) showRoman(roman);
 
         if (found.length === 0) {
             resultsDiv.innerHTML = `<div class="empty-state"><span class="empty-glyph" style="font-size:2rem">?</span><p>No Thai characters recognized</p><small>Try entering Thai script text</small></div>`;
