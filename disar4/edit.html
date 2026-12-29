@@ -3,9 +3,10 @@
 <head>
 <!-- version history
 # version : 20261229-080325 - Editor for texts.json with a live preview
+# version : 20261229-165527 - Second tab: the rider with its booth builder
 -->
 <meta charset="utf-8">
-<title>Teksten van disar.be</title>
+<title>disar.be bewerken</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -21,7 +22,10 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 [hidden]{display:none!important}
 .bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:16px 32px;background:rgba(28,10,13,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid rgba(246,238,227,.16)}
-h1{font:800 20px/24px "Unbounded",sans-serif;margin-right:auto}
+h1{font:800 20px/24px "Unbounded",sans-serif}
+.tabs{display:flex;gap:8px;margin-right:auto}.tabs [aria-pressed=true]{background:var(--fg);color:#1c0a0d;border-color:var(--fg)}
+#rid{display:none;width:100%;border:0;height:calc(100vh - 74px);height:calc(100dvh - 74px)}
+.rider{overflow:hidden}.rider .wrap,.rider #eye,.rider .bar>:not(h1):not(.tabs){display:none}.rider #rid{display:block}
 #state{color:var(--dim)}
 .b{min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--edge);background:rgba(246,238,227,.06);font-weight:600}
 .b:hover{border-color:var(--fg)}
@@ -58,7 +62,7 @@ input:focus,textarea:focus{outline:2px solid var(--cy);outline-offset:0;border-c
 #pre{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#000}
 #eye{display:none}
 @media (max-width:900px){
-  .bar{position:static;-webkit-backdrop-filter:none;backdrop-filter:none;padding:16px;gap:8px}h1{flex:0 0 100%}#state{flex:0 0 100%}
+  .rider #rid{height:calc(100vh - 128px);height:calc(100dvh - 128px)}.bar{position:static;-webkit-backdrop-filter:none;backdrop-filter:none;padding:16px;gap:8px}h1{flex:0 0 100%}#state{flex:0 0 100%}
   #save{position:fixed;left:16px;bottom:16px;z-index:7;min-height:48px}#msg{left:16px;right:16px;bottom:80px}html{scroll-padding:16px 0 80px}
   .wrap{grid-template-columns:minmax(0,1fr);padding:16px 16px 96px}
   #eye{display:block;position:fixed;right:16px;bottom:16px;z-index:9;min-height:48px;background:var(--fg);color:#1c0a0d}
@@ -68,9 +72,10 @@ input:focus,textarea:focus{outline:2px solid var(--cy);outline-offset:0;border-c
 </style>
 </head>
 <body>
-<script>const version = "20261229-080325";</script>
+<script>const version = "20261229-165527";</script>
 <header class="bar">
-  <h1>Teksten van disar.be</h1>
+  <h1>disar.be bewerken</h1>
+  <nav class="tabs" aria-label="Onderdeel"><button class="b" id="tT" aria-pressed="true">Teksten</button><button class="b" id="tR" aria-pressed="false">Rider</button></nav>
   <span id="state" role="status"></span>
   <button class="b" id="open">Bestand openen</button>
   <button class="b" id="reset">Terug naar online versie</button>
@@ -88,6 +93,7 @@ input:focus,textarea:focus{outline:2px solid var(--cy);outline-offset:0;border-c
     <div id="box"><iframe id="pre" src="index.html" title="Voorbeeld van de website"></iframe></div>
   </aside>
 </div>
+<iframe id="rid" title="Rider bewerken"></iframe>
 <button class="b" id="eye">Voorbeeld</button>
 <script>
 (() => {
@@ -111,7 +117,7 @@ const FORM=[
   ['Onderaan de pagina',[['line','footer.line','Regel met je gegevens','{year} wordt vanzelf het huidige jaar'],['line','footer.thanks','Knop voor het dankwoord'],['line','footer.privacy','Knop voor privacy']]],
   ['Dankwoord',[['line','thanks.title','Titel'],['text','thanks.intro','Inleiding'],['list','thanks.items','Bedankt','Regel toevoegen','text']]],
   ['Privacy',[['line','privacy.title','Titel'],['objs','privacy.sections','Hoofdstukken','Hoofdstuk toevoegen',[['line','title','Titel'],['text','text','Tekst']]],['note','','Een lege regel begint een nieuwe alinea. Regels die met een streepje en een spatie beginnen, worden een lijst.']]],
-  ['Riderpagina',[['line','riderPage.topView.en','Knop bovenaanzicht, Engels'],['line','riderPage.topView.nl','Knop bovenaanzicht, Nederlands'],['line','riderPage.view3d.en','Knop 3D, Engels'],['line','riderPage.view3d.nl','Knop 3D, Nederlands'],['line','riderPage.print.en','Knop om te printen, Engels'],['line','riderPage.print.nl','Knop om te printen, Nederlands'],['note','','Alleen de knoppen. De rider zelf staat in rider.json, en die maak je met Ridermania.']]],
+  ['Riderpagina',[['line','riderPage.topView.en','Knop bovenaanzicht, Engels'],['line','riderPage.topView.nl','Knop bovenaanzicht, Nederlands'],['line','riderPage.view3d.en','Knop 3D, Engels'],['line','riderPage.view3d.nl','Knop 3D, Nederlands'],['line','riderPage.print.en','Knop om te printen, Engels'],['line','riderPage.print.nl','Knop om te printen, Nederlands'],['note','','Alleen de knoppen. De rider zelf, met de tekening van de booth, staat bovenaan onder de knop Rider.']]],
   ['Google en browsertabblad',[['line','page.title','Titel van de pagina'],['text','page.description','Omschrijving voor Google']]],
 ];
 const at=(o,p)=>p.split('.').reduce((a,k)=>a&&a[k],o);
@@ -182,13 +188,17 @@ function size(){ const b=$('box'),W=b.clientWidth,H=b.clientHeight; if(!W)return
 const view=v=>()=>{phone=v;$('pd').setAttribute('aria-pressed',!v);$('pm').setAttribute('aria-pressed',v);size();}; $('pd').onclick=view(false); $('pm').onclick=view(true);
 $('eye').onclick=()=>{const s=document.documentElement.classList.toggle('see');$('eye').textContent=s?'Terug naar de teksten':'Voorbeeld';if(s&&!$('eye').seen){$('eye').seen=true;view(true)();}size();};
 
+/* ---------- second tab: the rider ---------- */
+const tab=v=>{ document.documentElement.classList.remove('see'); $('eye').textContent='Voorbeeld'; document.documentElement.classList.toggle('rider',v); $('tT').setAttribute('aria-pressed',!v); $('tR').setAttribute('aria-pressed',v); if(v){scrollTo(0,0);if(!$('rid').getAttribute('src'))$('rid').src='rider-edit.html';}else{document.querySelectorAll('details[open] textarea').forEach(grow);size();} try{history.replaceState(null,'',v?'#rider':location.pathname+location.search);}catch(e){} };
+$('tT').onclick=()=>tab(false); $('tR').onclick=()=>tab(true);
+
 /* ---------- start ---------- */
 (async()=>{
   if(/^https?:$/.test(location.protocol)){ try{ const r=await fetch('texts.json',{cache:'no-cache'}); if(!r.ok)throw new Error('HTTP '+r.status); const j=await r.json(); if(!good(j))throw new Error('vorm'); online=fill(SPARE,j); }catch(e){ console.warn(e.message); say('texts.json van de website is niet te lezen. Je ziet nu de reservetekst.',null,null,true); } }
   else say('Je hebt deze pagina los geopend. Kies je texts.json met Bestand openen.');
   D=copy(online); saved=copy(online); let dr=null; try{dr=JSON.parse(localStorage.getItem(KEY));}catch(e){}
   if(good(dr)&&!same(fill(SPARE,dr),online)){ D=fill(SPARE,dr); say('Je vorige wijzigingen staan er nog. Ze staan nog niet online.','Weggooien',()=>{D=copy(online);draw();changed();say('');}); }
-  draw(); size(); changed();
+  draw(); size(); changed(); if(location.hash==='#rider')tab(true);
 })();
 })();
 </script>
