@@ -1,4 +1,4 @@
-<!-- version = "20261225-130921" -->
+<!-- version = "20261230-015236" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # citymap — reusable curated city map
 
@@ -503,6 +503,7 @@ showMapStyle: true,
 | `buildings` | Buildings | light grey style |
 | `labels` | Names of streets and places | light grey style |
 | `waterLabels` | Names on water | same as `labels` |
+| `labelHalo` | Width in pixels of the light edge around names. Use 2 or more if the roads are dark | light grey style |
 
 - The value `"none"` hides a part.
 - `theme` and `mapColors` are different. `theme` changes the sidebar, the buttons and the list. `mapColors` changes the street map.
@@ -520,6 +521,7 @@ The standard look of the place list is in `citymap/citymap.css`. All maps use it
 |---|---|
 | `citymap/citymap.css` | Standard: a tinted block for each layer. |
 | `citymap/archive/kloe/minimal.css` | No blocks. Thin lines, and a short dash before each place. |
+| `gth/guide.css` | Thin lines and serif names, as in `minimal.css`. It also changes the popups. |
 | `citymap/archive/md/cards.css` | A drawn banner with an emoji for each layer, and a card for each place. |
 
 **To give a map its own look:**
@@ -550,6 +552,8 @@ The engine always writes the same HTML. You can use these names:
 | `.ts-emoji` | Emoji of the layer (hidden in the standard look) |
 | `.ts-meta`, `.ts-source` | Description and source |
 | `.poi`, `.poi.is-fav` | One place, one favourite place |
+| `.popup-body`, `.popup-name`, `.popup-meta`, `.popup-remark`, `.popup-link`, `.popup-warn`, `.popup-cat` | Popup of a place. `--lc` is the colour of the layer. `.popup-meta` (distance and rating) is hidden in the standard look |
+| `.pl-ico` | Icon in a popup link |
 | `.poi-name`, `.poi-icons`, `.poi-meta`, `.poi-desc` | Name, buttons, distance and rating, description |
 
 **CAUTION:** Do not change these names in `citymap.js`. All list styles use them.

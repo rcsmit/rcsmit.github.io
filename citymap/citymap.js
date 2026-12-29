@@ -176,8 +176,11 @@
    #                             all looks, so a new look is only a new file. New: config.layerEmoji and column "emoji" (layers tab)
    # version : 20261228-154839 - Faster switching of layers and favourites on maps with many places: the map changes first, the
    #                             place list is built once (was twice) and in small steps, popups are made when they open
+   # version : 20261230-015236 - Popup: the icons are in .pl-ico, the layer colour is in --lc and there is a line .popup-meta (distance,
+   #                             rating), so a list style can also change the look of the popups. The standard look is the same
+   # version : 20261230-015236 - mapColors.labelHalo: width of the light edge around street names, for maps with dark roads
    ========================================================================= */
-const version = "20261228-154839";
+const version = "20261230-015236";
 
 (function () {
   'use strict';
@@ -1208,6 +1211,7 @@ const version = "20261228-154839";
           if (!l.id.includes('shield')) {
             set('text-color', onWater ? (c.waterLabels || c.labels) : c.labels);
             set('text-halo-color', onWater ? c.water : c.land);
+            if (Number(c.labelHalo) > 0) { paint['text-halo-width'] = Number(c.labelHalo); paint['text-halo-blur'] = 0; }
           }
         }
         if (LATER[l.id]) l.minzoom = Math.max(l.minzoom || 0, LATER[l.id]);
@@ -1427,17 +1431,18 @@ const version = "20261228-154839";
     const ig = instagramOf(row);
     // With a reel the remark is clamped to 3 lines (click for all), so the video stays in view.
     const remarkLines = ig && embedH ? 3 : 0;
-    return `<div class="popup-body">
+    return `<div class="popup-body" style="--lc:${escH(layerColors[row._lk] || '')}">
         <div class="popup-name">${escH(row[F.name])}${favMarkHtml(row)}</div>
+        ${poiMetaHtml(row).replace('class="poi-meta"', 'class="popup-meta"')}
         ${row[F.address] ? `<div class="popup-addr">${escH(row[F.address])}</div>` : ''}
         ${ig && embedH ? `<div class="popup-insta"><iframe style="height:${embedH}px" src="${escH(ig.embed)}" title="${escH(S.instagramFrameTitle + ': ' + row[F.name])}"
             allowtransparency="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
             allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` : ''}
         ${remarkHtml(row[F.remarks], 'popup-remark', remarkLines)}
-        ${ig ? `<a class="popup-link" href="${escH(ig.url)}" target="_blank" rel="noopener noreferrer">▶ ${escH(S.openOnInstagram)}</a>` : ''}
-        ${site ? `<a class="popup-link" href="${escH(site)}" target="_blank" rel="noopener noreferrer">🌐 ${escH(row[F.website])}</a>` : ''}
-        <a class="popup-link" href="${escH(mapsUrlFor(row))}" target="_blank" rel="noopener noreferrer">📍 ${escH(S.googleMaps)}</a>
-        ${cfg.popupWarning ? `<div class="popup-warn">ℹ ${escH(cfg.popupWarning)}</div>` : ''}
+        ${ig ? `<a class="popup-link" href="${escH(ig.url)}" target="_blank" rel="noopener noreferrer"><span class="pl-ico">▶ </span>${escH(S.openOnInstagram)}</a>` : ''}
+        ${site ? `<a class="popup-link" href="${escH(site)}" target="_blank" rel="noopener noreferrer"><span class="pl-ico">🌐 </span>${escH(row[F.website])}</a>` : ''}
+        <a class="popup-link" href="${escH(mapsUrlFor(row))}" target="_blank" rel="noopener noreferrer"><span class="pl-ico">📍 </span>${escH(S.googleMaps)}</a>
+        ${cfg.popupWarning ? `<div class="popup-warn"><span class="pl-ico">ℹ </span>${escH(cfg.popupWarning)}</div>` : ''}
         <div class="popup-cat">${[leafTitle(row._lk), F.region && row[F.region], F.status && row[F.status]].filter(Boolean).map(escH).join(' · ')}</div>
       </div>`;
   }
@@ -2131,7 +2136,7 @@ const version = "20261228-154839";
     });
     const text = String(cfg.home.text || '').trim();
     const link = cfg.home.link === false ? '' :
-      `<a class="popup-link" href="${escH(GMAPS_SEARCH + h.lat + ',' + h.lon)}" target="_blank" rel="noopener">📍 ${escH(S.googleMaps)}</a>`;
+      `<a class="popup-link" href="${escH(GMAPS_SEARCH + h.lat + ',' + h.lon)}" target="_blank" rel="noopener"><span class="pl-ico">📍 </span>${escH(S.googleMaps)}</a>`;
     const marker = L.marker([h.lat, h.lon], { icon: src ? own() : builtIn(), zIndexOffset: 900, alt: h.name })
       .bindPopup(`<div class="popup-body"><div class="popup-name">${escH(h.name)}</div>${text ? `<div class="popup-remark">${escH(text)}</div>` : ''}${link}</div>`, { maxWidth: popupMaxWidth() })
       .bindTooltip(escH(h.name), { direction: 'right' })

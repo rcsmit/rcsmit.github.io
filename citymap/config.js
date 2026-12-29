@@ -1,4 +1,4 @@
-/* version = "20261230-013637"
+/* version = "20261230-015236"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -33,6 +33,7 @@
   # version : 20261225-130435 - _all: edgeHints on for every city map (was only chiangmai)
   # version : 20261225-130921 - listStyle: another look for the place list, a CSS file in the folder of the map; md uses "cards.css"
   # version : 20261230-013637 - New city block "gth": map for the guests of hotel Green Tiger House (tabs M_GTH / L_GTH in the FAQ sheet)
+  # version : 20261230-015236 - gth: streets in the green of greentigerhouse.com, own look for list and popups (gth/guide.css)
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -774,6 +775,7 @@ window.CITYMAP_CITIES = {
     // The hotel: own icon in the folder /gth/; the km column measures from here
     home: { lat: 18.7947929, lon: 98.9842986, name: "Green Tiger House", text: "1/4 Soi 7, Sri Poom Road. Tel. +66 93 182 8188", icon: "gth-home.png", size: 40, anchor: "center" },
     listPosition: "right",
+    listStyle: "guide.css",                     // look of the place list and the popups (file in the folder /gth/)
     favouritesDefault: false,                   // opens with all six layers; "Favourites only" shows the 21 favourite restaurants
     // ── Data: tabs in the sheet of the hotel FAQ ("Anyone with the link can view") ─
     sheet: {
@@ -810,7 +812,7 @@ window.CITYMAP_CITIES = {
       "Parks & Nature": "#0b7c8c",
       "Services": "#1f5fa8"
     },
-    fonts: { heading: "Open Sans", body: "Open Sans" },
+    fonts: { heading: "Libre Baskerville", body: "Open Sans" },
 
     // ── Info popup ("ⓘ Info" button) ────────────────────────────────────────────
     info: {
@@ -834,11 +836,12 @@ window.CITYMAP_CITIES = {
 
     // ── Behaviour ───────────────────────────────────────────────────────────────
     storageKey: "gth",
-    mapColors: {
+    mapColors: {                                // streets in the green of greentigerhouse.com (#689d45)
       label: "Green Tiger House colours",
-      land: "#f5f6f4", water: "#a5d8dc", roads: "#dcdedb", mainRoads: "#e9cf9a",
-      parks: "#e7ebe6", buildings: "#ebebe8", rail: "#c5c8c6", borders: "#bfc6c6",
-      labels: "#37494a", waterLabels: "#1f6b72"
+      land: "#f7f7f4", water: "#a9d5dc",
+      motorways: "#4f7d33", mainRoads: "#689d45", roads: "#abca95", paths: "#cfdfc3",
+      parks: "#ecefe6", forest: "#e8ece2", buildings: "#ecebe6", rail: "#b9b7b0", borders: "#c9c7bf",
+      labels: "#1f2a26", waterLabels: "#1f6b72", labelHalo: 2.4   // wide light edge: names stay readable on the green
     },
     defaultBasemap: "city",
     showMapStyle: false,
