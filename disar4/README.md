@@ -5,6 +5,8 @@
 | File | Function |
 |---|---|
 | `index.html` | The website |
+| `texts.json` | All text that the reader sees |
+| `edit.html` | The editor for `texts.json` |
 | `rider.html`, `rider.json` | The rider page and its text |
 | `mixes.php` | Gets the mixes and their pictures from YouTube |
 | `mixes.json`, `thumbs/` | The mixes and the pictures. `mixes.php` writes them |
@@ -19,6 +21,20 @@ CAUTION: Make a copy of the old website first.
 3. Open `https://disar.be/mixes.php` in a browser.
 4. Make sure that you see a list of mixes.
 5. Make sure that the file `thumbs/state.json` exists. If it does not exist, PHP has no write permission.
+
+## Change the text
+
+1. Open `edit.html` on the website.
+2. Change the text. The preview shows the result.
+3. Click `texts.json opslaan`.
+4. Copy `texts.json` to the web server, into the same folder as `index.html`.
+
+- `edit.html` cannot change the website itself. Only a person with access to the web server can do that.
+- To make a link, write `[text](https://address)`.
+- To hide a text, make the field empty.
+- The titles of the mixes come from YouTube.
+- The text of the rider is in `rider.json`. Use Ridermania to change it.
+- If you change `page.title` or `page.description`, also change them at the top of `index.html`. WhatsApp and Facebook read them only there.
 
 ## How the mixes stay up to date
 
