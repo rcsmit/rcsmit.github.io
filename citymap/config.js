@@ -1,4 +1,4 @@
-/* version = "20261230-115503"
+/* version = "20261230-124118"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -36,6 +36,7 @@
   # version : 20261230-015236 - gth: streets in the green of greentigerhouse.com, own look for list and popups (gth/guide.css)
   # version : 20261230-020022 - gth: small streets much lighter, only the main roads are green
   # version : 20261230-115503 - gth: layer "Local Food (not vegan)", favourites in more layers
+  # version : 20261230-124118 - gth: full addresses for the icon and the list style, so index.html also works on another website
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -775,9 +776,9 @@ window.CITYMAP_CITIES = {
     center: [18.7947929, 98.9842986],           // the hotel
     zoom: 13,
     // The hotel: own icon in the folder /gth/; the km column measures from here
-    home: { lat: 18.7947929, lon: 98.9842986, name: "Green Tiger House", text: "1/4 Soi 7, Sri Poom Road. Tel. +66 93 182 8188", icon: "gth-home.png", size: 40, anchor: "center" },
+    home: { lat: 18.7947929, lon: 98.9842986, name: "Green Tiger House", text: "1/4 Soi 7, Sri Poom Road. Tel. +66 93 182 8188", icon: "https://rcsmit.github.io/gth/gth-home.png", size: 40, anchor: "center" },
     listPosition: "right",
-    listStyle: "guide.css",                     // look of the place list and the popups (file in the folder /gth/)
+    listStyle: "https://rcsmit.github.io/gth/guide.css",                     // look of the place list and the popups (file in the folder /gth/)
     favouritesDefault: false,                   // opens with all layers; "Favourites only" shows the places with a heart
     // ── Data: tabs in the sheet of the hotel FAQ ("Anyone with the link can view") ─
     sheet: {
