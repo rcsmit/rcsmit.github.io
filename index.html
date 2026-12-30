@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version = "20261222-140107" (citymaps redirect folder hidden from the project list) -->
+<!-- version = "20261230-131230" (search bar with suggestions at the top) -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -19,6 +19,51 @@
     }
 
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+    /* ── Search bar ── */
+    .search-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: var(--dark-blue);
+      padding: 8px 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    .search-box { position: relative; max-width: 640px; margin: 0 auto; }
+    .search-box .fa-search {
+      position: absolute; left: 16px; top: 50%;
+      transform: translateY(-50%);
+      color: #5f6f8c; pointer-events: none;
+    }
+    .search-box input {
+      width: 100%; height: 48px;
+      padding: 0 16px 0 48px;
+      font-size: 1rem; color: var(--dark-blue);
+      background: #fff;
+      border: 2px solid transparent; border-radius: 8px;
+    }
+    .search-box input::placeholder { color: #5f6f8c; }
+    .search-box input:focus { outline: none; border-color: var(--orange); }
+    .search-list {
+      position: absolute; left: 0; right: 0; top: calc(100% + 8px);
+      max-height: min(400px, calc(100vh - 96px));
+      overflow-y: auto; overscroll-behavior: contain;
+      background: #fff; border-radius: 8px;
+      box-shadow: 0 8px 32px rgba(20,47,94,0.3);
+    }
+    .search-list a {
+      display: block; padding: 8px 16px;
+      color: #555; text-decoration: none;
+      border-left: 4px solid transparent;
+    }
+    .search-list a.active { background: #fff3e8; border-left-color: var(--orange); }
+    .search-list .s-name { font-weight: 600; color: var(--dark-blue); overflow-wrap: anywhere; }
+    .search-list .s-cat { float: right; margin-left: 16px; font-size: 0.75rem; line-height: 1.5rem; color: #666; }
+    .search-list .s-desc { display: block; font-size: 0.82rem; line-height: 1.45; }
+    .search-list mark { padding: 0; background: #ffd9b3; color: inherit; }
+    .search-empty { padding: 16px; color: #555; }
+    #contact { scroll-margin-top: 64px; }
+    @media (max-width: 575px) { .search-list .s-cat { display: none; } }
 
     /* ── Header / Jumbotron ── */
     .jumbotron {
@@ -154,6 +199,20 @@
   </style>
 </head>
 <body>
+
+<!-- ══════════════════════════════════════════
+     SEARCH BAR
+══════════════════════════════════════════ -->
+<div class="search-bar" role="search">
+  <div class="search-box" id="search-box">
+    <i class="fa fa-search" aria-hidden="true"></i>
+    <input id="search-input" type="text" placeholder="Search projects…" aria-label="Search projects"
+           autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"
+           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-list">
+    <div class="search-list" id="search-list" role="listbox" aria-label="Projects" hidden></div>
+    <div class="search-list search-empty" id="search-empty" role="status" hidden></div>
+  </div>
+</div>
 
 <!-- ══════════════════════════════════════════
      SOCIAL BAR
@@ -328,6 +387,8 @@ async function init() {
     }
   }
 
+  setSearchItems(items);
+
   // Group by category, preserving order, deduplicating directory within each category
   const categoryMap = new Map();
   for (const item of items) {
@@ -388,6 +449,140 @@ function screenshotCardHTML(item) {
       </a>
     </div>`;
 }
+
+// ── Search bar ──────────────────────────────
+let searchItems = [];
+let searchActive = -1;
+const searchInput = document.getElementById("search-input");
+const searchList  = document.getElementById("search-list");
+const searchEmpty = document.getElementById("search-empty");
+
+// Lower case, no accents, "_" and "-" count as a space
+function searchNorm(text) {
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[_-]/g, " ");
+}
+
+function setSearchItems(items) {
+  // A project can be in more than one category: list it once
+  const byDir = new Map();
+  for (const item of items) {
+    if (item.directory && !byDir.has(item.directory)) byDir.set(item.directory, item);
+  }
+  searchItems = [...byDir.values()].map(item => ({
+    ...item, normName: searchNorm(item.directory), normDesc: searchNorm(item.description || "")
+  }));
+  if (document.activeElement === searchInput) renderSearch();
+}
+
+function findProjects(query) {
+  const q = searchNorm(query).trim();
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  const score = i =>
+    i.normName === q ? 0 :
+    i.normName.startsWith(q) ? 1 :
+    i.normName.includes(q) ? 2 :
+    words.every(w => i.normName.includes(w)) ? 3 :
+    (" " + i.normDesc).includes(" " + q) ? 4 : 5;
+  return searchItems
+    .filter(i => words.every(w => i.normName.includes(w) || i.normDesc.includes(w)))
+    .map(i => ({ i, s: score(i) }))
+    .sort((a, b) => a.s - b.s || a.i.directory.localeCompare(b.i.directory))
+    .map(r => r.i);
+}
+
+// Add text to an element, with the typed words marked
+function addMarked(el, text, words) {
+  const pattern = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  text.split(new RegExp(`(${pattern})`, "gi")).forEach((part, n) => {
+    if (!part) return;
+    if (n % 2) {
+      const mark = document.createElement("mark");
+      mark.textContent = part;
+      el.appendChild(mark);
+    } else {
+      el.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function closeSearch() {
+  searchList.hidden = true;
+  searchEmpty.hidden = true;
+  searchActive = -1;
+  searchInput.setAttribute("aria-expanded", "false");
+  searchInput.removeAttribute("aria-activedescendant");
+}
+
+function setSearchActive(index, scroll) {
+  const options = [...searchList.children];
+  searchActive = index;
+  options.forEach((o, n) => {
+    o.classList.toggle("active", n === index);
+    o.setAttribute("aria-selected", n === index);
+  });
+  searchInput.setAttribute("aria-activedescendant", options[index].id);
+  if (scroll) options[index].scrollIntoView({ block: "nearest" });
+}
+
+function renderSearch() {
+  const query = searchInput.value.trim();
+  closeSearch();
+  searchList.textContent = "";
+  if (!query || !searchItems.length) return;
+
+  const results = findProjects(query);
+  if (!results.length) {
+    searchEmpty.textContent = `No projects found for “${query}”`;
+    searchEmpty.hidden = false;
+    return;
+  }
+
+  const words = query.split(/[\s_-]+/).filter(Boolean);
+  results.forEach((item, n) => {
+    const a = document.createElement("a");
+    a.id = "search-option-" + n;
+    a.href = BASE + item.directory;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.tabIndex = -1;
+    a.setAttribute("role", "option");
+    const parts = [["s-cat", item.category], ["s-name", item.directory], ["s-desc", item.description]];
+    for (const [cls, text] of parts) {
+      if (!text) continue;
+      const span = document.createElement("span");
+      span.className = cls;
+      if (cls === "s-cat" || !words.length) span.textContent = text;
+      else addMarked(span, text, words);
+      a.appendChild(span);
+    }
+    a.addEventListener("mousemove", () => { if (searchActive !== n) setSearchActive(n, false); });
+    a.addEventListener("click", () => setTimeout(closeSearch, 0));
+    searchList.appendChild(a);
+  });
+  searchList.hidden = false;
+  searchList.scrollTop = 0;
+  searchInput.setAttribute("aria-expanded", "true");
+  setSearchActive(0, false);
+}
+
+searchInput.addEventListener("input", renderSearch);
+searchInput.addEventListener("focus", renderSearch);
+searchInput.addEventListener("keydown", e => {
+  if (e.isComposing) return;
+  if (e.key === "Escape") { closeSearch(); return; }
+  if (e.key === "Tab") { closeSearch(); return; }
+  if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
+  e.preventDefault();
+  if (searchList.hidden) { renderSearch(); return; }
+  const count = searchList.children.length;
+  if (e.key === "ArrowDown") setSearchActive((searchActive + 1) % count, true);
+  else if (e.key === "ArrowUp") setSearchActive((searchActive - 1 + count) % count, true);
+  else searchList.children[searchActive].click();
+});
+document.addEventListener("pointerdown", e => {
+  if (!document.getElementById("search-box").contains(e.target)) closeSearch();
+});
 
 function projectCardHTML(item) {
   const href = BASE + item.directory;
