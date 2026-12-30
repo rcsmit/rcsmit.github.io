@@ -9,6 +9,7 @@
 # version : 20261224-164305 - Fixed top bar with the icons of v2, choose a side before you can scroll, no reaction to the mouse
 # version : 20261229-080325 - All text comes from texts.json, edit.html changes it. No SoundCloud
 # version : 20261229-165527 - The booth drawing follows rider.json
+# version : 20261230-224140 - The booth drawing has its own file, booth.json, so it can differ from the rider
 -->
 <meta charset="utf-8">
 <title>Disar Marxin, DJ since 1995. From Sunset House to Peak Time Techno</title>
@@ -181,7 +182,7 @@ dialog p+p{margin-top:.7em}dialog ul{padding-left:1.1rem}dialog li{margin:.7rem 
 </style>
 </head>
 <body data-side="2">
-<script>const version = "20261229-165527";</script>
+<script>const version = "20261230-224140";</script>
 <canvas id="sky" aria-hidden="true"></canvas>
 
 <header class="top">
@@ -410,11 +411,11 @@ async function loadTexts(){
   if(/^https?:$/.test(location.protocol))try{ const r=await fetch('texts.json',{cache:'no-cache'}); if(!r.ok)throw new Error('HTTP '+r.status); const j=await r.json(); if(!fromEditor){TX=fill(SPARE_T,j);applyTexts();layout();lastW=0;} }catch(e){console.warn('texts.json not used:',e.message);}
   root.classList.remove('wait');
 }
-/* the booth drawing is the one of rider.json. The standard booth is already in the page; for another one gear.json has the drawings */
+/* the booth drawing is the one of booth.json, apart from the rider in rider.json. The standard booth is already in the page; for another one gear.json has the drawings */
 async function loadBooth(){
   if(!/^https?:$/.test(location.protocol))return;
   try{
-    const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw new Error(f+' HTTP '+r.status);return r.json();}, j=await get('rider.json'), g=Array.isArray(j.gear)?j.gear:[], lo=(j.theme||{}).logo||'disar';
+    const get=async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw new Error(f+' HTTP '+r.status);return r.json();}, j=await get('booth.json'), g=Array.isArray(j.gear)?j.gear:[], lo=(j.theme||{}).logo||'disar';
     if(lo==='disar'&&JSON.stringify(g)==='["cdj","turntable","mixer","turntable","cdj"]')return;
     const G=await get('gear.json'), ls=(g.some(Array.isArray)?g.filter(Array.isArray):[g]).map(l=>l.filter(k=>Object.hasOwn(G,k))).filter(l=>l.length); if(!ls.length){$('boothbox').hidden=true;return;}
     const NM={turntable:'turntable',cdj:'media player',mixer:'mixer',rmx:'effects unit',prime4:'Denon Prime 4',xdjxz:'Pioneer XDJ-XZ',dualcd:'double CD player',monitor:'monitor speaker',socket:'power socket'}, own=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(lo);

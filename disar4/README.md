@@ -6,8 +6,9 @@
 |---|---|
 | `index.html` | The website |
 | `texts.json` | All text that the reader sees |
-| `edit.html` | The editor for `texts.json` and `rider.json` |
-| `rider-edit.html` | The rider editor. `edit.html` shows it |
+| `booth.json` | The booth drawing on `index.html` |
+| `edit.html` | The editor for `texts.json`, `booth.json` and `rider.json` |
+| `rider-edit.html` | The editor for the booth and the rider. `edit.html` shows it |
 | `gear.json` | The drawings of the DJ equipment |
 | `rider.html`, `rider.json` | The rider page and its text |
 | `mixes.php` | Gets the mixes and their pictures from YouTube |
@@ -37,17 +38,26 @@ CAUTION: Make a copy of the old website first.
 - The titles of the mixes come from YouTube.
 - If you change `page.title` or `page.description`, also change them at the top of `index.html`. WhatsApp and Facebook read them only there.
 
-## Change the rider and the booth drawing
+## Change the rider page
 
 1. Open `edit.html` on the website.
-2. Click `Rider`.
+2. Click `Riderpagina`.
 3. Drag the equipment to the correct position. Click a name to add equipment.
 4. Click a text to change it.
 5. Click `English` or `Nederlands` to change the other language.
 6. Click `Opslaan`.
 7. Copy `rider.json` to the web server, into the same folder as `rider.html`.
 
-The booth drawing on `index.html` also comes from `rider.json`.
+## Change the booth drawing on the home page
+
+The home page and the rider page each have their own booth drawing. A change to one does not change the other.
+
+1. Open `edit.html` on the website.
+2. Click `Booth op startpagina`.
+3. Drag the equipment to the correct position. Click a name to add equipment.
+4. To copy the booth of the rider, click `Zelfde als de rider`.
+5. Click `Opslaan`.
+6. Copy `booth.json` to the web server, into the same folder as `index.html`.
 
 ## How the mixes stay up to date
 

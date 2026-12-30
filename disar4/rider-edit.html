@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <!-- version history
-# version : 20261229-165527 - Rider editor for disar.be, made from Ridermania
+# version : 20261230-224140 - Rider editor for disar.be, made from Ridermania
 -->
 <meta charset="utf-8">
 <title>Rider van disar.be</title>
@@ -134,6 +134,7 @@ ul,dl{min-height:14px}
   html.colour body{background:var(--pbg)!important;color:var(--pfg)!important;padding:11mm}
   html.colour body.photo{background:linear-gradient(color-mix(in srgb,var(--pbg) 78%,transparent),color-mix(in srgb,var(--pbg) 78%,transparent)),var(--photo) center/cover!important}
 }
+.onsite{display:none}.site .onsite{display:block;margin-bottom:2rem}.site .onsite h1{margin-bottom:.5rem}.site .top,.site main>h1,.site main>h2,.site #tech,.site #hosp,.site #addblock,.site #addgroup,.site .end{display:none}
 .pl{animation:none!important}.display{font-weight:800;line-height:1.05;letter-spacing:0;text-transform:none;color:#f08a35}
 .deck{background:#f6eee3;color:#2a0f10}.deck .main,.deck .main:hover{background:#f08a35;color:#1c0a0d}#state{align-self:center;padding:0 .8rem}
 @media (max-width:760px){.deck{flex-wrap:wrap}#state{flex:1 0 100%;text-align:center;font-size:1rem;line-height:1.2}.deck{gap:.3rem;padding:.5rem}.deck button{min-height:44px}}
@@ -141,12 +142,13 @@ ul,dl{min-height:14px}
 <style id="pagecss"></style>
 </head>
 <body>
-<script>const version = "20261229-165527";</script>
+<script>const version = "20261230-224140";</script>
 <header class="top">
   <div id="name"></div>
   <div class="lang" role="group" aria-label="Language"><button data-l="en">English</button><button data-l="nl">Nederlands</button></div>
 </header>
 <main>
+  <div class="onsite"><h1 class="display">Booth op de startpagina</h1><p>Deze tekening staat op de startpagina, onder Booking. De rider verandert niet mee.</p></div>
   <h1 class="display"><span id="h1"></span></h1>
   <div class="booth" id="booth"></div>
   <div class="gearbar" id="viewbar"></div>
@@ -266,8 +268,8 @@ const UI={
  rmline:['Remove this line','Deze regel verwijderen'],rmblock:['Remove this block','Dit blok verwijderen'],
  pTitle:['Title','Titel'],pLine:['Type a requirement','Typ een eis'],pLabel:['Subject','Onderwerp'],pText:['Description','Omschrijving'],pName:['Your DJ name','Je dj-naam'],pMail:['Email address','E-mailadres'],pPhone:['Phone number','Telefoonnummer'],
  untr:['Not translated yet','Nog niet vertaald'],
- saved:['Saved as','Opgeslagen als'],opened:['Rider opened','Rider geopend'],bad:['Dit bestand is geen rider. Kies een rider.json.','Dit bestand is geen rider. Kies een rider.json.'],badphoto:['This picture could not be read','Deze afbeelding kon niet gelezen worden'],
- sure:['Je wijzigingen aan de rider weggooien?','Je wijzigingen aan de rider weggooien?'],full:['You can use at most 16 devices, 10 on one level','Je kunt maximaal 16 apparaten gebruiken, 10 per verdieping'],
+ saved:['Saved as','Opgeslagen als'],opened:['Rider opened','Rider geopend'],bad:['Dit bestand is geen rider. Kies een rider.json.','Dit bestand is geen rider. Kies een rider.json.'],badbooth:['Dit bestand heeft geen booth. Kies een booth.json.','Dit bestand heeft geen booth. Kies een booth.json.'],asrider:['Zelfde als de rider','Zelfde als de rider'],badphoto:['This picture could not be read','Deze afbeelding kon niet gelezen worden'],
+ sure:['Je wijzigingen weggooien?','Je wijzigingen weggooien?'],full:['You can use at most 16 devices, 10 on one level','Je kunt maximaal 16 apparaten gebruiken, 10 per verdieping'],
  colourprint:['Print in colour? Cancel prints black on white.','In kleur printen? Annuleren print zwart op wit.'],
  drag:['Drag to move, or use the arrow keys','Sleep om te verplaatsen, of gebruik de pijltjestoetsen'],
  booth:['Your booth from left to right. Drag a device to move it, or choose it to move or remove it.','Je booth van links naar rechts. Sleep een apparaat, of kies het om het te verplaatsen of te verwijderen.']
@@ -277,7 +279,11 @@ const count=()=>R.levels.reduce((s,l)=>s+l.length,0), MAX=16, d3=()=>R.theme.vie
 const t=k=>UI[k][L==='nl'?1:0];
 
 /* ---------- draft stays in this browser ---------- */
-const KEY='disar-rider-draft'; let tm=0;
+/* rider-edit.html edits rider.json. rider-edit.html?site edits only the booth on the home page, booth.json */
+const SITE=new URLSearchParams(location.search).has('site'), FILE=SITE?'booth.json':'rider.json', KEY=SITE?'disar-booth-draft':'disar-rider-draft'; let tm=0;
+document.body.classList.toggle('site',SITE);
+/* booth.json holds only the equipment and the logo */
+const read=j=>{ if(!SITE)return readRider(j); if(!j||!Array.isArray(j.gear))throw new Error('no gear'); return readRider({gear:j.gear,technical:{},theme:{logo:obj(j.theme).logo}}); };
 let online='', saved='';
 const now=()=>JSON.stringify(pack());
 function state(){ const n=now(); $('state').textContent=n===online?'Gelijk aan de website':n===saved?'Opgeslagen, nog niet online':'Nog niet opgeslagen'; $('new').disabled=n===online; }
@@ -286,6 +292,7 @@ const store=()=>{ state(); clearTimeout(tm); tm=setTimeout(()=>{ const d=pack();
 /* ---------- JSON out: one string when both languages are the same ---------- */
 const squeeze=v=>{ const o={}; LANGS.forEach(l=>{const s=(v[l]||'').trim(); if(s)o[l]=s;}); return o.en&&o.en===o.nl?o.en:Object.keys(o).length?o:''; };
 function pack(){
+  if(SITE)return { gear:R.levels.length>1?R.levels.map(l=>[...l]):[...R.levels[0]], theme:{logo:R.theme.logo} };
   const theme={background:R.theme.background}; theme.logo=R.theme.logo; if(R.theme.view==='3d'){theme.view='3d';theme.angle=R.theme.angle;} if(R.theme.photo)theme.photo=R.theme.photo;
   return { name:R.name.trim(), email:R.email.trim(), phone:R.phone.trim(), gear:R.levels.length>1?R.levels.map(l=>[...l]):[...R.levels[0]],
     technical:{title:squeeze(R.technical.title),blocks:R.technical.blocks.map(b=>({title:squeeze(b.title),items:b.items.map(squeeze).filter(Boolean)}))},
@@ -398,12 +405,14 @@ function gear(){
     b.replaceChildren(w); b.scrollLeft=sc;
   }
   const view=v=>()=>{R.theme.view=v;store();gear();};
-  $('viewbar').replaceChildren(mk('strong','',t('view')),press(B('vTop',view('top')),!d3()),press(B('v3d',view('3d')),d3()),...(R.levels.length<4?[B('addlevel',()=>{R.levels.unshift([]);R.theme.view='top';store();gear();})]:[]));
+  $('viewbar').replaceChildren(...(SITE?[B('asrider',asRider)]:[mk('strong','',t('view')),press(B('vTop',view('top')),!d3()),press(B('v3d',view('3d')),d3())]),...(R.levels.length<4?[B('addlevel',()=>{R.levels.unshift([]);R.theme.view='top';store();gear();})]:[]));
   const bar=$('gearbar'); bar.replaceChildren();
   if(sel){ const [li,i]=sel, l=R.levels[li], mv=d=>()=>{const j=i+d; if(j<0||j>=l.length)return; [l[i],l[j]]=[l[j],l[i]]; sel=[li,j]; store(); gear();}, lv=d=>()=>{const to=R.levels[li+d]; if(!to)return; if(to.length>=10)return say2(t('full')); to.push(l.splice(i,1)[0]); sel=[li+d,to.length-1]; store(); gear();};
     bar.append(mk('strong','',nm(l[i])),B('left',mv(-1),'ed on'),B('right',mv(1),'ed on')); if(li>0)bar.append(B('up',lv(-1),'ed on')); if(li<R.levels.length-1)bar.append(B('down',lv(1),'ed on')); bar.append(B('remove',()=>{l.splice(i,1);sel=null;store();gear();},'ed on')); }
   else { bar.append(mk('strong','',t('add'))); Object.keys(GEAR).forEach(g=>{ const e=mk('button','ed pal',nm(g)); if(count()<MAX&&!d3())draggable(e,()=>device(g),DR.gear,true); e.onclick=()=>addGear(g); bar.append(e); }); }
 }
+/* home page: take over the booth of the rider that is online */
+const asRider=async()=>{ try{ const q=await fetch('rider.json',{cache:'no-cache'}); if(!q.ok)throw 0; use(read(await q.json())); say2('De booth van de rider is overgenomen.'); }catch(e){ say2('rider.json van de website is niet te lezen.'); } };
 $('booth').addEventListener('turned',()=>store());
 
 /* ---------- logo on the platters ---------- */
@@ -420,23 +429,23 @@ $('flogo').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(
 const look=()=>{};
 
 /* ---------- files ---------- */
-$('save').onclick=async()=>{ const s=now(), text=JSON.stringify(pack(),null,2)+'\n', ok=()=>{ saved=s; state(); say2('Opgeslagen. Zet rider.json op de server, in dezelfde map als rider.html.',9000); };
-  if(window.showSaveFilePicker&&self===top){ try{ const h=await showSaveFilePicker({suggestedName:'rider.json',types:[{description:'JSON',accept:{'application/json':['.json']}}]}), w=await h.createWritable(); await w.write(text); await w.close(); return ok(); }catch(e){ if(e.name==='AbortError')return; } }
-  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.download='rider.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); ok(); };
+$('save').onclick=async()=>{ const s=now(), text=JSON.stringify(pack(),null,2)+'\n', ok=()=>{ saved=s; state(); say2(`Opgeslagen. Zet ${FILE} op de server, in dezelfde map als ${SITE?'index':'rider'}.html.`,9000); };
+  if(window.showSaveFilePicker&&self===top){ try{ const h=await showSaveFilePicker({suggestedName:FILE,types:[{description:'JSON',accept:{'application/json':['.json']}}]}), w=await h.createWritable(); await w.write(text); await w.close(); return ok(); }catch(e){ if(e.name==='AbortError')return; } }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.download=FILE; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); ok(); };
 const use=r=>{ R=r; sel=null; store(); render(); };
-const openFile=async f=>{ try{ use(readRider(JSON.parse(await f.text()))); saved=now(); state(); scrollTo(0,0); say2(t('opened')); }catch(e){ say2(t('bad')); } };
+const openFile=async f=>{ try{ use(read(JSON.parse(await f.text()))); saved=now(); state(); scrollTo(0,0); say2(t('opened')); }catch(e){ say2(t(SITE?'badbooth':'bad')); } };
 $('open').onclick=()=>$('fjson').click(); $('fjson').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f)openFile(f); };
 addEventListener('dragover',e=>{ if([...e.dataTransfer.types].includes('Files'))e.preventDefault(); });
 addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f){e.preventDefault(); openFile(f);} });
-$('new').onclick=()=>{ if(confirm(t('sure')))use(readRider(JSON.parse(online))); };
+$('new').onclick=()=>{ if(confirm(t('sure')))use(read(JSON.parse(online))); };
 document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{L=b.dataset.l;render();});
 
 /* ---------- start: the rider of the website, or the draft that was not finished ---------- */
-R=readRider(EXAMPLE); online=saved=now(); render(); state();
+R=read(EXAMPLE); online=saved=now(); render(); state();
 (async()=>{
-  if(/^https?:$/.test(location.protocol))try{ R=await fetchRider('rider'); online=saved=now(); }catch(e){ console.warn(e.message); say2('rider.json van de website is niet te lezen. Je ziet nu de reservetekst.',9000); }
+  if(/^https?:$/.test(location.protocol))try{ const q=await fetch(FILE,{cache:'no-cache'}); if(!q.ok)throw new Error('HTTP '+q.status); R=read(await q.json()); online=saved=now(); }catch(e){ console.warn(e.message); say2(FILE+' van de website is niet te lezen. Je ziet nu de reservetekst.',9000); }
   let d=null; try{ d=JSON.parse(localStorage.getItem(KEY)); }catch(e){}
-  if(d)try{ const r=readRider(d), keep=R; R=r; if(now()===online)R=keep; else say2('Je vorige wijzigingen aan de rider staan er nog. Ze staan nog niet online.',9000); }catch(e){}
+  if(d)try{ const r=read(d), keep=R; R=r; if(now()===online)R=keep; else say2('Je vorige wijzigingen staan er nog. Ze staan nog niet online.',9000); }catch(e){}
   sel=null; render(); state();
 })();
 })();
