@@ -1,4 +1,4 @@
-/* version = "20261230-020022"
+/* version = "20261230-115503"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -35,6 +35,7 @@
   # version : 20261230-013637 - New city block "gth": map for the guests of hotel Green Tiger House (tabs M_GTH / L_GTH in the FAQ sheet)
   # version : 20261230-015236 - gth: streets in the green of greentigerhouse.com, own look for list and popups (gth/guide.css)
   # version : 20261230-020022 - gth: small streets much lighter, only the main roads are green
+  # version : 20261230-115503 - gth: layer "Local Food (not vegan)", favourites in more layers
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -777,7 +778,7 @@ window.CITYMAP_CITIES = {
     home: { lat: 18.7947929, lon: 98.9842986, name: "Green Tiger House", text: "1/4 Soi 7, Sri Poom Road. Tel. +66 93 182 8188", icon: "gth-home.png", size: 40, anchor: "center" },
     listPosition: "right",
     listStyle: "guide.css",                     // look of the place list and the popups (file in the folder /gth/)
-    favouritesDefault: false,                   // opens with all six layers; "Favourites only" shows the 21 favourite restaurants
+    favouritesDefault: false,                   // opens with all layers; "Favourites only" shows the places with a heart
     // ── Data: tabs in the sheet of the hotel FAQ ("Anyone with the link can view") ─
     sheet: {
       id: "1JInddcOGmrRDVDcH_T9djE58wLgRJ6dykWg5iCVuSIE",
@@ -811,7 +812,8 @@ window.CITYMAP_CITIES = {
       "Activities": "#c2185b",
       "Day Trips": "#8f6200",
       "Parks & Nature": "#0b7c8c",
-      "Services": "#1f5fa8"
+      "Services": "#1f5fa8",
+      "Local Food (not vegan)": "#6b5b53"
     },
     fonts: { heading: "Libre Baskerville", body: "Open Sans" },
 
@@ -820,7 +822,7 @@ window.CITYMAP_CITIES = {
       title: "About this map",
       text: [
         "Places in and around Chiang Mai for guests of Green Tiger House. The distances are from the hotel.",
-        "A heart marks our favourite vegan restaurants. Tick \"Favourites only\" to see only these places.",
+        "A heart marks our favourite places. Tick \"Favourites only\" to see only these places.",
         "Do you need help with a booking or transport? Our front desk is open 24 hours a day."
       ],
       links: [

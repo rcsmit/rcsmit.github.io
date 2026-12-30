@@ -179,8 +179,9 @@
    # version : 20261230-015236 - Popup: the icons are in .pl-ico, the layer colour is in --lc and there is a line .popup-meta (distance,
    #                             rating), so a list style can also change the look of the popups. The standard look is the same
    # version : 20261230-015236 - mapColors.labelHalo: width of the light edge around street names, for maps with dark roads
+   # version : 20261230-115530 - "Favourites only" also frames the central 85% of the places (config.startShare)
    ========================================================================= */
-const version = "20261230-015236";
+const version = "20261230-115530";
 
 (function () {
   'use strict';
@@ -2880,7 +2881,7 @@ ${mapLayer}${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}${h
     // No ?fav in the URL: config.favouritesDefault decides (favourites only unless false). ?fav=0 (false/off/no) shows all places.
     favOnly = v === '' ? cfg.favouritesDefault !== false : ['1', 'true', 'on', 'yes'].includes(v);
     box.checked = favOnly;
-    box.addEventListener('change', () => { favOnly = box.checked; render(true); });
+    box.addEventListener('change', () => { favOnly = box.checked; render('layers'); });
   }
 
   function clearDeeplinkWarning() {
@@ -2894,7 +2895,7 @@ ${mapLayer}${pointLayers}${numberLayers}${nameLayers}${listLayers}${refLayer}${h
     buildSidebar(filteredData);
     // Move the empty map first, then add the markers: they are placed and clustered only once, for the new view.
     clearMarkers();
-    // 'layers' (layer ticked, isolated, select all): central share. Search and filters: every result.
+    // 'layers' (layer ticked, isolated, select all, "Favourites only"): central share. Search and filters: every result.
     if (fitBounds === 'layers') fitMapToStart(filteredData);
     else if (fitBounds) fitMapToVisible(filteredData, false);
     buildLayers(filteredData);
