@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <title>Fabulous Village — Walking Route</title>
-<!-- version = "20261231-074648" -->
+<!-- version = "20261231-081148" -->
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
 
@@ -262,6 +262,33 @@ button:hover{ background:var(--panel); }
 }
 .zoomctrl button:hover{ background:var(--yellow); }
 
+/* ---------- live location ---------- */
+.zoomctrl .locate{
+  width:48px;height:48px;
+  margin:0 0 6px -12px;
+  display:flex;align-items:center;justify-content:center;
+}
+.zoomctrl .locate svg{ width:24px;height:24px;display:block; }
+.zoomctrl .locate[data-state="on"]{ color:#1a73e8; border-color:#1a73e8; }
+.zoomctrl .locate[data-state="follow"]{ background:#1a73e8; border-color:#1a73e8; color:#fff; }
+.zoomctrl .locate[data-state="search"] svg{ animation:locpulse 1s ease-in-out infinite alternate; }
+@keyframes locpulse{ from{ opacity:1; } to{ opacity:.25; } }
+.locmsg{
+  position:absolute;
+  left:14px; right:14px; top:14px;
+  width:fit-content; max-width:360px;
+  margin:0 auto;
+  padding:10px 16px;
+  border-radius:12px;
+  background:var(--ink); color:#fff;
+  font-size:0.82rem; font-weight:500; line-height:1.4;
+  text-align:center;
+  box-shadow:var(--shadow);
+  z-index:6;
+  pointer-events:none;
+}
+.locmsg[hidden]{ display:none; }
+
 .routepanel{
   grid-area:route;
   background:var(--paper);
@@ -480,14 +507,18 @@ datalist{ display:none; }
   <div class="routepanel">
     <h2>Walking route</h2>
     <div id="routeContent"><div class="empty">Choose a start point and destination above to see your walking route.</div></div>
-    <div class="disclaimer">This map is based on the official Fabulous Village site plan, but is schematic and not surveyed to scale. Distance and walking time are an indication. Not endorsed by HU and/or Fabulous Village</div>
+    <div class="disclaimer">This map is based on the official Fabulous Village site plan, but is schematic and not surveyed to scale. Distance and walking time are an indication. Not endorsed by HU and/or Fabulous Village. Your live location can be off by 10 to 20 m; it stays on your phone. GPS calibration: © OpenStreetMap contributors</div>
   </div>
 
   <div class="maparea" id="maparea">
     <div class="mapinner" id="mapinner">
 
     </div>
+    <div class="locmsg" id="locMsg" role="status" hidden></div>
     <div class="zoomctrl">
+      <button class="locate" id="locateBtn" data-state="off" title="Show my location" aria-label="Show my location" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>
+      </button>
       <button id="zoomIn" title="Inzoomen">+</button>
       <button id="zoomOut" title="Uitzoomen">−</button>
       <button id="zoomReset" title="Reset weergave">⤢</button>
@@ -524,6 +555,7 @@ datalist{ display:none; }
 
 <script src="data.js"></script>
 <script src="map-svg.js"></script>
+<script src="geo.js"></script>
 <script>
 
 // The background map is injected before anything reads #mapSvg.
@@ -801,8 +833,125 @@ let scale=1, tx=0, ty=0;
 let dragging=false, dragStartX=0, dragStartY=0, startTx=0, startTy=0;
 let didDrag=false;
 
+// ---------- live location ("I am here") ----------
+// Button: off -> follow. Panning the map keeps the dot but stops following,
+// the next tap follows again. A tap while following switches it off.
+const locateBtn = document.getElementById('locateBtn');
+const locMsg = document.getElementById('locMsg');
+const OFFSITE_M = 150;      // further than this from every control point = not here
+const locLayer = svgEl('g', {id:'locLayer', 'pointer-events':'none', visibility:'hidden'});
+const locAcc = svgEl('circle', {fill:'#1a73e8', 'fill-opacity':0.15, stroke:'#1a73e8', 'stroke-opacity':0.35, 'stroke-width':1, 'vector-effect':'non-scaling-stroke'});
+const locDot = svgEl('circle', {fill:'#1a73e8', stroke:'#ffffff'});
+locLayer.appendChild(locAcc);
+locLayer.appendChild(locDot);
+mapSvg.appendChild(locLayer);
+
+let watchId = null, following = false;
+let locPos = null;          // position on screen now {x,y,acc}
+let locFrom = null, locTo = null, locT0 = 0, locRaf = 0;
+let locMsgTimer = 0;
+
+function locSay(text, ms){
+  clearTimeout(locMsgTimer);
+  locMsg.textContent = text || '';
+  locMsg.hidden = !text;
+  if (text && ms) locMsgTimer = setTimeout(()=>{ locMsg.hidden = true; }, ms);
+}
+function locState(state){
+  locateBtn.dataset.state = state;
+  locateBtn.setAttribute('aria-pressed', String(state !== 'off'));
+  const label = state === 'off' ? 'Show my location' : state === 'on' ? 'Follow my location' : 'Stop showing my location';
+  locateBtn.title = label;
+  locateBtn.setAttribute('aria-label', label);
+}
+function drawLocation(){
+  if (!locPos) return;
+  for (const c of [locAcc, locDot]){ c.setAttribute('cx', locPos.x); c.setAttribute('cy', locPos.y); }
+  locAcc.setAttribute('r', locPos.acc / M_PER_UNIT);
+  locDot.setAttribute('r', 9 / scale);          // same size on screen at every zoom
+  locDot.setAttribute('stroke-width', 3 / scale);
+}
+function centreOnLocation(){
+  const rect = maparea.getBoundingClientRect();
+  tx = rect.width/2 - locPos.x*scale;
+  ty = rect.height/2 - locPos.y*scale;
+  applyTransform();
+}
+function locStep(now){
+  const t = Math.min(1, Math.max(0, (now - locT0) / 800));
+  const mix = k => locFrom[k] + (locTo[k] - locFrom[k]) * t;
+  locPos = {x:mix('x'), y:mix('y'), acc:mix('acc')};
+  if (following) centreOnLocation(); else drawLocation();
+  locRaf = t < 1 ? requestAnimationFrame(locStep) : 0;
+}
+function stopLocation(){
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; following = false; locPos = null;
+  cancelAnimationFrame(locRaf);
+  locLayer.setAttribute('visibility', 'hidden');
+  locState('off');
+}
+function onLocation(pos){
+  if (watchId === null) return;
+  const {latitude, longitude, accuracy} = pos.coords;
+  const p = gpsToMap(latitude, longitude);
+  if (p.near > OFFSITE_M){
+    // a first, rough fix can be far off: wait for a better one
+    if (accuracy > OFFSITE_M && p.near < accuracy + OFFSITE_M){ locSay('Waiting for a better GPS signal…'); return; }
+    const d = p.near < 1000 ? Math.round(p.near/10)*10 + ' m' : Math.round(p.near/1000).toLocaleString('en') + ' km';
+    stopLocation();
+    locSay('You are about ' + d + ' from the campsite. Your location shows here when you are on site.', 7000);
+    return;
+  }
+  locTo = {x:p.x, y:p.y, acc:accuracy};
+  if (!locPos){
+    locPos = locFrom = locTo;
+    locLayer.setAttribute('visibility', 'visible');
+    if (following && scale < 2) scale = 2;
+    locState(following ? 'follow' : 'on');
+  } else {
+    locFrom = locPos;
+  }
+  if (accuracy > 50) locSay('Weak GPS signal: accurate to about ' + Math.round(accuracy) + ' m');
+  else locSay('');
+  locT0 = performance.now();
+  cancelAnimationFrame(locRaf);
+  locRaf = requestAnimationFrame(locStep);
+}
+function onLocationError(err){
+  if (watchId === null) return;
+  if (err.code === 1){
+    stopLocation();
+    locSay('Location access is blocked. Allow location for this site in your browser settings and try again.', 9000);
+  } else {
+    locSay('No GPS signal yet. Still trying…');   // the watch keeps running
+  }
+}
+locateBtn.addEventListener('click', ()=>{
+  if (watchId !== null && !locPos || following){ stopLocation(); locSay(''); return; }
+  if (watchId !== null){                          // dot visible, map was panned away
+    following = true;
+    locState('follow');
+    centreOnLocation();
+    return;
+  }
+  if (!('geolocation' in navigator)){ locSay('This browser cannot show your location.', 7000); return; }
+  following = true;
+  locState('search');
+  locSay('Finding your location…');
+  watchId = navigator.geolocation.watchPosition(onLocation, onLocationError,
+    {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+});
+// called when the visitor pans the map by hand
+function stopFollowing(dx, dy){
+  if (!following || !locPos || Math.hypot(dx, dy) < 8) return;
+  following = false;
+  locState('on');
+}
+
 function applyTransform(){
   mapinner.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+  drawLocation();
 }
 
 function fitView(){
@@ -857,6 +1006,7 @@ window.addEventListener('mousemove', (e)=>{
   if (!dragging) return;
   const dx = e.clientX - dragStartX, dy = e.clientY - dragStartY;
   if (Math.abs(dx)>3 || Math.abs(dy)>3) didDrag = true;
+  stopFollowing(dx, dy);
   tx = startTx + dx; ty = startTy + dy;
   applyTransform();
 });
@@ -916,6 +1066,7 @@ maparea.addEventListener('touchstart', (e)=>{
 maparea.addEventListener('touchmove', (e)=>{
   if (e.touches.length === 1 && dragging){
     const dx = e.touches[0].clientX - dragStartX, dy = e.touches[0].clientY - dragStartY;
+    stopFollowing(dx, dy);
     tx = startTx + dx; ty = startTy + dy;
     applyTransform();
   } else if (e.touches.length === 2 && touchStartDist){
@@ -959,7 +1110,7 @@ if (deepLinkStart || deepLinkEnd){
   updateMarkers();
 }
 
-window.addEventListener('resize', fitView);
+window.addEventListener('resize', ()=>{ if (following && locPos) centreOnLocation(); else if (!locPos) fitView(); });
 fitView();
 
 if (deepLinkStart && deepLinkEnd && deepLinkStart.key !== deepLinkEnd.key){

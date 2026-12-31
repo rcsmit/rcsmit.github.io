@@ -9,6 +9,7 @@ This project is three HTML pages plus two shared JavaScript files:
 | `map-config-tool.html` (a.k.a. **the map-config-tool**) | You / camping group admins | A visual editor to build and fix the underlying graph |
 | `data.js` | All three pages | The campsite data: nodes, edges, plots, scale |
 | `map-svg.js` | All three pages | The campsite background map |
+| `geo.js` | `index.html` | The GPS calibration for the live location button |
 
 There's still no build step, no server, and no dependencies — but the five files have to sit **in the same folder**, because each page loads `data.js` and `map-svg.js` as plain `<script src="…">` tags. Double-clicking any of the three pages still works. That's deliberate: the shared files are plain scripts rather than a fetched `.json`/`.svg` or an ES module, because browsers block both of those over `file://`, which would have killed the open-the-tool-locally workflow.
 
@@ -163,6 +164,30 @@ That's the whole loop. The tool exports the complete file — header comment, al
 **Practical tip:** keep a dated copy of each exported `data.js` (a private git repo is ideal, timestamped filenames work too), so you can roll back if an edit turns out to be wrong.
 
 ---
+
+## 2b. Live location (`geo.js`)
+
+The location button in `index.html` shows the position of the visitor on the map. The dot moves while the visitor walks.
+
+- Tap the button to start. The map follows the dot.
+- Pan the map to stop the follow mode. The dot stays on the map.
+- Tap the button again to follow the dot again.
+- Tap the button in follow mode to switch it off.
+
+The site plan is schematic. `geo.js` contains control points that link GPS positions to map positions.
+
+To improve the accuracy in an area:
+
+1. Go to a plot in that area.
+2. Measure the latitude and longitude.
+3. Find the `x` and `y` of the plot in `data.js`.
+4. Add the line `[latitude, longitude, x, y, "plot 123"]` to `GEO_CONTROL`.
+
+CAUTION: The page must use `https://`. Browsers block the location on `http://` pages.
+
+CAUTION: If you put the page in an iframe, add `allow="geolocation"` to the iframe.
+
+The junction positions come from OpenStreetMap (© OpenStreetMap contributors, ODbL). Keep this credit on the page. For another campsite, replace all control points and the values `LAT0` and `LON0`.
 
 ## 3. Plot categories and `power.html`
 
