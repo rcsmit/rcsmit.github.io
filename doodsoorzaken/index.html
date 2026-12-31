@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- version = "20261231-080901" -->
 <html lang="nl">
 <head>
   <meta charset="UTF-8">
@@ -710,9 +711,9 @@ async function initData() {
     causeEl.appendChild(o);
   });
 
-  /* Default: pick a measure containing "Zelfdoding", else first available */
+  /* Default: pick a measure containing "Acuut hartinfarct", else first available */
   const defaultMeasure =
-    allMeasures.find(m => m.title.toLowerCase().includes('zelfdoding')) ??
+    allMeasures.find(m => m.title.toLowerCase().includes('acuut hartinfarct')) ??
     allMeasures[0];
   selectedMeasure = defaultMeasure?.code ?? null;
   causeEl.value   = selectedMeasure ?? '';
@@ -724,6 +725,10 @@ async function initData() {
 
   /* ── Derive ALL_YEARS from selected measure ── */
   deriveYearsAndLeeftijd();
+
+  /* On first load, show age groups that fit the default cause */
+  const startAges = ['60 tot 65 jaar','65 tot 70 jaar','70 tot 75 jaar'].filter(l => leeftijdOrder.includes(l));
+  if (startAges.length) selectedLeeftijd = new Set(startAges);
 
   /* ── Populate chart-start select ── */
   populateChartStart();
