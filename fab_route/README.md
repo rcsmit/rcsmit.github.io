@@ -172,7 +172,10 @@ The location button in `index.html` shows the position of the visitor on the map
 - Tap the button to start. The map follows the dot.
 - Pan the map to stop the follow mode. The dot stays on the map.
 - Tap the button again to follow the dot again.
-- Tap the button in follow mode to switch it off.
+- Tap the button in follow mode to turn the map. Your walking direction is then at the top.
+- Tap the button again to switch it off.
+
+The triangle shows the direction. The page uses the compass of the phone. If there is no compass or no permission, the page calculates the direction from the distance that you walk.
 
 The site plan is schematic. `geo.js` contains control points that link GPS positions to map positions.
 

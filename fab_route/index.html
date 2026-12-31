@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <title>Fabulous Village — Walking Route</title>
-<!-- version = "20261231-081148" -->
+<!-- version = "20261231-082330" -->
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
 
@@ -249,6 +249,7 @@ button:hover{ background:var(--panel); }
   right:14px; bottom:14px;
   display:flex;
   flex-direction:column;
+  align-items:center;
   gap:6px;
   z-index:5;
 }
@@ -265,11 +266,21 @@ button:hover{ background:var(--panel); }
 /* ---------- live location ---------- */
 .zoomctrl .locate{
   width:48px;height:48px;
-  margin:0 0 6px -12px;
+  margin:0 0 6px;
   display:flex;align-items:center;justify-content:center;
 }
 .zoomctrl .locate svg{ width:24px;height:24px;display:block; }
 .zoomctrl .locate[data-state="on"]{ color:#1a73e8; border-color:#1a73e8; }
+.zoomctrl .locate .i-arrow,
+.zoomctrl .locate[data-state="heading"] .i-target{ display:none; }
+.zoomctrl .locate[data-state="heading"] .i-arrow{ display:block; }
+.loclayer{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  pointer-events:none;
+  z-index:4;
+}
+.zoomctrl .locate[data-state="heading"],
 .zoomctrl .locate[data-state="follow"]{ background:#1a73e8; border-color:#1a73e8; color:#fff; }
 .zoomctrl .locate[data-state="search"] svg{ animation:locpulse 1s ease-in-out infinite alternate; }
 @keyframes locpulse{ from{ opacity:1; } to{ opacity:.25; } }
@@ -514,10 +525,18 @@ datalist{ display:none; }
     <div class="mapinner" id="mapinner">
 
     </div>
+    <svg class="loclayer" id="locLayer" visibility="hidden" aria-hidden="true">
+      <circle id="locAcc" fill="#1a73e8" fill-opacity="0.15" stroke="#1a73e8" stroke-opacity="0.35"/>
+      <g id="locMark">
+        <path id="locArrow" d="M0,-25 L9,-12 Q0,-17 -9,-12 Z" fill="#1a73e8" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round" visibility="hidden"/>
+        <circle id="locDot" r="9" fill="#1a73e8" stroke="#ffffff" stroke-width="3"/>
+      </g>
+    </svg>
     <div class="locmsg" id="locMsg" role="status" hidden></div>
     <div class="zoomctrl">
       <button class="locate" id="locateBtn" data-state="off" title="Show my location" aria-label="Show my location" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>
+        <svg class="i-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l7.5 18.5L12 17l-7.5 4z"/></svg>
+        <svg class="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>
       </button>
       <button id="zoomIn" title="Inzoomen">+</button>
       <button id="zoomOut" title="Uitzoomen">−</button>
@@ -808,10 +827,7 @@ function renderRoute(){
 
 // ---------- click on map to set point ----------
 mapSvg.addEventListener('click', (e)=>{
-  const pt = mapSvg.createSVGPoint();
-  pt.x = e.clientX; pt.y = e.clientY;
-  const ctm = mapSvg.getScreenCTM().inverse();
-  const svgP = pt.matrixTransform(ctm);
+  const svgP = screenToMap(e.clientX, e.clientY);
   const p = nearestPlotToPoint(svgP.x, svgP.y, 60);
   if (!p) return;
   if (!startPlot || endPlot){
@@ -830,26 +846,43 @@ mapSvg.addEventListener('click', (e)=>{
 const maparea = document.getElementById('maparea');
 const mapinner = document.getElementById('mapinner');
 let scale=1, tx=0, ty=0;
+let rot=0;                  // map rotation in degrees, only used in heading-up mode
 let dragging=false, dragStartX=0, dragStartY=0, startTx=0, startTy=0;
 let didDrag=false;
 
+// Map position <-> position inside #maparea, with pan, zoom and rotation.
+function mapToView(x, y){
+  const a = rot*Math.PI/180, c = Math.cos(a), n = Math.sin(a);
+  return [tx + (x*c - y*n)*scale, ty + (x*n + y*c)*scale];
+}
+function screenToMap(clientX, clientY){
+  const rect = maparea.getBoundingClientRect();
+  const dx = (clientX - rect.left - tx)/scale, dy = (clientY - rect.top - ty)/scale;
+  const a = rot*Math.PI/180, c = Math.cos(a), n = Math.sin(a);
+  return {x: dx*c + dy*n, y: -dx*n + dy*c};
+}
+
 // ---------- live location ("I am here") ----------
-// Button: off -> follow. Panning the map keeps the dot but stops following,
-// the next tap follows again. A tap while following switches it off.
+// Button: off -> follow -> heading (map turns, walking direction is up) -> off.
+// Panning the map keeps the dot but stops following (state "on"), the next tap
+// follows again in the mode that was active.
 const locateBtn = document.getElementById('locateBtn');
 const locMsg = document.getElementById('locMsg');
+const locLayer = document.getElementById('locLayer');
+const locAcc = document.getElementById('locAcc');
+const locMark = document.getElementById('locMark');
+const locArrow = document.getElementById('locArrow');
 const OFFSITE_M = 150;      // further than this from every control point = not here
-const locLayer = svgEl('g', {id:'locLayer', 'pointer-events':'none', visibility:'hidden'});
-const locAcc = svgEl('circle', {fill:'#1a73e8', 'fill-opacity':0.15, stroke:'#1a73e8', 'stroke-opacity':0.35, 'stroke-width':1, 'vector-effect':'non-scaling-stroke'});
-const locDot = svgEl('circle', {fill:'#1a73e8', stroke:'#ffffff'});
-locLayer.appendChild(locAcc);
-locLayer.appendChild(locDot);
-mapSvg.appendChild(locLayer);
 
-let watchId = null, following = false;
-let locPos = null;          // position on screen now {x,y,acc}
-let locFrom = null, locTo = null, locT0 = 0, locRaf = 0;
-let locMsgTimer = 0;
+let watchId = null, following = false, headingUp = false;
+let locPos = null, locTo = null;    // shown now / moving towards: {x,y,acc}
+let locAng = null, locAngTo = null; // direction on the map in degrees, 0 = map up
+let locGps = null;                  // last raw fix {lat,lon}
+let locAnchor = null;               // fix where the last walked direction was measured
+let compassAt = -Infinity;          // time of the last compass reading
+let locRaf = 0, locLast = 0, locMsgTimer = 0;
+
+const angDiff = (to, from) => ((to - from) % 360 + 540) % 360 - 180;
 
 function locSay(text, ms){
   clearTimeout(locMsgTimer);
@@ -858,38 +891,120 @@ function locSay(text, ms){
   if (text && ms) locMsgTimer = setTimeout(()=>{ locMsg.hidden = true; }, ms);
 }
 function locState(state){
+  const label = {off:'Show my location', on:'Follow my location', follow:'Turn the map in my walking direction'}[state] || 'Stop showing my location';
   locateBtn.dataset.state = state;
   locateBtn.setAttribute('aria-pressed', String(state !== 'off'));
-  const label = state === 'off' ? 'Show my location' : state === 'on' ? 'Follow my location' : 'Stop showing my location';
   locateBtn.title = label;
   locateBtn.setAttribute('aria-label', label);
 }
 function drawLocation(){
   if (!locPos) return;
-  for (const c of [locAcc, locDot]){ c.setAttribute('cx', locPos.x); c.setAttribute('cy', locPos.y); }
-  locAcc.setAttribute('r', locPos.acc / M_PER_UNIT);
-  locDot.setAttribute('r', 9 / scale);          // same size on screen at every zoom
-  locDot.setAttribute('stroke-width', 3 / scale);
+  const [vx, vy] = mapToView(locPos.x, locPos.y);
+  locAcc.setAttribute('cx', vx); locAcc.setAttribute('cy', vy);
+  locAcc.setAttribute('r', locPos.acc / M_PER_UNIT * scale);
+  locMark.setAttribute('transform', `translate(${vx},${vy}) rotate(${(locAng || 0) + rot})`);
+  locArrow.setAttribute('visibility', locAng === null ? 'hidden' : 'inherit');
 }
 function centreOnLocation(){
+  if (headingUp && locAng !== null) rot = -locAng;
   const rect = maparea.getBoundingClientRect();
-  tx = rect.width/2 - locPos.x*scale;
-  ty = rect.height/2 - locPos.y*scale;
+  tx = ty = 0;
+  const [vx, vy] = mapToView(locPos.x, locPos.y);
+  tx = rect.width/2 - vx;
+  ty = rect.height*(headingUp ? 0.62 : 0.5) - vy;   // heading-up: more view ahead
   applyTransform();
 }
 function locStep(now){
-  const t = Math.min(1, Math.max(0, (now - locT0) / 800));
-  const mix = k => locFrom[k] + (locTo[k] - locFrom[k]) * t;
-  locPos = {x:mix('x'), y:mix('y'), acc:mix('acc')};
+  const k = 1 - Math.exp(-Math.min(100, now - locLast) / 250);
+  locLast = now;
+  let busy = false;
+  const next = {};
+  for (const key of ['x','y','acc']){
+    const d = locTo[key] - locPos[key];
+    if (Math.abs(d) > 0.05){ next[key] = locPos[key] + d*k; busy = true; } else next[key] = locTo[key];
+  }
+  locPos = next;
+  if (locAngTo !== null){
+    const d = locAng === null ? 0 : angDiff(locAngTo, locAng);
+    if (Math.abs(d) > 0.3){ locAng += d*k; busy = true; } else locAng = locAngTo;
+  }
   if (following) centreOnLocation(); else drawLocation();
-  locRaf = t < 1 ? requestAnimationFrame(locStep) : 0;
+  locRaf = busy ? requestAnimationFrame(locStep) : 0;
 }
+function locAnimate(){
+  if (!locPos || locRaf) return;
+  locLast = performance.now();
+  locRaf = requestAnimationFrame(locStep);
+}
+
+// ----- direction -----
+// Compass heading (0 = north) -> direction on the schematic map at this spot.
+function setHeading(deg){
+  if (!locGps || !isFinite(deg)) return;
+  const h = deg*Math.PI/180, step = 1e-4;   // about 11 m ahead
+  const a = gpsToMap(locGps.lat, locGps.lon);
+  const b = gpsToMap(locGps.lat + step*Math.cos(h), locGps.lon + step*Math.sin(h)/Math.cos(locGps.lat*Math.PI/180));
+  const ang = Math.atan2(b.x - a.x, a.y - b.y)*180/Math.PI;
+  if (locAngTo !== null && Math.abs(angDiff(ang, locAngTo)) < 3) return;   // ignore jitter
+  locAngTo = ang;
+  locAnimate();
+}
+function onCompass(e){
+  let deg = null;
+  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) deg = e.webkitCompassHeading;  // iPhone
+  else if (e.absolute && e.alpha !== null) deg = 360 - e.alpha;                                                // Android
+  if (deg === null) return;
+  const turned = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (window.orientation || 0);
+  compassAt = performance.now();
+  setHeading(deg + turned);
+}
+function startCompass(){
+  const listen = ()=>{
+    if (watchId === null) return;
+    window.addEventListener('deviceorientationabsolute', onCompass);
+    window.addEventListener('deviceorientation', onCompass);
+  };
+  const D = window.DeviceOrientationEvent;
+  if (!D) return;
+  // iPhone and recent Chrome ask permission; without it the direction comes from walking
+  if (typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r === 'granted') listen(); }).catch(()=>{});
+  else listen();
+}
+function stopCompass(){
+  window.removeEventListener('deviceorientationabsolute', onCompass);
+  window.removeEventListener('deviceorientation', onCompass);
+  compassAt = -Infinity;
+}
+// Without a compass: direction from the GPS itself, or from the distance walked.
+function headingFromWalking(c){
+  const here = {lat:c.latitude, lon:c.longitude};
+  if (!locAnchor) locAnchor = here;
+  const e = (here.lon - locAnchor.lon)*111320*Math.cos(here.lat*Math.PI/180), n = (here.lat - locAnchor.lat)*111072;
+  const moved = Math.hypot(e, n) >= Math.max(8, Math.min(25, c.accuracy));
+  if (moved) locAnchor = here;
+  if (performance.now() - compassAt < 3000) return;
+  if (typeof c.heading === 'number' && c.heading >= 0 && c.speed > 0.5) setHeading(c.heading);
+  else if (moved) setHeading(Math.atan2(e, n)*180/Math.PI);
+}
+
 function stopLocation(){
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-  watchId = null; following = false; locPos = null;
+  stopCompass();
   cancelAnimationFrame(locRaf);
+  const turned = rot !== 0;
+  watchId = null; following = headingUp = false; locRaf = 0;
+  locPos = locTo = locAng = locAngTo = locGps = locAnchor = null;
   locLayer.setAttribute('visibility', 'hidden');
   locState('off');
+  if (turned) straighten();
+}
+// Turn the map back upright around the middle of the view.
+function straighten(){
+  const rect = maparea.getBoundingClientRect();
+  const m = screenToMap(rect.left + rect.width/2, rect.top + rect.height/2);
+  rot = 0;
+  tx = rect.width/2 - m.x*scale; ty = rect.height/2 - m.y*scale;
+  applyTransform();
 }
 function onLocation(pos){
   if (watchId === null) return;
@@ -903,20 +1018,18 @@ function onLocation(pos){
     locSay('You are about ' + d + ' from the campsite. Your location shows here when you are on site.', 7000);
     return;
   }
+  locGps = {lat:latitude, lon:longitude};
   locTo = {x:p.x, y:p.y, acc:accuracy};
   if (!locPos){
-    locPos = locFrom = locTo;
+    locPos = locTo;
     locLayer.setAttribute('visibility', 'visible');
     if (following && scale < 2) scale = 2;
     locState(following ? 'follow' : 'on');
-  } else {
-    locFrom = locPos;
   }
+  headingFromWalking(pos.coords);
   if (accuracy > 50) locSay('Weak GPS signal: accurate to about ' + Math.round(accuracy) + ' m');
-  else locSay('');
-  locT0 = performance.now();
-  cancelAnimationFrame(locRaf);
-  locRaf = requestAnimationFrame(locStep);
+  else if (!headingUp || locAngTo !== null) locSay('');
+  locAnimate();
 }
 function onLocationError(err){
   if (watchId === null) return;
@@ -928,33 +1041,46 @@ function onLocationError(err){
   }
 }
 locateBtn.addEventListener('click', ()=>{
-  if (watchId !== null && !locPos || following){ stopLocation(); locSay(''); return; }
-  if (watchId !== null){                          // dot visible, map was panned away
+  if (watchId === null){                                   // off -> search
+    if (!('geolocation' in navigator)){ locSay('This browser cannot show your location.', 7000); return; }
     following = true;
-    locState('follow');
+    locState('search');
+    locSay('Finding your location…');
+    watchId = navigator.geolocation.watchPosition(onLocation, onLocationError,
+      {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
+    startCompass();
+  } else if (locPos && !following){                        // panned away -> follow again
+    following = true;
+    locState(headingUp ? 'heading' : 'follow');
     centreOnLocation();
-    return;
+  } else if (locPos && !headingUp){                        // follow -> heading-up
+    headingUp = true;
+    locState('heading');
+    if (locAng === null) locSay('Start walking to find your direction.');
+    centreOnLocation();
+  } else {                                                 // heading-up or searching -> off
+    stopLocation();
+    locSay('');
   }
-  if (!('geolocation' in navigator)){ locSay('This browser cannot show your location.', 7000); return; }
-  following = true;
-  locState('search');
-  locSay('Finding your location…');
-  watchId = navigator.geolocation.watchPosition(onLocation, onLocationError,
-    {enableHighAccuracy:true, maximumAge:1000, timeout:20000});
 });
-// called when the visitor pans the map by hand
-function stopFollowing(dx, dy){
-  if (!following || !locPos || Math.hypot(dx, dy) < 8) return;
+function pauseFollowing(){
+  if (!following || !locPos) return;
   following = false;
   locState('on');
 }
+// called when the visitor pans the map by hand
+function stopFollowing(dx, dy){
+  if (Math.hypot(dx, dy) >= 8) pauseFollowing();
+}
 
 function applyTransform(){
-  mapinner.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+  mapinner.style.transform = `translate(${tx}px,${ty}px) rotate(${rot}deg) scale(${scale})`;
   drawLocation();
 }
 
 function fitView(){
+  pauseFollowing();
+  rot = 0;
   const rect = maparea.getBoundingClientRect();
   const pad = 20;
   const sx = (rect.width - pad*2) / VBW;
@@ -975,6 +1101,8 @@ function fitToPoints(points, opts){
 
   const rect = maparea.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
+  pauseFollowing();
+  rot = 0;
 
   let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
   points.forEach(p=>{

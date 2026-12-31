@@ -1,4 +1,4 @@
-// version = "20261231-081148"
+// version = "20261231-082351"
 // FabRoute — GPS to map calibration.
 //
 // The site plan is schematic, so one scale and one rotation are not enough.
@@ -74,7 +74,7 @@ const GEO_CONTROL = [
 const gpsToMap = (function(){
   const LAT0 = 41.78, LON0 = 12.396;
   const KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KY = 111072;
-  const SMOOTH = 1000; // 0 = exactly through every point
+  const SMOOTH = 100; // 0 = exactly through every point
   const metres = (lat, lon) => [(lon - LON0) * KX, (lat - LAT0) * KY];
   const phi = (dx, dy) => { const r2 = dx*dx + dy*dy; return r2 ? r2 * Math.log(r2) / 2 : 0; };
 
