@@ -1,4 +1,4 @@
-/* version = "20270101-165126"
+/* version = "20270101-165245"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -39,6 +39,7 @@
   # version : 20261230-124118 - gth: full addresses for the icon and the list style, so index.html also works on another website
    # version : 20270101-164556 - New city block "holyphant" (tabs M_HOLY / L_HOLY), password protected
    # version : 20270101-165126 - holyphant: minimal place list (holyphant/list.css)
+   # version : 20270101-165245 - holyphant: descriptions back in the place list
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -866,7 +867,7 @@ window.CITYMAP_CITIES = {
     center: [18.7883, 98.9853],
     zoom: 13,
     listPosition: "right",
-    listStyle: "list.css",                      // minimal list: name and distance (file in the folder /holyphant/)
+    listStyle: "list.css",                      // minimal list: name, distance, description (file in the folder /holyphant/)
     logo: { src: "logo.png", alt: "Holyphant - Vegan & Sustainable Living", height: 176, round: false },
     sheet: { id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok", dataTab: "M_HOLY", layersTab: "L_HOLY" },
     // Black and white, like the logo
