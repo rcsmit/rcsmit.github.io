@@ -1,4 +1,4 @@
-/* version = "20261230-124118"
+/* version = "20270101-164556"
    config.js — settings of every city map in one file.
    Each city's index.html only says which city it is:
        <script>window.CITYMAP_CITY = "chiangmai";</script>
@@ -37,6 +37,7 @@
   # version : 20261230-020022 - gth: small streets much lighter, only the main roads are green
   # version : 20261230-115503 - gth: layer "Local Food (not vegan)", favourites in more layers
   # version : 20261230-124118 - gth: full addresses for the icon and the list style, so index.html also works on another website
+   # version : 20270101-164556 - New city block "holyphant" (tabs M_HOLY / L_HOLY), password protected
 */
 window.CITYMAP_CITIES = {
   // ══ settings shared by every city (a city's own block overrules them) ══════
@@ -853,6 +854,64 @@ window.CITYMAP_CITIES = {
     showFilters: false,
     svgExport: false,
     qr: { enabled: true, url: "https://rcsmit.github.io/gth/" }
+  },
+
+  // ══ holyphant — Vegan & Sustainable Living in Chiang Mai ═══════════════════
+  holyphant: {
+    name: "Holyphant Chiang Mai",
+    accentWord: "",
+    tagline: "Chiang Mai",
+    city: "Chiang Mai",
+    center: [18.7883, 98.9853],
+    zoom: 13,
+    listPosition: "right",
+    logo: { src: "logo.png", alt: "Holyphant - Vegan & Sustainable Living", height: 176, round: false },
+    sheet: { id: "1W26AXb91InFg7Lw6TR1mkVh3dm-OQbhGAx0BgNrJdok", dataTab: "M_HOLY", layersTab: "L_HOLY" },
+    // Black and white, like the logo
+    theme: {
+      cream: "#ffffff", warmWhite: "#ffffff", accent: "#111111", accentDark: "#000000", gold: "#111111",
+      deep: "#111111", headerBg: "#ffffff", headerSub: "#111111", muted: "#555555", border: "#e4e4e4",
+      borderSoft: "#efefef", subtle: "#8a8a8a", disclaimerBg: "#ffffff", disclaimerText: "#666666",
+      warnBg: "#f4f4f4", warnBorder: "#d8d8d8", warnText: "#333333", popupWarn: "#666666"
+    },
+    layerColors: {
+      "Vegan": "#111111",
+      "Vegetarian": "#7a7a7a",
+      "Zero Waste & Refill": "#1f6fb2",
+      "Organic & Health Food": "#a87400",
+      "Markets": "#c2410c",
+      "Second-hand": "#7a3e9d"
+    },
+    fonts: { heading: "Fredoka", body: "Nunito",
+             url: "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@300;400;700&display=swap" },
+    defaultLayers: "all",
+    favourite: null,
+    mapColors: {
+      label: "Holyphant",
+      land: "#fbfbfb", water: "#dde3e8", motorways: "#b4b4b4", mainRoads: "#c9c9c9", roads: "#e6e6e6",
+      paths: "#eeeeee", airport: "#f0f0f0", parks: "#f0f0f0", forest: "#ededed", buildings: "#f2f2f2",
+      rail: "#c4c4c4", borders: "#cccccc", labels: "#333333", waterLabels: "#5a6b78"
+    },
+    defaultBasemap: "city",
+    showMapStyle: false,
+    showStatus: false,
+    showFilters: false,
+    svgExport: false,
+    printButton: false,
+    allMapsLink: { url: "", text: "" },
+    qr: { enabled: true, url: "https://rcsmit.github.io/holyphant/" },
+    info: {
+      title: "About this map",
+      text: ["Vegan food, refill and organic shops, markets and second-hand finds in and around Chiang Mai.",
+             "Vegetarian places are not always fully vegan. Ask before you order."],
+      links: [{ label: "Map made by", text: "René Smit", url: "https://rene-smit.com" }],
+      legal: { text: "Legal", url: "https://rcsmit.github.io/legal/" }
+    },
+    disclaimer: "Opening days and addresses can change. Please check before you go.",
+    popupWarning: "Please check the opening hours before you go",
+    storageKey: "holyphant",
+    strings: { passwordTitle: "Holyphant" },
+    passwordHash: "935b979dde650b6f34de95fd9395c686ffb01351f1119ad5cc75b0a8fc74f68b"
   },
 
   // ══ kp_d — Daniella Noor's Koh Phangan Conscious Guide ════════════════════
