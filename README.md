@@ -144,6 +144,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [chat_analyzer](https://rcsmit.github.io/chat_analyzer) | Analyze whatsapp chats |
 | [tools](https://rcsmit.github.io/tools) | Small tools: QR generator, color match, Claude history |
 | [resort_roi](https://rcsmit.github.io/resort_roi) | Holiday resort ROI: scenario calculator for a bungalow project on leased land |
+| [chess_study](https://rcsmit.github.io/chess_study) | Chess study: 12 openings and 10 endgames on an interactive board, with the reason behind every move and a practice mode |
 
 ---
 
