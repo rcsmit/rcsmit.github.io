@@ -1,4 +1,4 @@
-/* version = "20270103-004747"
+/* version = "20270103-005334"
    menu.js: the shared engine for restaurant menus that come from a Google Sheet.
    Each restaurant has its own folder with index.html and config.js. Manual: README.md
    Includes: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License */
@@ -27,67 +27,67 @@ ru:{menu:"Меню",search:"Поиск в меню",searchThese:"Поиск ср
 /* The warning with every automatic translation, and the allergy labels: written by hand, never translated automatically */
 const AUTO = {
 "en": [
-"Automatic translation. Only the original menu ({x}) is binding. Do you have an allergy? Check the original menu and ask us.",
+"Automatic translation. Only the original menu ({x}) is binding. Do you have an allergy, want to be sure about something or have another question? We are happy to help!",
 "Show the original menu",
 "Translating…",
 "The translation does not work now. You see the original menu."
 ],
 "nl": [
-"Automatisch vertaald. Alleen het originele menu ({x}) is bindend. Heb je een allergie? Bekijk het originele menu en vraag het ons.",
+"Automatisch vertaald. Alleen het originele menu ({x}) is bindend. Heb je een allergie, wil je iets zeker weten of heb je andere vragen? We helpen je graag!",
 "Toon het originele menu",
 "Bezig met vertalen…",
 "De vertaling werkt nu niet. Je ziet het originele menu."
 ],
 "de": [
-"Automatisch übersetzt. Verbindlich ist nur die Originalkarte ({x}). Hast du eine Allergie? Sieh in der Originalkarte nach und frag uns.",
+"Automatisch übersetzt. Verbindlich ist nur die Originalkarte ({x}). Hast du eine Allergie, möchtest du etwas genau wissen oder hast du andere Fragen? Wir helfen dir gern!",
 "Originalkarte zeigen",
 "Wird übersetzt…",
 "Die Übersetzung funktioniert gerade nicht. Du siehst die Originalkarte."
 ],
 "th": [
-"แปลโดยอัตโนมัติ เมนูต้นฉบับ ({x}) เท่านั้นที่ถือเป็นข้อมูลที่ถูกต้อง หากแพ้อาหาร กรุณาดูเมนูต้นฉบับและสอบถามพนักงาน",
+"แปลโดยอัตโนมัติ เมนูต้นฉบับ ({x}) เท่านั้นที่ถือเป็นข้อมูลที่ถูกต้อง หากแพ้อาหาร ต้องการความแน่ใจ หรือมีคำถามอื่นๆ เรายินดีช่วยเหลือ!",
 "ดูเมนูต้นฉบับ",
 "กำลังแปล…",
 "ไม่สามารถแปลได้ในขณะนี้ คุณกำลังดูเมนูต้นฉบับ"
 ],
 "zh": [
-"自动翻译，仅以原版菜单（{x}）为准。如果您有过敏，请查看原版菜单并咨询我们。",
+"自动翻译，仅以原版菜单（{x}）为准。如果您有过敏、想确认某些信息或有其他问题，我们很乐意为您提供帮助！",
 "查看原版菜单",
 "正在翻译…",
 "目前无法翻译，您看到的是原版菜单。"
 ],
 "fr": [
-"Traduction automatique. Seul le menu original ({x}) fait foi. Vous avez une allergie ? Consultez le menu original et demandez-nous.",
+"Traduction automatique. Seul le menu original ({x}) fait foi. Vous avez une allergie, un doute ou une autre question ? Nous vous aidons avec plaisir !",
 "Voir le menu original",
 "Traduction en cours…",
 "La traduction ne fonctionne pas pour le moment. Vous voyez le menu original."
 ],
 "es": [
-"Traducción automática. Solo el menú original ({x}) es vinculante. ¿Tienes alguna alergia? Consulta el menú original y pregúntanos.",
+"Traducción automática. Solo el menú original ({x}) es vinculante. ¿Tienes alguna alergia, quieres asegurarte de algo o tienes otras preguntas? ¡Te ayudamos con mucho gusto!",
 "Ver el menú original",
 "Traduciendo…",
 "La traducción no funciona ahora. Ves el menú original."
 ],
 "it": [
-"Traduzione automatica. Fa fede solo il menù originale ({x}). Hai un'allergia? Controlla il menù originale e chiedi a noi.",
+"Traduzione automatica. Fa fede solo il menù originale ({x}). Hai un'allergia, vuoi essere sicuro di qualcosa o hai altre domande? Ti aiutiamo volentieri!",
 "Mostra il menù originale",
 "Traduzione in corso…",
 "La traduzione non funziona ora. Vedi il menù originale."
 ],
 "ja": [
-"自動翻訳です。正式な内容は原文メニュー（{x}）のみです。アレルギーのある方は原文メニューを確認し、スタッフにお尋ねください。",
+"自動翻訳です。正式な内容は原文メニュー（{x}）のみです。アレルギーのある方、確認したいことやご質問のある方は、お気軽にスタッフへお声がけください！",
 "原文メニューを見る",
 "翻訳中…",
 "現在翻訳できません。原文メニューを表示しています。"
 ],
 "ko": [
-"자동 번역입니다. 원본 메뉴({x})만 효력이 있습니다. 알레르기가 있으시면 원본 메뉴를 확인하고 직원에게 문의해 주세요.",
+"자동 번역입니다. 원본 메뉴({x})만 효력이 있습니다. 알레르기가 있거나 확인하고 싶은 점, 다른 질문이 있으시면 기꺼이 도와드리겠습니다!",
 "원본 메뉴 보기",
 "번역 중…",
 "지금은 번역할 수 없습니다. 원본 메뉴가 표시됩니다."
 ],
 "ru": [
-"Автоматический перевод. Действительно только оригинальное меню ({x}). У вас аллергия? Проверьте оригинальное меню и спросите нас.",
+"Автоматический перевод. Действительно только оригинальное меню ({x}). У вас аллергия, хотите что-то уточнить или есть другие вопросы? Мы с радостью поможем!",
 "Показать оригинальное меню",
 "Перевод…",
 "Перевод сейчас не работает. Вы видите оригинальное меню."
@@ -416,7 +416,7 @@ function style(c){
   document.documentElement.classList.toggle("square", c.photoShape === "rounded");
 }
 let cssDone = null;
-const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-004747", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
+const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-005334", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
 
 function build(){
   const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg>`, dlg = (id, t, inner) => `<dialog id="${id}"${t ? ` aria-labelledby="${t}"` : ""}><button class="x">${X}</button><div class="in"${id === "photo" ? ' id="phIn"' : ""}>${inner}</div></dialog>`;
