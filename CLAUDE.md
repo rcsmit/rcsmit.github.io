@@ -26,6 +26,7 @@
 - Top of every file: `const version = "yyyymmdd-hhmmss";` (current datetime). Never show it in the UI.
 - Plotly: load from `https://cdn.plot.ly/plotly-2.35.2.min.js`. Never inline Plotly.
 - Avoid green in designs.
+- Horizontal scrolling (for example a category row): always add left and right arrow buttons.
 - Deliver complete, working code: no placeholders, no "rest stays the same".
 - Check for console errors before finishing.
 - New pages, tools and projects: add one small, unobtrusive link with the word `Legal` (footer, info box or about section).
