@@ -1,4 +1,4 @@
-<!-- version = "20270103-021619" -->
+<!-- version = "20270103-022240" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # menu: a restaurant menu from a Google Sheet
 
