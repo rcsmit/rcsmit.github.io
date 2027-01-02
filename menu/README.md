@@ -1,4 +1,4 @@
-<!-- version = "20270103-010147" -->
+<!-- version = "20270103-021357" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # menu: a restaurant menu from a Google Sheet
 
@@ -93,7 +93,19 @@ languages: ["en", "th", "zh"],
 autoTranslate: true,
 ```
 
-The first language is the original language. Button texts are available in `en`, `nl`, `de`, `th`, `zh`, `fr`, `es`, `it`, `ja`, `ko` and `ru`.
+The first language is the original language. Button texts are available in 30 languages:
+
+| Area | Codes |
+|---|---|
+| Europe and America | `en`, `nl`, `de`, `fr`, `es`, `it`, `pt`, `pl`, `sv`, `ru` |
+| India | `hi` (Hindi), `bn` (Bengali), `mr` (Marathi), `te` (Telugu), `ta` (Tamil), `gu` (Gujarati) |
+| East Asia | `zh` (simplified Chinese), `zh-TW` (traditional Chinese), `ja`, `ko` |
+| Southeast Asia | `th`, `ms` (Malay), `vi`, `id`, `lo`, `km` (Khmer), `my` (Burmese) |
+| Middle East | `he` (Hebrew), `ar` (Arabic), `tr` |
+
+The languages of the phone of the guest are at the top of the list. Hebrew and Arabic show from right to left.
+
+While the menu is translated, the guest sees a message.
 
 The menu looks for a translation in this order:
 
