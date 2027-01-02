@@ -1,4 +1,4 @@
-<!-- version = "20270103-000223" -->
+<!-- version = "20270103-000715" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # menu: a restaurant menu from a Google Sheet
 
@@ -71,6 +71,16 @@ Do not rename the tabs or the headers in row 1. The order of the columns is free
 - `Categories`: Category, Group, Intro text. The order of the rows is the order on the website.
 - `Photos`: Photo (name) and Code. Make the code with `converter.html`.
 - `Info`: Title and Text. These texts are at the bottom of the menu.
+
+### More restaurants in one sheet
+
+1. Give each restaurant its own menu tab, for example `Goodsouls` and `Downtown`. Use the same columns as in the tab Menu.
+2. Add the column `Restaurant` to the tabs `Categories` and `Info`. Write the name of the menu tab in it. An empty cell shows the row at all restaurants.
+3. Write the tab name in `config.js`: `sheet: { id: "...", menu: "Downtown" }`.
+
+All restaurants can use all photos in the tab Photos.
+
+> **CAUTION:** All persons with the link can see the menus of all restaurants in the sheet. An editor can change all menus. Use one sheet for each restaurant if the owners are different.
 
 ### More languages
 

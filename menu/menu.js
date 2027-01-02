@@ -1,4 +1,4 @@
-/* version = "20270103-000223"
+/* version = "20270103-000715"
    menu.js: the shared engine for restaurant menus that come from a Google Sheet.
    Each restaurant has its own folder with index.html and config.js. Manual: README.md
    Includes: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License */
@@ -69,10 +69,21 @@ async function sheet(id, name, tq){
     throw e;
   } finally { clearTimeout(t); }
 }
+/* More restaurants in one sheet: each has its own menu tab. In Categories and Info, the column Restaurant holds the name of that tab. Empty = all restaurants. */
+function mine(t, tab){
+  const at = t.head.findIndex(h => h.toLowerCase() === "restaurant"); if (at < 0) return t;
+  const own = v => !txt(v) || txt(v).split(/[;,]/).some(x => norm(x.trim()) === norm(tab)), cut = r => r.filter((_, i) => i !== at);
+  return {head:cut(t.head), rows:t.rows.filter(r => own(r[at])).map(cut), shared:true};
+}
 async function loadLive(s){
-  const [menu, cats, info] = await Promise.all([sheet(s.id, s.menu), sheet(s.id, s.categories), sheet(s.id, s.info)]);
+  let [menu, cats, info] = await Promise.all([sheet(s.id, s.menu), sheet(s.id, s.categories), sheet(s.id, s.info)]);
   need(menu, s.menu, ["Category","Item","Price"]); need(cats, s.categories, ["Category","Group"]); need(info, s.info, ["Title","Text"]);
-  return {menu, cats, info};
+  cats = mine(cats, s.menu); info = mine(info, s.menu);
+  if (cats.shared) {   // a renamed tab gives the dishes of the first restaurant: stop when most categories are unknown
+    const known = new Set(cats.rows.map(r => txt(r[0]))), at = menu.head.findIndex(h => h.toLowerCase() === "category");
+    if (menu.rows.length && menu.rows.filter(r => known.has(txt(r[at]))).length < menu.rows.length / 2) throw fail("structure", `The tab ${s.menu} is missing, or its categories are not in the tab ${s.categories} for this restaurant`);
+  }
+  return {menu, cats:{head:cats.head, rows:cats.rows}, info:{head:info.head, rows:info.rows}};
 }
 /* Reads a column. "Item (th)" is the Thai text of "Item". An empty translation shows the normal text. */
 function reader(t){
@@ -295,7 +306,7 @@ function style(c){
   document.documentElement.classList.toggle("square", c.photoShape === "rounded");
 }
 let cssDone = null;
-const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-000223", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
+const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-000715", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
 
 function build(){
   const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg>`, dlg = (id, t, inner) => `<dialog id="${id}"${t ? ` aria-labelledby="${t}"` : ""}><button class="x">${X}</button><div class="in"${id === "photo" ? ' id="phIn"' : ""}>${inner}</div></dialog>`;

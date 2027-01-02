@@ -1,4 +1,4 @@
-/* version = "20270103-000223"
+/* version = "20270103-000715"
    Settings of your menu. Change the text between the quotes. Keep the commas and brackets.
    Manual: https://github.com/rcsmit/rcsmit.github.io/blob/master/menu/README.md */
 window.MENU_CONFIG = {
@@ -6,6 +6,8 @@ window.MENU_CONFIG = {
 
   // Your Google Sheet: paste the ID between the quotes (the long part of the address between /d/ and /edit)
   sheet: { id: "1_BiRJsxGr1Zz0vTgUnRrmTJ_ul7e8-7Ml4BkG-XaTKw" },
+  // More restaurants in one sheet? Give each its own menu tab and write the tab name here:
+  // sheet: { id: "...", menu: "Name of the tab" },
 
   // Your logo in this folder, for example "logo.png". "" = the name as text
   logo: "",
