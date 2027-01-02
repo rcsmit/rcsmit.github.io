@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>const version = "20270103-000223";</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password for a menu</title>
+<meta name="theme-color" content="#1b1b22">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="tools.css?v=20270103-000223">
+<meta name="robots" content="noindex">
+</head>
+<body><div class="wrap">
+<a class="back" href="./">All tools</a>
+<h1>Password for a menu</h1>
+<p>Use this for a menu that is not ready for guests. The tool encrypts config.js. Nobody can read the settings or the sheet link without the password. The work happens on this device.</p>
+<h2>Lock or open config.js</h2>
+<label>Choose config.js, or paste its text<input type="file" id="f" accept=".js,text/javascript" style="display:block;margin-top:8px"></label>
+<textarea id="t" aria-label="Text of config.js" spellcheck="false"></textarea>
+<label for="p">Password</label><input type="text" id="p" autocomplete="off" autocapitalize="none" spellcheck="false">
+<div class="row"><button class="btn main" id="lock">Lock</button><button class="btn" id="open">Open a locked file</button></div>
+<p class="info" id="st" role="status"></p>
+<div class="row"><button class="btn" id="dl" hidden>Download config.js</button></div>
+<h2>Good to know</h2>
+<ul><li>Keep your own copy of the open config.js. Without the password, nobody can open a locked file.</li><li>Choose a long password. A short password is easy to guess.</li><li>The logo and photo files in the folder stay public.</li><li>Guests with the QR code also need the password. Put the open config.js back when the menu is ready.</li></ul>
+</div>
+<script src="menu.js?v=20270103-000223"></script>
+<script>
+const $ = i => document.getElementById(i); const say = (x, bad) => { $("st").textContent = x; $("st").className = "info" + (bad ? " bad" : ""); };
+const read = text => { const keep = [window.MENU_CONFIG, window.MENU_LOCKED]; window.MENU_CONFIG = window.MENU_LOCKED = undefined; try { new Function(text)(); return {config:window.MENU_CONFIG, locked:window.MENU_LOCKED}; } finally { [window.MENU_CONFIG, window.MENU_LOCKED] = keep; } };
+$("f").onchange = async e => { const f = e.target.files[0]; if (f) { $("t").value = await f.text(); say(f.name + " is ready."); } };
+$("lock").onclick = async () => {
+  $("dl").hidden = true; const pw = $("p").value.trim(); if (pw.length < 8) return say("Use a password of 8 characters or more.", true);
+  let c; try { c = read($("t").value).config; } catch (e) { return say("There is a mistake in config.js: " + e.message, true); } if (!c) return say("This is not an open config.js.", true);
+  const k = await MenuEngine.lock($("t").value, pw, {name:c.name, languages:c.languages, theme:c.theme, fonts:c.fonts});
+  const now = new Date(), z = x => String(x).padStart(2, "0"), ver = `${now.getFullYear()}${z(now.getMonth() + 1)}${z(now.getDate())}-${z(now.getHours())}${z(now.getMinutes())}${z(now.getSeconds())}`;
+  $("t").value = `/* version = "${ver}"\n   Locked settings. Open or change them with https://rcsmit.github.io/menu/lock.html */\nwindow.MENU_LOCKED = ${JSON.stringify(k)};\n`; $("dl").hidden = false; say("Locked. Download the file and put it in the folder of your menu.");
+};
+$("open").onclick = async () => {
+  $("dl").hidden = true; let k; try { k = read($("t").value).locked; } catch {} if (!k) return say("This is not a locked config.js.", true);
+  try { const E = MenuEngine; $("t").value = await E.unlock(k, await E.derive($("p").value.trim(), E.b64.dec(k.salt), k.iter)); $("dl").hidden = false; say("Open. You can change the text and lock it again."); } catch { say("This password is not correct.", true); }
+};
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([$("t").value], {type:"text/javascript"})); a.download = "config.js"; a.click(); };
+</script>
+</body></html>

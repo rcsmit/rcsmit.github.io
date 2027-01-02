@@ -1,0 +1,131 @@
+<!-- version = "20270103-000223" -->
+<!-- Written in ASD-STE100 Simplified Technical English -->
+# menu: a restaurant menu from a Google Sheet
+
+Guests scan a QR code and see the menu on their phone. You change the menu in a Google Sheet.
+
+- Start page and tools: https://rcsmit.github.io/menu/
+- Example: https://rcsmit.github.io/menu/template/
+- Files to copy: [template folder](https://github.com/rcsmit/rcsmit.github.io/tree/master/menu/template)
+
+## How it works
+
+```
+menu/               the shared engine, one time for all restaurants
+  menu.js           search, filters, photos, languages, QR code, password
+  menu.css          the look (colours and fonts come from config.js)
+  template/         example restaurant to copy
+  converter.html    photo -> code for the sheet
+  check.html        finds errors in the sheet, makes menu.json
+  lock.html         puts a password on config.js
+yourrestaurant/     one small folder for each restaurant
+  index.html        loads config.js and menu.js
+  config.js         name, sheet, colours, languages, filters
+  favicon.ico
+```
+
+A change in `menu/` changes all menus. Test all menus after such a change.
+
+## Make a new menu
+
+1. Open https://docs.google.com/spreadsheets/d/1_BiRJsxGr1Zz0vTgUnRrmTJ_ul7e8-7Ml4BkG-XaTKw/copy. Make a copy of the sheet.
+2. Put your dishes in the tab `Menu`. Put your categories in the tab `Categories`.
+3. Click **Share**. Set **General access** to **Anyone with the link**, **Viewer**.
+4. Copy the template folder. Give the folder a short name without spaces.
+5. Open `config.js`. Change the name, the sheet ID and the colours.
+6. Change the title in `index.html`.
+7. Delete `menu.json`. It holds the dishes of the example.
+8. Open `check.html`. Check your sheet and correct the errors.
+9. Download a new `menu.json` from `check.html`. Put it in your folder.
+10. Put the folder on your website.
+11. Make the QR code on the start page. Scan it with a phone before you print it.
+
+> **WARNING:** All persons with the link can read the sheet. Do not put private data in it.
+
+> **WARNING:** Wrong allergy information can make a guest ill. Fill in the allergy columns only with information from the restaurant. Leave the cell empty if you are not sure.
+
+> **CAUTION:** The printed QR code holds the address of the menu. If the address changes, the printed code does not work. Choose the final address before you print.
+
+## The sheet
+
+Do not rename the tabs or the headers in row 1. The order of the columns is free.
+
+### Tab Menu
+
+| Column | Meaning |
+|---|---|
+| Show | `yes`, `no` (hidden) or `sold out` (grey) |
+| Category | Must be the same as in the tab Categories |
+| Item | Name of the dish. Necessary |
+| Second name | For example the local name. Optional |
+| Description | Ingredients |
+| Price, Price 2 | Only a number. No currency sign |
+| Price label, Price 2 label | Text for each price, for example `Small` and `Large` |
+| Tag | `New` and `Popular` become coloured labels. Other words become plain text. Put `;` between two tags |
+| Options | Choices, with `;` between them |
+| Photo | Name from the tab Photos, a file name such as `soup.jpg`, or a web address |
+| Your filters | One column for each filter, for example `Gluten-free`. Write `yes`, or a condition such as `without croutons` |
+
+### Other tabs
+
+- `Categories`: Category, Group, Intro text. The order of the rows is the order on the website.
+- `Photos`: Photo (name) and Code. Make the code with `converter.html`.
+- `Info`: Title and Text. These texts are at the bottom of the menu.
+
+### More languages
+
+1. Add the language to `languages` in `config.js`. The buttons are available in `en`, `nl`, `de`, `th` and `zh`.
+2. Add a column with the language code between brackets, for example `Item (th)` and `Description (th)`. This works in the tabs Menu, Categories and Info.
+3. Fill in the translations. An empty cell shows the normal text.
+
+For one other language, or to change a word, use `words` in `config.js`: `words: { fr: { search: "Chercher" } }`. Find all words at the top of `menu.js`.
+
+> **CAUTION:** Let a native speaker read the translations, also the texts of the buttons.
+
+## Settings in config.js
+
+| Setting | Meaning |
+|---|---|
+| `name`, `title` | Name of the restaurant, title of the browser tab |
+| `sheet.id` | Long part of the sheet address between `/d/` and `/edit` |
+| `logo`, `heroPhotos` | Files in the folder. Use 0, 1, 2 or 3 photos |
+| `intro`, `allergyLine`, `notice` | Texts above the menu. `notice` has a box |
+| `allergyTitle` | Title of the allergy text in the tab Info |
+| `price` | `format: "€{price}"`, `decimals: 2` |
+| `filters` | `column`, `icon` (`gf`, `nf`, `spicy`, `leaf`, `check`) and `label` |
+| `filterWarning` | Extra line when a filter is on |
+| `theme`, `fonts` | Colours and Google Fonts |
+| `photoShape`, `ornament` | `circle` or `rounded`, `none` or `star` |
+| `share`, `map`, `legal` | QR button, link to Google Maps, link to the legal page |
+| `snapshot` | Saved copy of the menu: `menu.json` |
+| `live` | `false`: do not use Google Sheets, show only the saved copy |
+
+A text can be one text, or one text for each language: `{ en: "Hello", th: "สวัสดี" }`.
+
+## Busy restaurants
+
+Google Sheets can be slow when many guests open the menu at the same time. Do these steps:
+
+1. Put the photos as files in the folder. Write the file names in the column Photo.
+2. Use `snapshot: "menu.json"`.
+3. Set `live: false` if the menu changes only some times each month. Then make a new `menu.json` after each change.
+
+## Password
+
+1. Keep a safe copy of the open `config.js`.
+2. Open `lock.html`. Choose the file, type a password and click **Lock**.
+3. Download the locked `config.js`. Put it in the folder.
+4. To change a setting, open the locked file in `lock.html` with the password. Then lock it again.
+
+The logo and photo files stay public. Put the open `config.js` back when the menu is ready for guests.
+
+## Problems
+
+Open the browser console. The messages start with `[Menu]`.
+
+| Message | Cause |
+|---|---|
+| `timeout` | Google Sheets did not answer in 12 seconds |
+| `unreachable` | No internet, or the sheet is not shared |
+| `structure` | A tab or a column has a different name |
+| `photo` | A photo name or photo code is wrong |

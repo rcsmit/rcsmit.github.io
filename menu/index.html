@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>const version = "20270103-000223";</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu: a restaurant menu from a Google Sheet</title>
+<meta name="theme-color" content="#1b1b22">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="tools.css?v=20270103-000223">
+<meta name="description" content="Make a mobile restaurant menu from a Google Sheet, with search, filters, photos, languages and a QR code.">
+</head>
+<body><div class="wrap">
+<h1>A restaurant menu from a Google Sheet</h1>
+<p>Guests scan a QR code and see the menu on their phone. You change dishes and prices in a Google Sheet. The menu has search, categories, filters, photos and more than one language.</p>
+<div class="row"><a class="btn main" href="template/">See the example</a><a class="btn" href="https://github.com/rcsmit/rcsmit.github.io/blob/master/menu/README.md">Read the manual</a></div>
+<h2>Make your own menu</h2>
+<ol>
+<li><a href="https://docs.google.com/spreadsheets/d/1_BiRJsxGr1Zz0vTgUnRrmTJ_ul7e8-7Ml4BkG-XaTKw/copy">Copy the example sheet</a> to your own Google Drive. Put your dishes in it.</li>
+<li>In the sheet, click <b>Share</b>. Set <b>General access</b> to <b>Anyone with the link</b>.</li>
+<li>Download the files of the <a href="https://github.com/rcsmit/rcsmit.github.io/tree/master/menu/template">template folder</a>.</li>
+<li>Open <b>config.js</b> in a text editor. Fill in the name, the sheet ID and your colours.</li>
+<li>Put the folder on your website or on GitHub Pages.</li>
+</ol>
+<h2>Tools</h2>
+<ul class="tools">
+<li><a href="converter.html">Photo converter</a><p>Changes a photo into a code for the sheet.</p></li>
+<li><a href="check.html">Sheet check</a><p>Finds missing prices, wrong categories and lost photos. Also makes the saved copy of your menu.</p></li>
+<li><a href="lock.html">Password</a><p>Puts a password on a menu that is not ready for guests.</p></li>
+</ul>
+<h2>QR code to print</h2>
+<label for="u">Address of your menu</label><input type="url" id="u" placeholder="https://" autocomplete="off">
+<div id="qr" hidden></div><div class="row"><button class="btn" id="dl" hidden>Download for printing</button></div>
+<footer><a href="https://rcsmit.github.io/legal/">Legal</a></footer>
+</div>
+<script src="menu.js?v=20270103-000223"></script>
+<script>
+const u = document.getElementById("u"), qr = document.getElementById("qr"), dl = document.getElementById("dl"); let code = null;
+u.addEventListener("input", () => { const ok = /^https?:\/\/[^\s]+\.[^\s]+/.test(u.value.trim()); qr.hidden = dl.hidden = !ok; if (!ok) return; code = MenuEngine.makeQR(0, "Q"); code.addData(u.value.trim()); code.make(); qr.innerHTML = code.createSvgTag({cellSize:4, margin:8, scalable:true}); });
+dl.addEventListener("click", () => { const n = code.getModuleCount(), s = Math.floor(1600 / (n + 8)), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = s * (n + 8); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000"; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (code.isDark(r, k)) x.fillRect((k + 4) * s, (r + 4) * s, s, s); const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "menu-qr.png"; a.click(); });
+</script>
+</body></html>

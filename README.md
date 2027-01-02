@@ -145,6 +145,7 @@ Python · Streamlit · Data viz · Web design · Yoga · Acroyoga
 | [tools](https://rcsmit.github.io/tools) | Small tools: QR generator, color match, Claude history |
 | [resort_roi](https://rcsmit.github.io/resort_roi) | Holiday resort ROI: scenario calculator for a bungalow project on leased land |
 | [chess_study](https://rcsmit.github.io/chess_study) | Chess study: openings, traps, tactics, checkmates, plans, endgames and classic games on an interactive board, with the reason behind every move |
+| [menu](https://rcsmit.github.io/menu) | Restaurant menu from a Google Sheet, with search, languages and QR code |
 
 ---
 

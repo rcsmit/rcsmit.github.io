@@ -17,6 +17,8 @@
   - `README.md` is generated from `items.csv`. Keep it up to date yourself: whenever you add, change or remove a project
     (in `items.csv` or as a folder), run `python generate_readme.py` and commit `README.md` in the same commit.
     Never ask René to do this.
+- `menu/` is the shared engine for restaurant menus (manual: `menu/README.md`). `goodsouls/`, `downtown/` and `reform/` use it: test all of them after a change in `menu/`.
+  Their `config.js` is encrypted with `menu/lock.html`. Never commit an open copy or the password.
 - Don't edit old versions or backups (`*_oud`, `*_v1`, `*_v2`, `rome_`, `index_.html`, `* - Copy.html`) unless asked.
 - Don't change `evgeny/`, `luiza/`, `frank/` unless asked.
 

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>const version = "20270103-000223";</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheet check</title>
+<meta name="theme-color" content="#1b1b22">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="tools.css?v=20270103-000223">
+<meta name="robots" content="noindex">
+</head>
+<body><div class="wrap">
+<a class="back" href="./">All tools</a>
+<h1>Sheet check</h1>
+<p>Paste the link of your Google Sheet. The check reads the sheet and shows what is missing or wrong.</p>
+<label for="s">Link or ID of the sheet</label><input type="text" id="s" autocomplete="off">
+<div class="row"><button class="btn main" id="go">Check the sheet</button></div>
+<p class="info" id="st" role="status"></p><div id="out"></div>
+<div id="save" hidden><h2>Saved copy</h2><p>Put the file menu.json in the folder of your menu. The menu then shows at once, also when Google Sheets does not work. Make a new copy after large changes.</p><div class="row"><button class="btn" id="dl">Download menu.json</button></div></div>
+</div>
+<script src="menu.js?v=20270103-000223"></script>
+<script>
+const $ = i => document.getElementById(i), t = v => String(v ?? "").trim(); let data = null;
+const list = (title, items, cls) => { if (!items.length) return; const h = document.createElement("h3"); h.textContent = `${title} (${items.length})`; if (cls) h.className = cls; const u = document.createElement("ul"); items.slice(0, 200).forEach(x => { const l = document.createElement("li"); l.textContent = x; u.append(l); }); $("out").append(h, u); };
+$("go").onclick = async () => {
+  const id = (t($("s").value).match(/\/d\/([\w-]{20,})/) || t($("s").value).match(/^([\w-]{20,})$/) || [])[1]; $("out").replaceChildren(); $("save").hidden = true; $("st").className = "info";
+  if (!id) { $("st").className = "info bad"; $("st").textContent = "This is not the link of a Google Sheet."; return; }
+  $("st").textContent = "Reading the sheet…"; $("go").disabled = true;
+  try {
+    const E = MenuEngine; data = await E.loadLive({id, menu:"Menu", categories:"Categories", info:"Info"}); const ph = E.need(await E.sheet(id, "Photos"), "Photos", ["Photo","Code"]);
+    const m = E.reader(data.menu), k = E.reader(data.cats), rows = data.menu.rows.filter(r => t(m.raw(r,"Item"))), n = r => `${t(m.raw(r,"Item"))} (${t(m.raw(r,"Category")) || "no category"})`, cats = new Set(data.cats.rows.map(r => t(k.raw(r,"Category")))), codes = new Map(ph.rows.map(r => [t(r[0]), r[1]])), pic = r => t(m.raw(r,"Photo"));
+    const isFile = x => /\.(jpe?g|png|webp|gif)$/i.test(x), seen = new Set(), twice = []; rows.forEach(r => { const x = n(r); if (seen.has(x)) twice.push(x); seen.add(x); });
+    const priceBad = rows.filter(r => { const p = m.raw(r,"Price"); return p !== "" && typeof p !== "number"; });
+    $("st").textContent = `${rows.length} dishes, ${cats.size} categories, ${ph.rows.length} photos.`;
+    list("No price, or the price is not a number", rows.filter(r => m.raw(r,"Price") === "").map(n), "bad"); list("Price is text, write only a number", priceBad.map(n), "bad");
+    list("Category is not in the tab Categories", rows.filter(r => !cats.has(t(m.raw(r,"Category")))).map(n), "bad");
+    list("Photo is not in the tab Photos", rows.filter(r => pic(r) && !isFile(pic(r)) && !codes.has(pic(r))).map(r => `${n(r)}: ${pic(r)}`), "bad"); list("Photo code is damaged", [...codes].filter(([a, c]) => a && !E.toSrc(c)).map(([a]) => a), "bad");
+    list("The same dish two times", twice, "bad"); list("No description", rows.filter(r => !t(m.raw(r,"Description"))).map(n)); list("Hidden (Show is no)", rows.filter(r => /^no$/i.test(t(m.raw(r,"Show")))).map(n)); list("Sold out", rows.filter(r => /^sold ?out$/i.test(t(m.raw(r,"Show")))).map(n));
+    if (!$("out").childNodes.length) { const p = document.createElement("p"); p.className = "good"; p.textContent = "Everything is in order."; $("out").append(p); }
+    $("save").hidden = false;
+  } catch (e) { $("st").className = "info bad"; $("st").textContent = e.type === "unreachable" ? "The sheet cannot be read. Set General access to Anyone with the link, then try again." : e.message + "."; }
+  $("go").disabled = false;
+};
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:"application/json"})); a.download = "menu.json"; a.click(); };
+</script>
+</body></html>

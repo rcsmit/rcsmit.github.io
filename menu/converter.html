@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>const version = "20270103-000223";</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo converter for your menu</title>
+<meta name="theme-color" content="#1b1b22">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="tools.css?v=20270103-000223">
+<meta name="robots" content="noindex">
+<style>
+.drop{display:block;margin-top:24px;padding:40px 16px;border:2px dashed var(--line);border-radius:16px;text-align:center;cursor:pointer;background:rgba(40,40,51,.6)}
+.drop:hover,.drop.on,.drop:focus-within{border-color:var(--gold)}
+.drop strong{display:block;font-size:20px;color:var(--gold)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.card{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;padding:24px 0;border-bottom:1px solid var(--line)}
+.crop{width:200px;height:200px;border-radius:50%;touch-action:none;cursor:grab;display:block;background:#000;box-shadow:0 0 0 1px var(--line),0 0 0 4px var(--ink),0 0 0 5px var(--line)}
+.card label{display:block;color:var(--soft);font-size:14px;line-height:20px;margin-top:12px}
+.card label:first-child{margin-top:0}
+input[type=range]{width:100%;height:32px;accent-color:var(--gold)}
+#back{width:200px;height:200px;border-radius:50%;object-fit:cover;margin-top:16px;display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:var(--ink);font-weight:600;padding:12px 24px;border-radius:24px;width:max-content;max-width:90vw}
+@media(max-width:560px){.card{grid-template-columns:minmax(0,1fr)}.crop{margin:0 auto}}
+</style>
+</head>
+<body><div class="wrap">
+<a class="back" href="./">All tools</a>
+<h1>Photo converter</h1>
+<p>This page changes a photo into a code that fits in one cell of the Google Sheet. Your photos stay on this device.</p>
+<label class="drop" id="drop"><strong>Choose photos</strong>or drop them here<input type="file" id="file" accept="image/*" multiple></label>
+<div id="cards"></div>
+<div class="row" id="all" hidden><button class="btn main" id="copyAll">Copy all rows</button><button class="btn" id="csv">Download as CSV</button></div>
+
+<h2>How to add a photo</h2>
+<ol>
+<li>Choose one or more photos.</li>
+<li>Drag the photo to move it. Use the slider to zoom.</li>
+<li>Type the photo name, for example <b>Papaya Salad</b>.</li>
+<li>Push <b>Copy row</b>.</li>
+<li>Open the tab Photos in the sheet. Select the first empty cell in column A. Paste.</li>
+<li>Open the tab Menu. Choose the photo name in the column Photo of the dish.</li>
+</ol>
+<p>To replace a photo, push <b>Copy code only</b> and paste over the old code in column B.</p>
+
+<h2>Check a code</h2>
+<p>Paste a code from the sheet to see the photo. Base64 and hex codes both work.</p>
+<textarea id="code" aria-label="Photo code" placeholder="data:image/jpeg;base64,…"></textarea>
+<p class="info" id="codeInfo" role="status"></p>
+<img id="back" alt="Photo from the code" hidden>
+<div class="row"><button class="btn" id="save" hidden>Download photo</button></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const MAX = 49000;   // Google Sheets allows 50,000 characters in one cell
+const SIZES = [512, 448, 384, 320, 256, 192];
+const $ = id => document.getElementById(id), cards = [];
+let tt; function toast(t){ $("toast").textContent = t; $("toast").hidden = false; clearTimeout(tt); tt = setTimeout(() => $("toast").hidden = true, 2400); }
+async function copy(t, msg){
+  try { await navigator.clipboard.writeText(t); toast(msg); }
+  catch { const a = document.createElement("textarea"); a.value = t; a.style.cssText = "position:fixed;opacity:0"; document.body.append(a); a.select(); const ok = document.execCommand("copy"); a.remove(); toast(ok ? msg : "Your browser blocked copying. Use Download as CSV."); }
+}
+function paint(c, size){
+  const k = document.createElement("canvas"); k.width = k.height = size; const x = k.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,size,size); x.imageSmoothingQuality = "high";
+  const s = Math.min(c.w, c.h) / c.zoom; x.drawImage(c.img, c.x - s/2, c.y - s/2, s, s, 0, 0, size, size); return k;
+}
+function clampPos(c){ const s = Math.min(c.w, c.h) / c.zoom / 2; c.x = Math.min(Math.max(c.x, s), c.w - s); c.y = Math.min(Math.max(c.y, s), c.h - s); }
+function encode(c){
+  const src = Math.min(c.w, c.h) / c.zoom; let best = "";
+  for (const size of SIZES) {
+    if (size > src && size > 192 && size !== SIZES[SIZES.length-1] && size > Math.max(src, 256)) continue;
+    const k = paint(c, size);
+    for (const q of [.86,.8,.74,.68,.62]) { best = k.toDataURL("image/jpeg", q); if (best.length <= MAX) { c.code = best; c.size = size; return; } }
+  }
+  c.code = ""; c.size = 0;
+}
+function update(c, full){
+  clampPos(c); const k = paint(c, 400); c.view.getContext("2d").drawImage(k, 0, 0);
+  clearTimeout(c.t); c.t = setTimeout(() => { encode(c); c.info.textContent = c.code ? `${c.size} × ${c.size} pixels, ${c.code.length.toLocaleString("en")} characters. Fits in one cell.` : "This photo is too detailed for one cell. Zoom in or choose another photo."; c.info.className = "info" + (c.code ? "" : " bad"); }, full ? 0 : 160);
+}
+const clean = s => s.replace(/[\t\n"]/g," ").trim();
+const ready = c => { clearTimeout(c.t); encode(c); return c.code; };
+function add(img, name){
+  const c = {img, w:img.naturalWidth, h:img.naturalHeight, x:img.naturalWidth/2, y:img.naturalHeight/2, zoom:1}; cards.push(c);
+  const d = document.createElement("div"); d.className = "card";
+  d.innerHTML = `<canvas class="crop" width="400" height="400" aria-label="Drag to move the photo"></canvas><div><label>Photo name<input type="text"></label><label>Zoom<input type="range" min="1" max="4" step="0.01" value="1"></label><p class="info" role="status"></p><div class="row"><button class="btn main">Copy row</button><button class="btn">Copy code only</button><button class="btn">Remove</button></div></div>`;
+  c.view = d.querySelector("canvas"); c.info = d.querySelector(".info"); const [n, z] = d.querySelectorAll("input"), [b1, b2, b3] = d.querySelectorAll("button");
+  c.name = n; n.value = name; z.oninput = () => { c.zoom = +z.value; update(c); };
+  let last = null;
+  c.view.onpointerdown = e => { last = [e.clientX, e.clientY]; c.view.setPointerCapture(e.pointerId); };
+  c.view.onpointermove = e => { if (!last) return; const s = Math.min(c.w, c.h) / c.zoom / c.view.clientWidth; c.x -= (e.clientX - last[0]) * s; c.y -= (e.clientY - last[1]) * s; last = [e.clientX, e.clientY]; update(c); };
+  c.view.onpointerup = c.view.onpointercancel = () => last = null;
+  b1.onclick = () => { if (!clean(n.value)) { n.focus(); return toast("Type a photo name first"); } if (ready(c)) copy(clean(n.value) + "\t" + c.code, "Row copied. Paste it in the tab Photos."); };
+  b2.onclick = () => { if (ready(c)) copy(c.code, "Code copied"); };
+  b3.onclick = () => { cards.splice(cards.indexOf(c), 1); d.remove(); $("all").hidden = cards.length < 2; };
+  $("cards").append(d); $("all").hidden = cards.length < 2; update(c, true);
+}
+function take(files){
+  for (const f of files) {
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { add(im, f.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim()); };
+    im.onerror = () => toast(`${f.name} cannot be opened. Save it as JPG or PNG first.`);
+    im.src = u;
+  }
+}
+$("file").onchange = e => { take(e.target.files); e.target.value = ""; };
+["dragover","dragenter"].forEach(t => $("drop").addEventListener(t, e => { e.preventDefault(); $("drop").classList.add("on"); }));
+["dragleave","drop"].forEach(t => $("drop").addEventListener(t, e => { e.preventDefault(); $("drop").classList.remove("on"); }));
+$("drop").addEventListener("drop", e => take(e.dataTransfer.files));
+const good = () => { const bad = cards.find(c => !clean(c.name.value)); if (bad) { bad.name.focus(); toast("Type a name for every photo first"); return null; } return cards.filter(ready); };
+$("copyAll").onclick = () => { const g = good(); if (g) copy(g.map(c => clean(c.name.value) + "\t" + c.code).join("\n"), g.length + " rows copied. Paste them in the tab Photos."); };
+function download(href, name){ const a = document.createElement("a"); a.href = href; a.download = name; a.click(); }
+$("csv").onclick = () => { const g = good(); if (g) download(URL.createObjectURL(new Blob(["Photo,Code\n" + g.map(c => `"${clean(c.name.value)}","${c.code}"`).join("\n")], {type:"text/csv"})), "photos.csv"); };
+
+function toSrc(v){
+  v = v.trim(); if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(v)) return v;
+  const b = v.replace(/\s+/g,"");
+  if (/^(0x|\\x)?(ffd8ff|89504e47|52494646|47494638)[0-9a-f]+$/i.test(b)) { const h = b.replace(/^(0x|\\x)/i,""); let s = ""; for (let i = 0; i + 1 < h.length; i += 2) s += String.fromCharCode(parseInt(h.substr(i,2),16)); return toSrc(btoa(s)); }
+  const t = b.startsWith("/9j/") ? "jpeg" : b.startsWith("iVBOR") ? "png" : b.startsWith("UklGR") ? "webp" : b.startsWith("R0lGOD") ? "gif" : ""; return t ? `data:image/${t};base64,${b}` : "";
+}
+$("code").oninput = () => {
+  const v = $("code").value, s = v.trim() ? toSrc(v.replace(/^[^\t]*\t/,"")) : ""; $("back").hidden = $("save").hidden = true;
+  $("codeInfo").className = "info" + (v.trim() && !s ? " bad" : ""); $("codeInfo").textContent = v.trim() && !s ? "This is not a photo code. Copy the full cell from column B." : "";
+  if (s) { $("back").onload = () => { $("back").hidden = $("save").hidden = false; $("codeInfo").textContent = `${$("back").naturalWidth} × ${$("back").naturalHeight} pixels`; }; $("back").onerror = () => { $("codeInfo").className = "info bad"; $("codeInfo").textContent = "The code is not complete. Copy the full cell again."; }; $("back").src = s; }
+};
+$("save").onclick = () => download($("back").src, "photo." + ($("back").src.match(/^data:image\/(\w+)/)[1].replace("jpeg","jpg")));
+</script>
+</body></html>
