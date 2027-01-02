@@ -674,7 +674,7 @@ body.rp-wide .rp-two { grid-template-columns: 1fr; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.3/plotly-cartesian.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js';document.head.appendChild(s)"></script>
 <script>
-const version = "20261110-112000";
+const version = "20270102-144307";
 /* ===================== Ledger: reading and analysis ===================== */
 var KB = (function () {
   'use strict';
@@ -697,6 +697,7 @@ var KB = (function () {
   var DAY = 864e5;
 
   /* ---------- numbers and dates from Excel or CSV ---------- */
+  var MIN_T = Date.UTC(1970, 0, 1), MAX_T = Date.UTC(2100, 11, 31); /* dates outside these years are typing errors */
   function parseNum(v) {
     if (typeof v === 'number') return v;
     if (v === null || v === undefined) return NaN;
@@ -792,11 +793,15 @@ var KB = (function () {
     for (var i = 1; i < Math.min(records.length, 50); i++) Object.keys(records[i]).forEach(function (k) { if (headers.indexOf(k) < 0) headers.push(k); });
     var hm = mapHeaders(headers);
     if (hm.missing.length) throw new Error('These columns are missing: ' + hm.missing.join(', ') + '. Use the ENTRIES (or INVOER) sheet, with the header row at the top.');
-    var M = hm.map, out = [], skipped = 0;
+    var M = hm.map, out = [], skipped = 0, badDates = [];
     function g(r, f) { return f in M ? r[M[f]] : ''; }
     function str(v) { return v === null || v === undefined ? '' : String(v).trim(); }
-    records.forEach(function (r) {
-      var t = parseDate(g(r, 'date'));
+    records.forEach(function (r, i) {
+      var t = parseDate(g(r, 'date')), rawDate = str(g(r, 'date'));
+      /* a typing error such as 15/09/206 would make the time line start in the year 206 and set every balance to 0 */
+      if (rawDate && (t === null || isNaN(t) || t < MIN_T || t > MAX_T)) {
+        badDates.push({ row: typeof r.__rowNum__ === 'number' ? r.__rowNum__ + 1 : i + 2, date: rawDate, source: str(g(r, 'source')), desc: str(g(r, 'desc')) }); return;
+      }
       if (t === null) { skipped++; return; }
       var amt = parseNum(g(r, 'amount'));
       var ie = str(g(r, 'ie')).toUpperCase(), mc = str(g(r, 'mc')).toUpperCase();
@@ -812,7 +817,7 @@ var KB = (function () {
     });
     if (!out.length) throw new Error('Not a single row had a valid date.');
     out.sort(function (a, b) { return a.t - b.t; });
-    return { rows: out, skipped: skipped, columns: M };
+    return { rows: out, skipped: skipped, badDates: badDates, columns: M };
   }
 
   /* ---------- reading files ---------- */
@@ -4059,7 +4064,8 @@ function demoRecords() {
     state.data = a; state.rows = n.rows; state.kind = kind; state.saldiOn = null; state.yoyOff = null; state.saldiLine = null; state.sbPath = []; state.sb.sel = ''; state.sb.from = ''; state.sb.to = ''; state.fl.from = ''; state.fl.to = ''; if (state.pv) { state.pv.openR = null; state.pv.openC = new Set(); } if (state.en) { state.en.f = {}; state.en.q = ''; state.en.min = ''; state.en.max = ''; state.en.shown = EN_PAGE; state.en.extra = null; state.en.back = null; }
     $('btn-bank-demo').hidden = kind !== 'demo';
     if (state.bankRows) runBank();
-    var meta = int(n.rows.length) + ' rows · ' + dnl(a.kpi.first) + ' to ' + dnl(a.kpi.last) + (n.skipped ? ' · ' + int(n.skipped) + ' rows without a date skipped' : '') + (extra ? ' · ' + extra : '');
+    var meta = int(n.rows.length) + ' rows · ' + dnl(a.kpi.first) + ' to ' + dnl(a.kpi.last) + (n.skipped ? ' · ' + int(n.skipped) + ' rows without a date skipped' : '')
+      + (n.badDates.length ? ' · Check the date in row ' + n.badDates.slice(0, 5).map(function (b) { return b.row + ' ("' + b.date + '", ' + (b.source || 'no source') + (b.desc ? ', ' + b.desc : '') + ')'; }).join(', ') + (n.badDates.length > 5 ? ' and ' + (n.badDates.length - 5) + ' more' : '') + ': left out' : '') + (extra ? ' · ' + extra : '');
     state.metaText = meta;
     setStatus(kind, label, meta);
     fillValues(a);
