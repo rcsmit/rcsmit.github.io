@@ -235,6 +235,11 @@ table.pv td.click:hover { outline: 2px solid var(--accent); outline-offset: -2px
 .rp-report table.t td.click { cursor: pointer; }
 .rp-report table.t td.click:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
 table.rp-mx td, table.rp-mx th { padding: 5px 8px; }
+table.rp-yr td, table.rp-yr th { padding: 5px 7px; }
+#tb-wk-years th { white-space: normal; vertical-align: bottom; }
+#tb-wk-years td, #tb-wk-years th { padding-left: 7px; padding-right: 7px; }
+table.rp-yr th { white-space: normal; vertical-align: bottom; }
+table.rp-yr td.l { white-space: normal; min-width: 74px; }
 table.rp-mx tr.rp-h td { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; background: var(--panel-2); }
 table.rp-mx tr.rp-tot td { font-weight: 600; border-top: 1px solid var(--line); }
 table.rp-mx tr.rp-big td { font-weight: 700; border-top: 2px solid var(--line); background: var(--panel-2); }
@@ -276,7 +281,7 @@ body.rp-wide .rp-two { grid-template-columns: 1fr; }
   .rp-sec h3 { font-size: 13px; }
   .rp-report .note, .rp-report .legend { font-size: 10px; }
   .rp-two { grid-template-columns: 1fr; }
-  table.rp-mx th, table.rp-mx td { padding: 2px 4px; font-size: 8.5px; }
+  table.rp-mx th, table.rp-mx td, table.rp-yr th, table.rp-yr td { padding: 2px 4px; font-size: 8.5px; }
   .rp-report + .rp-report { break-before: page; }
   .rp-keep, .rp-report .tiles, .rp-head { break-inside: avoid; }
   .rp-report thead { display: table-header-group; }
@@ -465,7 +470,7 @@ body.rp-wide .rp-two { grid-template-columns: 1fr; }
       <div class="card wide"><h2>Net worth, work and travel</h2><p class="note">Net worth per week. Green bands are the stays with Work = TRUE, orange bands the time in Asia.</p><div class="chart" id="c-wk-net"></div><div class="legend" id="lg-wk-net"></div></div>
       <div class="card wide"><h2>How each year was spent</h2><p class="note">Months per year (a month is 30.4 days, so a year is 12): working, at home in Europe without work, and in Asia. The current year runs to the last day in the file. Click a bar to see the income of that year.</p><div class="chart" id="c-wk-months"></div><div class="legend" id="lg-wk-months"></div></div>
       <div class="card wide"><h2>Per working month, year by year</h2><p class="note">Pay per working month (salary and tax refunds divided by the working months of that year), how much net worth grew per working month, and spending per calendar month. A year without work has no bar for the first two.</p><div class="chart" id="c-wk-per"></div><div class="legend" id="lg-wk-per"></div></div>
-      <div class="card wide"><h2>Per year</h2><p class="note">A month is 30.4 days (365.25 / 12). Pay is salary plus tax refunds. <i>Work months to cover the year</i> is the spending of that year divided by the pay per working month. <i>One working month pays for</i> is the pay per working month divided by the spending per month. Click a year to see its rows.</p><div class="tablewrap" id="tb-wk-years"></div></div>
+      <div class="card wide"><h2>Per year</h2><p class="note">A month is 30.4 days (365.25 / 12). Pay is salary plus tax refunds. <i>Work months to cover the year</i> is the spending of that year divided by the pay per working month. <i>One working month pays for</i> is the pay per working month divided by the spending per month. Days worked are all days of a stay with Work = TRUE, days off included; they also count as days in Europe or Asia. Click a year to see its rows.</p><div class="tablewrap" id="tb-wk-years"></div></div>
       <div class="card wide"><h2>Jobs and time off</h2><p class="note" id="wk-phase-note">Every job (stays in a row with Work = TRUE) and every stretch without work, with how much net worth went up or down. Pay (salary and tax refunds) received while not working counts for the last job of that year.</p><div class="chart" id="c-wk-phases"></div><div class="legend" id="lg-wk-phases"></div><div class="tablewrap" id="tb-wk-phases"></div></div>
     </div>
     </div>
@@ -577,7 +582,7 @@ body.rp-wide .rp-two { grid-template-columns: 1fr; }
         <div class="crumbs" id="sb-crumbs"></div>
         <div class="chart" id="c-sunburst"></div>
       </div>
-      <div class="card wide"><h2>Months in Asia and Europe per year</h2><p class="note">What the sunburst divides by per month.</p><div class="tablewrap" id="tb-mpy"></div></div>
+      <div class="card wide"><h2>Time in Asia and Europe per year</h2><p class="note">What the sunburst divides by per month.</p><div class="tablewrap" id="tb-mpy"></div></div>
     </div>
   </section>
 
@@ -674,7 +679,7 @@ body.rp-wide .rp-two { grid-template-columns: 1fr; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.3/plotly-cartesian.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js';document.head.appendChild(s)"></script>
 <script>
-const version = "20270102-144307";
+const version = "20270102-165313";
 /* ===================== Ledger: reading and analysis ===================== */
 var KB = (function () {
   'use strict';
@@ -1146,6 +1151,12 @@ var KB = (function () {
     if (stays.length) stays.forEach(function (st) { if (!st.away) return; for (var t = Math.max(st.startT, firstReal.t); t <= Math.min(st.endT, lastT); t += DAY) awayDays[isoOf(t)] = 1; });
     else seasons.forEach(function (s) { for (var t = s.firstT; t <= s.lastT; t += DAY) awayDays[isoOf(t)] = 1; });
     out.awayDays = awayDays;
+    /* where every day was spent (eu or asia) and which days were working days; days before the first stay stay unknown */
+    out.dayWhere = {}; out.workDays = stays.some(function (st) { return st.work !== null; }) ? {} : null;
+    if (stays.length) stays.forEach(function (st) {
+      for (var t = Math.max(st.startT, firstReal.t); t <= Math.min(st.endT, lastT); t += DAY) { var k = isoOf(t); out.dayWhere[k] = st.away ? 'asia' : 'eu'; if (out.workDays) out.workDays[k] = st.work === true; }
+    });
+    else for (var td = firstReal.t; td <= lastT; td += DAY) { var kd = isoOf(td); out.dayWhere[kd] = awayDays[kd] ? 'asia' : 'eu'; }
     var mpy = [];
     for (var y = +firstReal.d.slice(0, 4); y <= yearOfLast; y++) {
       var startT = y === +firstReal.d.slice(0, 4) ? firstReal.t : Date.UTC(y, 0, 1);
@@ -2300,7 +2311,7 @@ function demoRecords() {
       { label: 'Months Asia', get: function (r) { return F.n1.format(r.asia); } },
       { label: 'Months Europe', get: function (r) { return F.n1.format(r.europe); } },
       { label: 'Total', get: function (r) { return F.n1.format(r.total); } }
-    ], a.monthsPerYear);
+    ].concat(dayItems().map(function (d) { return { label: d[0], get: function (r) { var v = dayCounts(r.year + '-01-01', r.year + '-12-31')[d[1]]; return v === null ? '—' : int(v); } }; })), a.monthsPerYear);
   }
 
   /* ================= CURIOSITIES ================= */
@@ -2794,12 +2805,15 @@ function demoRecords() {
     legend('lg-wk-per', ser.map(function (k) { return { label: k[1], color: k[2] }; }));
   }
   function drawWkYears(a, T) {
+    var wkDays = function (Y) { return Y.year === 'All' ? dayCounts(a.work.start, a.kpi.last) : dayCounts(Y.year + '-01-01', Y.year + '-12-31'); };
     var rows = a.work.years.concat([T]);
     var sg = function (v) { return fin(v) ? (v >= 0 ? '+' : '−') + eur(Math.abs(v)) : '—'; };
     table($('tb-wk-years'), [
       { label: 'Year', get: function (Y) { return Y.year === 'All' ? 'Whole file' : Y.year + (Y.full ? '' : ' (part)'); } },
       { label: 'Working months', get: function (Y) { return F.n1.format(M30(Y.work)); } },
-      { label: 'Months in Asia', hide: true, get: function (Y) { return F.n1.format(M30(Y.away)); } },
+      { label: 'Days worked', get: function (Y) { return int(Y.work); } },
+      { label: 'Days in Europe', get: function (Y) { return int(wkDays(Y).eu); } },
+      { label: 'Days in Asia', get: function (Y) { return int(wkDays(Y).asia); } },
       { label: 'Pay', get: function (Y) { return eur(Y.pay); } },
       { label: 'Pay per working month', get: function (Y) { return eur(wkYearCalc(Y).payPerWm); } },
       { label: 'All income', hide: true, get: function (Y) { return eur(Y.income); } },
@@ -3437,8 +3451,22 @@ function demoRecords() {
     var away = 0;
     for (var x = utc(f), xe = utc(t); x <= xe; x += 864e5) if (a.awayDays[KB.isoOf(x)]) away++;
     R.awayMonths = away / 30.4375;
+    R.dayN = dayCounts(f, t);
     return R;
   }
+
+  /* days worked, in Europe and in Asia between two dates; null when WHEREABOUTS says nothing about that period */
+  function dayCounts(from, to) {
+    var a = state.data, n = { work: 0, eu: 0, asia: 0 }, known = 0;
+    for (var x = utc(from), xe = utc(to); x <= xe; x += 864e5) {
+      var k = KB.isoOf(x), w = a.dayWhere[k]; if (!w) continue;
+      known++; n[w]++; if (a.workDays && a.workDays[k]) n.work++;
+    }
+    return known ? { work: a.workDays ? n.work : null, eu: n.eu, asia: n.asia } : { work: null, eu: null, asia: null };
+  }
+  function dayItems() { return (state.data.workDays ? [['Days worked', 'work']] : []).concat([['Days in Europe', 'eu'], ['Days in Asia', 'asia']]); }
+  var DAYS_NOTE = ' Days come from the WHEREABOUTS sheet: days worked are all days of a stay with Work = TRUE, days off included, and they also count as days in Europe or Asia. The day of arrival counts for the new place.';
+  function daysNote() { return state.data.workDays ? DAYS_NOTE : ''; }
 
   /* which reports to show: one year, the whole period (with the years inside it), or every year */
   function rpSpecs(a) {
@@ -3606,9 +3634,9 @@ function demoRecords() {
   function rpModelYears(Ys, W) {
     var rate = function (Y) { return Y.income > 0.5 ? Y.net / Y.income : null; };
     var L = state.data.hasLocked;
-    var line = function (Y, lab) { return [lab, Y.income, Y.spending, Y.asia, Y.net, rate(Y), Y.spending / Y.monthsN, Y.endAll].concat(L ? [Y.endFree] : [], [Y.endAll - Y.startAll]); };
-    return { cols: [{ label: 'Year', left: true, fmt: 'text' }, { label: 'Income' }, { label: 'Spending' }, { label: 'Of which Asia' }, { label: 'Left over', fmt: 'sgn' }, { label: 'Savings rate', fmt: 'pct' },
-      { label: 'Spending per month' }, { label: 'Net worth at the end' }].concat(L ? [{ label: 'Without pension' }] : [], [{ label: 'Change in net worth', fmt: 'sgn' }]),
+    var line = function (Y, lab) { return [lab, Y.income, Y.spending, Y.asia, Y.net, rate(Y), Y.spending / Y.monthsN, Y.endAll].concat(L ? [Y.endFree] : [], [Y.endAll - Y.startAll], dayItems().map(function (d) { return Y.dayN[d[1]]; })); };
+    return { cls: 'rp-yr', cols: [{ label: 'Year', left: true, fmt: 'text' }, { label: 'Income' }, { label: 'Spending' }, { label: 'Of which Asia' }, { label: 'Left over', fmt: 'sgn' }, { label: 'Savings rate', fmt: 'pct' },
+      { label: 'Spending per month' }, { label: 'Net worth at the end' }].concat(L ? [{ label: 'Without pension' }] : [], [{ label: 'Change in net worth', fmt: 'sgn' }], dayItems().map(function (d) { return { label: d[0], fmt: 'int' }; })),
       rows: Ys.map(function (Y) { return line(Y, Y.label + (Y.full ? '' : ' (' + dnl(Y.f).replace(/ \d{4}$/, '') + ' – ' + dnl(Y.t).replace(/ \d{4}$/, '') + ')')); }),
       foot: W ? [line(W, 'Whole period')] : [],
       onRow: Ys.map(function (Y) { return function () { drill('income and spending in ' + Y.label, function (q) { return q.d >= Y.f && q.d <= Y.t && rpFlowTest(q); }); }; }) };
@@ -3625,7 +3653,7 @@ function demoRecords() {
         var v = get(u);
         if (!opt.keepZero && Math.abs(v) < 0.005) return null;
         return { v: v, f: opt.f, click: test ? function () { drill(label.toLowerCase() + ' · ' + u.name, function (q) { return q.d >= u.from && q.d <= u.to && test(q); }); } : null };
-      }), [{ v: total, f: opt.f }, opt.noAvg ? null : { v: total / R.monthsN, f: opt.f }]));
+      }), [{ v: total, f: opt.f }, opt.noAvg ? null : { v: total / (opt.months || R.monthsN), f: opt.avgF || opt.f }]));
       cls.push(opt.cls || '');
     };
     var inNames = rpNames(R.inG, false, units.map(function (u) { return u.inG; }));
@@ -3639,6 +3667,10 @@ function demoRecords() {
     line('Left over', function (u) { return u.inc - u.out; }, R.net, rpFlowTest, { cls: 'rp-big', f: 'sgn', keepZero: true });
     line('Net worth at the end', function (u) { return u.nw; }, R.endAll, null, { cls: 'rp-nw', keepZero: true, noAvg: true });
     if (L) line('Without pension', function (u) { return u.nwFree; }, R.endFree, null, { cls: 'rp-nw', keepZero: true, noAvg: true });
+    if (R.dayN.eu !== null) {
+      head('Days');
+      dayItems().forEach(function (d) { line(d[0], function (u) { return dayCounts(u.from, u.to)[d[1]]; }, R.dayN[d[1]], null, { keepZero: true, f: 'int', avgF: 'n1', months: (R.dayN.eu + R.dayN.asia) / 30.4375 }); });
+    }
     return { cols: cols, rows: rows, rowCls: cls, cls: 'rp-mx' };
   }
   /* categories as rows, years as columns (Excel, every year) */
@@ -3651,12 +3683,13 @@ function demoRecords() {
     var R = spec.R, P = spec.P, L = state.data.hasLocked;
     var items = [
       ['From', function (X) { return X.f; }, 'text'], ['To', function (X) { return X.t; }, 'text'],
-      ['Months', function (X) { return X.monthsN; }, 'n1'], ['Months in Asia', function (X) { return X.awayMonths; }, 'n1'],
+      ['Months', function (X) { return X.monthsN; }, 'n1'], ['Months in Asia', function (X) { return X.awayMonths; }, 'n1']
+    ].concat(dayItems().map(function (d) { return [d[0], function (X) { return X.dayN[d[1]]; }, 'int']; }), [
       ['Income', function (X) { return X.income; }], ['Spending', function (X) { return X.spending; }], ['Of which in Asia', function (X) { return X.asia; }],
       ['Left over', function (X) { return X.net; }, 'sgn'], ['Savings rate', function (X) { return X.income > 0.5 ? X.net / X.income : null; }, 'pct'],
       ['Income per month', function (X) { return X.income / X.monthsN; }], ['Spending per month', function (X) { return X.spending / X.monthsN; }],
       ['Net worth at the start', function (X) { return X.startAll; }], ['Net worth at the end', function (X) { return X.endAll; }], ['Change in net worth', function (X) { return X.endAll - X.startAll; }, 'sgn']
-    ];
+    ]);
     if (L) items.push(['Without pension, start', function (X) { return X.startFree; }], ['Without pension, end', function (X) { return X.endFree; }]);
     var cols = [{ label: rpPeriodName(R), left: true, fmt: 'text' }, { label: spec.whole ? 'Whole period' : R.label }].concat(P ? [{ label: P.label }] : []);
     return { cols: cols, rows: items.map(function (it) { return [it[0], { v: it[1](R), f: it[2] }].concat(P ? [{ v: it[1](P), f: it[2] }] : []); }) };
@@ -3828,7 +3861,7 @@ function demoRecords() {
     sankeyFlow(chart(sf), KB.flowOf(state.rows.filter(inR)), { label: rpPeriodName(R) }, inR);
 
     if (spec.whole && spec.years.length) {
-      var sy = sec('Year by year', 'Income next to spending (Europe and Asia stacked). The number above each year is what was left over. * part of a year.');
+      var sy = sec('Year by year', 'Income next to spending (Europe and Asia stacked). The number above each year is what was left over. * part of a year.' + daysNote());
       rpChartYears(chart(sy), spec.years);
       rpLegend(sy, [{ label: 'Income', color: 'var(--inc)' }, { label: 'Spending Europe', color: 'var(--eu)' }, { label: 'Spending Asia', color: 'var(--asia)' }]);
       sy.appendChild(rpTableEl(rpModelYears(spec.years, R)));
@@ -3840,7 +3873,7 @@ function demoRecords() {
     rpChartNw(chart(sn), R);
     if (L) rpLegend(sn, [{ label: 'Net worth', color: 'var(--accent)' }, { label: 'Without pension savings', color: 'var(--eu)' }]);
 
-    var sx = sec(spec.whole ? 'Per group, per year' : 'Per group, per month', 'Per month is the total divided by ' + F.n1.format(R.monthsN) + ' months (30.4 days each).' + (spec.whole ? ' * part of a year.' : ''));
+    var sx = sec(spec.whole ? 'Per group, per year' : 'Per group, per month', 'Per month is the total divided by ' + F.n1.format(R.monthsN) + ' months (30.4 days each).' + (spec.whole ? ' * part of a year.' : '') + daysNote());
     sx.appendChild(rpTableEl(rpModelMatrix(R, spec.whole ? rpUnitsYears(spec.years) : rpUnitsMonths(R))));
 
     var two = el('div', 'rp-two');
