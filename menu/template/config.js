@@ -1,4 +1,4 @@
-/* version = "20270103-005642"
+/* version = "20270103-010147"
    Settings of your menu. Change the text between the quotes. Keep the commas and brackets.
    Manual: https://github.com/rcsmit/rcsmit.github.io/blob/master/menu/README.md */
 window.MENU_CONFIG = {

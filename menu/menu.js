@@ -1,4 +1,4 @@
-/* version = "20270103-005334"
+/* version = "20270103-010147"
    menu.js: the shared engine for restaurant menus that come from a Google Sheet.
    Each restaurant has its own folder with index.html and config.js. Manual: README.md
    Includes: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License */
@@ -126,10 +126,26 @@ const F = f => f.label && typeof f.label === "object" && f.label[lang] ? f.label
 /* ---- Automatic translation with Google Translate ----
    Order: text from the sheet, for example "Item (th)", then the automatic translation, then the original text.
    Whole sentences are sent, not loose ingredients: loose words lose their meaning ("dates" becomes "appointments"). */
+/* Menu words that Google translates wrongly ("Mains" becomes the mains electricity, "Shakes" becomes trembles): fixed by hand */
+const DISHES = {"mains": {"nl": "Hoofdgerechten", "de": "Hauptgerichte", "fr": "Plats principaux", "es": "Platos principales", "it": "Piatti principali", "th": "อาหารจานหลัก", "zh": "主菜", "ja": "メイン料理", "ko": "메인 요리", "ru": "Основные блюда"},
+"sides": {"nl": "Bijgerechten", "de": "Beilagen", "fr": "Accompagnements", "es": "Guarniciones", "it": "Contorni", "th": "เครื่องเคียง", "zh": "配菜", "ja": "サイドメニュー", "ko": "사이드 메뉴", "ru": "Гарниры"},
+"side orders": {"nl": "Bijgerechten", "de": "Beilagen", "fr": "Accompagnements", "es": "Guarniciones", "it": "Contorni", "th": "เครื่องเคียง", "zh": "配菜", "ja": "サイドメニュー", "ko": "사이드 메뉴", "ru": "Гарниры"},
+"shakes": {"nl": "Shakes", "de": "Shakes", "fr": "Shakes", "es": "Batidos", "it": "Frappè", "th": "เชค", "zh": "奶昔", "ja": "シェイク", "ko": "셰이크", "ru": "Шейки"},
+"power shakes": {"nl": "Powershakes", "de": "Powershakes", "fr": "Power shakes", "es": "Batidos energéticos", "it": "Power shake", "th": "พาวเวอร์เชค", "zh": "能量奶昔", "ja": "パワーシェイク", "ko": "파워 셰이크", "ru": "Энергетические шейки"},
+"power bowls": {"nl": "Power bowls", "de": "Power Bowls", "fr": "Power bowls", "es": "Power bowls", "it": "Power bowl", "th": "พาวเวอร์โบวล์", "zh": "能量碗", "ja": "パワーボウル", "ko": "파워볼", "ru": "Пауэр-боулы"},
+"smoothie bowls": {"nl": "Smoothiebowls", "de": "Smoothie-Bowls", "fr": "Smoothie bowls", "es": "Smoothie bowls", "it": "Smoothie bowl", "th": "สมูทตี้โบวล์", "zh": "冰沙碗", "ja": "スムージーボウル", "ko": "스무디볼", "ru": "Смузи-боулы"},
+"wraps": {"nl": "Wraps", "de": "Wraps", "fr": "Wraps", "es": "Wraps", "it": "Wrap", "th": "แรป", "zh": "卷饼", "ja": "ラップサンド", "ko": "랩", "ru": "Роллы в лепёшке"},
+"hot wraps": {"nl": "Warme wraps", "de": "Warme Wraps", "fr": "Wraps chauds", "es": "Wraps calientes", "it": "Wrap caldi", "th": "แรปร้อน", "zh": "热卷饼", "ja": "ホットラップサンド", "ko": "따뜻한 랩", "ru": "Горячие роллы в лепёшке"},
+"finger food": {"nl": "Fingerfood", "de": "Fingerfood", "fr": "Amuse-bouches", "es": "Para picar", "it": "Finger food", "th": "ของทานเล่น", "zh": "小吃", "ja": "フィンガーフード", "ko": "핑거푸드", "ru": "Закуски"},
+"featured specials": {"nl": "Onze specials", "de": "Unsere Specials", "fr": "Nos spécialités du moment", "es": "Especiales de la casa", "it": "Le nostre specialità", "th": "เมนูพิเศษแนะนำ", "zh": "精选特色菜", "ja": "おすすめスペシャル", "ko": "추천 스페셜", "ru": "Особые блюда"},
+"iced thai herbal drinks": {"nl": "Koude Thaise kruidendranken", "de": "Kalte thailändische Kräutergetränke", "fr": "Boissons thaïes glacées aux herbes", "es": "Bebidas tailandesas frías de hierbas", "it": "Bevande fredde thailandesi alle erbe", "th": "เครื่องดื่มสมุนไพรไทยเย็น", "zh": "冰泰式草本饮品", "ja": "タイのハーブアイスドリンク", "ko": "태국 허브 아이스 음료", "ru": "Холодные тайские травяные напитки"},
+"vegetable rolls": {"nl": "Groenterolletjes", "de": "Gemüserollen", "fr": "Rouleaux aux légumes", "es": "Rollitos de verduras", "it": "Involtini di verdure", "th": "ปอเปี๊ยะผัก", "zh": "蔬菜卷", "ja": "野菜ロール", "ko": "채소 롤", "ru": "Овощные роллы"},
+"potato fries": {"nl": "Friet", "de": "Pommes frites", "fr": "Frites", "es": "Patatas fritas", "it": "Patatine fritte", "th": "เฟรนช์ฟรายส์", "zh": "薯条", "ja": "フライドポテト", "ko": "감자튀김", "ru": "Картофель фри"},
+"toasted bread and rice crackers": {"nl": "Geroosterd brood en rijstcrackers", "de": "Geröstetes Brot und Reiscracker", "fr": "Pain grillé et galettes de riz", "es": "Pan tostado y tortitas de arroz", "it": "Pane tostato e cracker di riso", "th": "ขนมปังปิ้งและข้าวเกรียบ", "zh": "烤面包和米饼", "ja": "トーストとライスクラッカー", "ko": "토스트와 쌀 크래커", "ru": "Поджаренный хлеб и рисовые крекеры"}};
 const CODE = {zh:"zh-CN"}, known = {}, missing = new Set(), failed = {};
 const isAuto = () => C.autoTranslate && lang !== base();
-function book(l){ if (!known[l]) { known[l] = new Map(); failed[l] = new Set(); try { known[l] = new Map(JSON.parse(store(":tr:" + l) || "[]")); } catch {} } return known[l]; }
-function tr(s){ s = txt(s); if (!s || !isAuto() || !/\p{L}/u.test(s)) return s; const t = book(lang).get(s); if (t) return t; if (!failed[lang].has(s)) missing.add(s); return s; }
+function book(l){ if (!known[l]) { known[l] = new Map(); failed[l] = new Set(); try { known[l] = new Map(JSON.parse(store(":tr2:" + l) || "[]")); } catch {} } return known[l]; }
+function tr(s){ s = txt(s); if (!s || !isAuto() || !/\p{L}/u.test(s)) return s; const w = base() === "en" && DISHES[s.toLowerCase()]?.[lang]; if (w) return w; const t = book(lang).get(s); if (t) return t; if (!failed[lang].has(s)) missing.add(s); return s; }
 async function ask(l, list){
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000), b = new URLSearchParams(); list.forEach(q => b.append("q", q));
   try { const r = await fetch(`https://translate.googleapis.com/translate_a/t?client=gtx&sl=${CODE[base()] || base()}&tl=${CODE[l] || l}&format=text`, {method:"POST", body:b, signal:ctl.signal, credentials:"omit"}); if (!r.ok) throw fail("translate", "HTTP " + r.status); const a = await r.json(); return list.map((_, i) => txt(Array.isArray(a[i]) ? a[i][0] : a[i])); }
@@ -140,7 +156,7 @@ async function translate(l, list){
   for (const s of list) { if (p.length && (n + s.length > 3000 || p.length >= 50)) { parts.push(p); p = []; n = 0; } p.push(s); n += s.length; } if (p.length) parts.push(p);
   const one = async q => { let left = q; for (let k = 0; k < 2 && left.length; k++) { try { const a = await ask(l, left), miss = []; a.forEach((x, i) => x ? m.set(left[i], x) : miss.push(left[i])); left = miss; } catch (e) { if (k) { errors++; console.warn("[Menu] Translation: " + e.message); } } } left.forEach(s => failed[l].add(s)); };
   for (let i = 0; i < parts.length; i += 3) await Promise.all(parts.slice(i, i + 3).map(one));
-  store(":tr:" + l, JSON.stringify([...m])); return errors < parts.length;
+  store(":tr2:" + l, JSON.stringify([...m])); return errors < parts.length;
 }
 let turn = 0;
 async function render(){
@@ -416,7 +432,7 @@ function style(c){
   document.documentElement.classList.toggle("square", c.photoShape === "rounded");
 }
 let cssDone = null;
-const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-005334", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
+const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-010147", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
 
 function build(){
   const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg>`, dlg = (id, t, inner) => `<dialog id="${id}"${t ? ` aria-labelledby="${t}"` : ""}><button class="x">${X}</button><div class="in"${id === "photo" ? ' id="phIn"' : ""}>${inner}</div></dialog>`;
