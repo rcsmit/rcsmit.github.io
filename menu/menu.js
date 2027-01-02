@@ -1,4 +1,4 @@
-/* version = "20270103-003429"
+/* version = "20270103-004747"
    menu.js: the shared engine for restaurant menus that come from a Google Sheet.
    Each restaurant has its own folder with index.html and config.js. Manual: README.md
    Includes: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License */
@@ -416,7 +416,7 @@ function style(c){
   document.documentElement.classList.toggle("square", c.photoShape === "rounded");
 }
 let cssDone = null;
-const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-003429", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
+const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-004747", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
 
 function build(){
   const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg>`, dlg = (id, t, inner) => `<dialog id="${id}"${t ? ` aria-labelledby="${t}"` : ""}><button class="x">${X}</button><div class="in"${id === "photo" ? ' id="phIn"' : ""}>${inner}</div></dialog>`;
@@ -429,15 +429,16 @@ function build(){
 <footer id="info"></footer>
 <div class="dock"><button class="fab" id="fab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h10"/></svg><span></span></button><button class="fab round" id="openLang" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M2.500 12h19M12 2.500c3 2.600 4.200 6 4.200 9.500s-1.200 6.900-4.200 9.500c-3-2.600-4.200-6-4.200-9.500s1.200-6.900 4.200-9.500Z"/></svg></button><button class="fab round" id="openShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3M17 21h-3M21 21h-.01"/></svg></button></div>`
   + dlg("cats","catsT",'<h2 class="head" id="catsT"></h2><div id="catList"></div>') + dlg("allergy","alT",'<h2 class="head" id="alT"></h2><div id="alText"></div>')
-  + dlg("langDlg","lgT",'<h2 class="head" id="lgT"></h2><div class="grid" id="langList"></div>') + dlg("share","shT",'<h2 class="head" id="shT"></h2><p class="desc" id="shText"></p><div id="qr" role="img"></div><p class="url" id="shUrl"></p><div class="row"><button class="btn main" id="shSend"></button><button class="btn" id="shCopy"></button></div><p class="desc" id="shMsg" role="status" aria-live="polite"></p>') + dlg("photo","phT",""));
+  + dlg("langDlg","lgT",'<h2 class="head" id="lgT"></h2><div class="grid" id="langList"></div>') + dlg("bindDlg","bdT",'<h2 class="head" id="bdT"></h2><p id="bdText"></p><div class="row"><button class="btn main" id="bdOk">OK</button><button class="btn" id="bdOrig"></button></div>') + dlg("share","shT",'<h2 class="head" id="shT"></h2><p class="desc" id="shText"></p><div id="qr" role="img"></div><p class="url" id="shUrl"></p><div class="row"><button class="btn main" id="shSend"></button><button class="btn" id="shCopy"></button></div><p class="desc" id="shMsg" role="status" aria-live="polite"></p>') + dlg("photo","phT",""));
   const logo = () => { if (!C.logo) return el("span","name",C.name); const i = el("img","logo"); i.src = C.logo; i.alt = C.name; return i; };
   $("brand").append(logo()); $("home").append(logo()); if ($("home").firstChild.alt) $("home").firstChild.alt = "";
   C.filters.forEach(f => { const b = el("button"); b.setAttribute("aria-pressed","false"); b.append(icon(f.icon || "check"), el("span")); b.onclick = () => { filter[f.column] = !filter[f.column]; b.setAttribute("aria-pressed", filter[f.column]); draw(); }; $("filters").append(b); });
   const hero = C.heroPhotos.slice(0, 3); if (hero.length) { $("plates").hidden = false; const order = hero.length === 3 ? ["side","mid","side"] : hero.length === 2 ? ["side","side"] : ["mid"]; $("plates").append(...hero.map((h, n) => plate(h, "", order[n]))); }
   if (C.languages.length > 1) {
     $("openLang").hidden = false; $("openLang").onclick = () => open($("langDlg"));
-    C.languages.forEach(c => { const b = el("button","",NAMES[c] || c); b.lang = c; b.onclick = () => { shut($("langDlg"), true); setLang(c); }; $("langList").append(b); });
+    C.languages.forEach(c => { const b = el("button","",NAMES[c] || c); b.lang = c; b.onclick = () => { shut($("langDlg"), true); setLang(c); if (isAuto()) open($("bindDlg")); }; $("langList").append(b); });
     $("binding").lastChild.onclick = () => setLang(base());
+    $("bdOk").onclick = () => shut($("bindDlg")); $("bdOrig").onclick = () => { shut($("bindDlg"), true); setLang(base()); };
   }
   $("openShare").hidden = !C.share;
   /* actions */
@@ -467,7 +468,7 @@ function words(){
   const set = (id, t) => { $(id).textContent = t; }, lab = (id, t) => $(id).setAttribute("aria-label", t);
   set("h1", T("menu")); set("catsT", T("cats")); $("fab").lastChild.textContent = T("cats"); set("shT", T("share")); set("shText", T("shareText")); set("shSend", T("send")); set("shCopy", T("copy")); set("openAllergy", T("allergyLink")); set("alLine", L(C.allergyLine));
   lab("q", T("search")); lab("clear", T("clear")); lab("home", T("top", {x:C.name})); lab("chips", T("cats")); lab("prev", T("left")); lab("next", T("right")); lab("openShare", T("share")); lab("qr", T("share")); lab("filters", T("filters")); lab("openLang", T("lang") + (lang === "en" ? "" : " / Language")); set("lgT", T("lang"));
-  [...$("langList").children].forEach(b => b.toggleAttribute("aria-current", b.lang === lang)); $("binding").hidden = !isAuto(); if (isAuto()) { $("binding").firstChild.textContent = T("auto", {x:langName(base())}); $("binding").lastChild.textContent = T("orig"); }
+  [...$("langList").children].forEach(b => b.toggleAttribute("aria-current", b.lang === lang)); $("binding").hidden = !isAuto(); if (isAuto()) { $("binding").firstChild.textContent = T("auto", {x:langName(base())}); $("binding").lastChild.textContent = T("orig"); set("bdT", NAMES[lang] || lang); set("bdText", T("auto", {x:langName(base())})); set("bdOrig", T("orig")); }
   document.querySelectorAll(".x").forEach(x => x.setAttribute("aria-label", T("close")));
   $("intro").replaceChildren(...L(C.intro).split(/\n+/).filter(Boolean).map(x => el("p","",x))); $("notice").hidden = !L(C.notice); set("notice", L(C.notice));
   [...$("filters").children].forEach((b, i) => { b.lastChild.textContent = F(C.filters[i]); });
