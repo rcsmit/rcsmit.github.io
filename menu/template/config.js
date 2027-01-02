@@ -1,4 +1,4 @@
-/* version = "20270103-001531"
+/* version = "20270103-003429"
    Settings of your menu. Change the text between the quotes. Keep the commas and brackets.
    Manual: https://github.com/rcsmit/rcsmit.github.io/blob/master/menu/README.md */
 window.MENU_CONFIG = {
@@ -14,8 +14,10 @@ window.MENU_CONFIG = {
   // 1, 2 or 3 photos at the top: files in this folder, for example ["pizza.jpg", "soup.jpg", "cake.jpg"]
   heroPhotos: [],
 
-  // Languages: en, nl, de, th, zh. The first one is the standard language
-  languages: ["en", "nl", "th"],
+  // Languages: en, nl, de, th, zh, fr, es, it, ja, ko, ru. The first one is the standard language
+  languages: ["en", "nl", "th", "de", "fr"],
+  // true = translate with Google Translate what you did not translate in the sheet. Guests see that the first language is binding
+  autoTranslate: true,
   // A text can be one text "...", or one text for each language { en: "...", th: "..." }
   intro: { en: "Prices are in euros.", nl: "Prijzen zijn in euro's.", th: "ราคาเป็นเงินยูโร" },
   // Yellow box above the menu, for example "Kitchen closed on Monday". "" = no box

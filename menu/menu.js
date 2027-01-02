@@ -1,4 +1,4 @@
-/* version = "20270103-001252"
+/* version = "20270103-003429"
    menu.js: the shared engine for restaurant menus that come from a Google Sheet.
    Each restaurant has its own folder with index.html and config.js. Manual: README.md
    Includes: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License */
@@ -14,11 +14,88 @@ const makeQR = window.makeQR;
 const WORDS = {
 en:{menu:"Menu",search:"Search the menu",searchThese:"Search these dishes",clear:"Clear search",cats:"Categories",close:"Close",share:"Share this menu",shareText:"Let your friends scan this code with their camera.",send:"Send the link",copy:"Copy the link",copied:"Link copied",sendFail:"Sending did not work. Copy the link instead.",copyHold:"Press and hold the link to copy it.",allergyLink:"Read about allergies",none:"Nothing found for “{q}”",offFilter:"Turn a filter off, or try another word.",tryWord:"Try one ingredient or another word.",filterNote:"You see only dishes marked {x}. Other dishes and drinks may not be marked, so please ask us.",and:"and",one:"1 result",many:"{n} results",sold:"Sold out",new:"New",popular:"Popular",more:"More",noMatch:"No dishes match these filters",noMatch2:"Turn one filter off to see more.",stale:"We could not load the newest version of the menu. Prices can be different. Please ask us.",noMenu:"The menu cannot be loaded now. Please ask us for the menu.",left:"Scroll categories left",right:"Scroll categories right",photo:"Show photo of {x}",inCat:"In {x}",available:"Available {x}",top:"{x}, go to the top",filters:"Filter dishes",lang:"Language",pw:"Enter the password to see this page",open:"Open",pwBad:"This password is not correct.",map:"Show on the map"},
 nl:{menu:"Menu",search:"Zoek in het menu",searchThese:"Zoek in deze gerechten",clear:"Wis zoekopdracht",cats:"Categorieën",close:"Sluiten",share:"Deel dit menu",shareText:"Laat je vrienden deze code scannen met hun camera.",send:"Stuur de link",copy:"Kopieer de link",copied:"Link gekopieerd",sendFail:"Versturen is niet gelukt. Kopieer de link.",copyHold:"Houd de link ingedrukt om hem te kopiëren.",allergyLink:"Lees meer over allergieën",none:"Niets gevonden voor “{q}”",offFilter:"Zet een filter uit of probeer een ander woord.",tryWord:"Probeer één ingrediënt of een ander woord.",filterNote:"Je ziet alleen gerechten met de markering {x}. Andere gerechten en dranken zijn misschien niet gemarkeerd, dus vraag het ons.",and:"en",one:"1 resultaat",many:"{n} resultaten",sold:"Uitverkocht",new:"Nieuw",popular:"Populair",more:"Meer",noMatch:"Geen gerechten met deze filters",noMatch2:"Zet een filter uit om meer te zien.",stale:"We konden de nieuwste versie van het menu niet laden. Prijzen kunnen anders zijn. Vraag het ons.",noMenu:"Het menu kan nu niet worden geladen. Vraag ons om het menu.",left:"Categorieën naar links",right:"Categorieën naar rechts",photo:"Toon foto van {x}",inCat:"In {x}",available:"Verkrijgbaar {x}",top:"{x}, naar boven",filters:"Filter gerechten",lang:"Taal",pw:"Vul het wachtwoord in om deze pagina te zien",open:"Openen",pwBad:"Dit wachtwoord klopt niet.",map:"Toon op de kaart"},
-de:{menu:"Speisekarte",search:"Speisekarte durchsuchen",searchThese:"Diese Gerichte durchsuchen",clear:"Suche löschen",cats:"Kategorien",close:"Schließen",share:"Speisekarte teilen",shareText:"Lass deine Freunde diesen Code mit der Kamera scannen.",send:"Link senden",copy:"Link kopieren",copied:"Link kopiert",sendFail:"Senden hat nicht geklappt. Kopiere den Link.",copyHold:"Halte den Link gedrückt, um ihn zu kopieren.",allergyLink:"Mehr zu Allergien",none:"Nichts gefunden für „{q}“",offFilter:"Schalte einen Filter aus oder versuche ein anderes Wort.",tryWord:"Versuche eine Zutat oder ein anderes Wort.",filterNote:"Du siehst nur Gerichte mit der Kennzeichnung {x}. Andere Gerichte und Getränke sind vielleicht nicht gekennzeichnet. Bitte frag uns.",and:"und",one:"1 Ergebnis",many:"{n} Ergebnisse",sold:"Ausverkauft",new:"Neu",popular:"Beliebt",more:"Mehr",noMatch:"Keine Gerichte mit diesen Filtern",noMatch2:"Schalte einen Filter aus, um mehr zu sehen.",stale:"Wir konnten die neueste Version nicht laden. Preise können abweichen. Bitte frag uns.",noMenu:"Die Speisekarte kann gerade nicht geladen werden. Bitte frag uns danach.",left:"Kategorien nach links",right:"Kategorien nach rechts",photo:"Foto von {x} zeigen",inCat:"In {x}",available:"Erhältlich {x}",top:"{x}, nach oben",filters:"Gerichte filtern",lang:"Sprache",pw:"Gib das Passwort ein, um diese Seite zu sehen",open:"Öffnen",pwBad:"Dieses Passwort ist nicht richtig.",map:"Auf der Karte zeigen"},
+de:{menu:"Speisekarte",search:"Gericht suchen",searchThese:"Diese Gerichte durchsuchen",clear:"Suche löschen",cats:"Kategorien",close:"Schließen",share:"Speisekarte teilen",shareText:"Lass deine Freunde diesen Code mit der Kamera scannen.",send:"Link senden",copy:"Link kopieren",copied:"Link kopiert",sendFail:"Senden hat nicht geklappt. Kopiere den Link.",copyHold:"Halte den Link gedrückt, um ihn zu kopieren.",allergyLink:"Mehr zu Allergien",none:"Nichts gefunden für „{q}“",offFilter:"Schalte einen Filter aus oder versuche ein anderes Wort.",tryWord:"Versuche eine Zutat oder ein anderes Wort.",filterNote:"Du siehst nur Gerichte mit der Kennzeichnung {x}. Andere Gerichte und Getränke sind vielleicht nicht gekennzeichnet. Bitte frag uns.",and:"und",one:"1 Ergebnis",many:"{n} Ergebnisse",sold:"Ausverkauft",new:"Neu",popular:"Beliebt",more:"Mehr",noMatch:"Keine Gerichte mit diesen Filtern",noMatch2:"Schalte einen Filter aus, um mehr zu sehen.",stale:"Wir konnten die neueste Version nicht laden. Preise können abweichen. Bitte frag uns.",noMenu:"Die Speisekarte kann gerade nicht geladen werden. Bitte frag uns danach.",left:"Kategorien nach links",right:"Kategorien nach rechts",photo:"Foto von {x} zeigen",inCat:"In {x}",available:"Erhältlich {x}",top:"{x}, nach oben",filters:"Gerichte filtern",lang:"Sprache",pw:"Gib das Passwort ein, um diese Seite zu sehen",open:"Öffnen",pwBad:"Dieses Passwort ist nicht richtig.",map:"Auf der Karte zeigen"},
 th:{menu:"เมนู",search:"ค้นหาเมนู",searchThese:"ค้นหาในรายการนี้",clear:"ล้างคำค้นหา",cats:"หมวดหมู่",close:"ปิด",share:"แชร์เมนูนี้",shareText:"ให้เพื่อนสแกนคิวอาร์โค้ดนี้ด้วยกล้อง",send:"ส่งลิงก์",copy:"คัดลอกลิงก์",copied:"คัดลอกลิงก์แล้ว",sendFail:"ส่งไม่สำเร็จ กรุณาคัดลอกลิงก์แทน",copyHold:"กดค้างที่ลิงก์เพื่อคัดลอก",allergyLink:"ข้อมูลเรื่องการแพ้อาหาร",none:"ไม่พบ “{q}”",offFilter:"ปิดตัวกรองหรือลองคำอื่น",tryWord:"ลองค้นหาด้วยวัตถุดิบหรือคำอื่น",filterNote:"แสดงเฉพาะเมนูที่ระบุว่า {x} เมนูและเครื่องดื่มอื่นอาจไม่ได้ระบุไว้ กรุณาสอบถามพนักงาน",and:"และ",one:"พบ 1 รายการ",many:"พบ {n} รายการ",sold:"หมด",new:"ใหม่",popular:"ยอดนิยม",more:"อื่นๆ",noMatch:"ไม่มีเมนูที่ตรงกับตัวกรอง",noMatch2:"ปิดตัวกรองหนึ่งรายการเพื่อดูเพิ่มเติม",stale:"ไม่สามารถโหลดเมนูล่าสุดได้ ราคาอาจเปลี่ยนแปลง กรุณาสอบถามพนักงาน",noMenu:"ไม่สามารถโหลดเมนูได้ในขณะนี้ กรุณาขอเมนูจากพนักงาน",left:"เลื่อนหมวดหมู่ไปทางซ้าย",right:"เลื่อนหมวดหมู่ไปทางขวา",photo:"ดูรูป {x}",inCat:"ในหมวด {x}",available:"มีแบบ {x}",top:"{x} กลับไปด้านบน",filters:"กรองเมนู",lang:"ภาษา",pw:"กรุณาใส่รหัสผ่านเพื่อดูหน้านี้",open:"เปิด",pwBad:"รหัสผ่านไม่ถูกต้อง",map:"ดูบนแผนที่"},
-zh:{menu:"菜单",search:"搜索菜单",searchThese:"在这些菜品中搜索",clear:"清除搜索",cats:"分类",close:"关闭",share:"分享菜单",shareText:"让朋友用相机扫描此二维码。",send:"发送链接",copy:"复制链接",copied:"链接已复制",sendFail:"发送失败，请复制链接。",copyHold:"长按链接进行复制。",allergyLink:"查看过敏信息",none:"没有找到“{q}”",offFilter:"请关闭一个筛选条件，或换一个词。",tryWord:"请尝试一种食材或换一个词。",filterNote:"这里只显示标有{x}的菜品。其他菜品和饮料可能没有标注，请咨询我们。",and:"和",one:"1 个结果",many:"{n} 个结果",sold:"已售完",new:"新品",popular:"人气",more:"更多",noMatch:"没有符合筛选条件的菜品",noMatch2:"关闭一个筛选条件以查看更多。",stale:"无法加载最新菜单，价格可能有变动，请咨询我们。",noMenu:"目前无法加载菜单，请向我们索取菜单。",left:"向左滚动分类",right:"向右滚动分类",photo:"查看{x}的照片",inCat:"分类：{x}",available:"可选 {x}",top:"{x}，回到顶部",filters:"筛选菜品",lang:"语言",pw:"请输入密码查看此页面",open:"打开",pwBad:"密码不正确。",map:"在地图上查看"}
+zh:{menu:"菜单",search:"搜索菜单",searchThese:"在这些菜品中搜索",clear:"清除搜索",cats:"分类",close:"关闭",share:"分享菜单",shareText:"让朋友用相机扫描此二维码。",send:"发送链接",copy:"复制链接",copied:"链接已复制",sendFail:"发送失败，请复制链接。",copyHold:"长按链接进行复制。",allergyLink:"查看过敏信息",none:"没有找到“{q}”",offFilter:"请关闭一个筛选条件，或换一个词。",tryWord:"请尝试一种食材或换一个词。",filterNote:"这里只显示标有{x}的菜品。其他菜品和饮料可能没有标注，请咨询我们。",and:"和",one:"1 个结果",many:"{n} 个结果",sold:"已售完",new:"新品",popular:"人气",more:"更多",noMatch:"没有符合筛选条件的菜品",noMatch2:"关闭一个筛选条件以查看更多。",stale:"无法加载最新菜单，价格可能有变动，请咨询我们。",noMenu:"目前无法加载菜单，请向我们索取菜单。",left:"向左滚动分类",right:"向右滚动分类",photo:"查看{x}的照片",inCat:"分类：{x}",available:"可选 {x}",top:"{x}，回到顶部",filters:"筛选菜品",lang:"语言",pw:"请输入密码查看此页面",open:"打开",pwBad:"密码不正确。",map:"在地图上查看"},
+fr:{menu:"Menu",search:"Chercher un plat",searchThese:"Rechercher dans ces plats",clear:"Effacer la recherche",cats:"Catégories",close:"Fermer",share:"Partager ce menu",shareText:"Laissez vos amis scanner ce code avec leur appareil photo.",send:"Envoyer le lien",copy:"Copier le lien",copied:"Lien copié",sendFail:"L'envoi n'a pas fonctionné. Copiez plutôt le lien.",copyHold:"Appuyez et maintenez le lien pour le copier.",allergyLink:"En savoir plus sur les allergies",none:"Rien trouvé pour « {q} »",offFilter:"Désactivez un filtre ou essayez un autre mot.",tryWord:"Essayez un ingrédient ou un autre mot.",filterNote:"Vous ne voyez que les plats marqués {x}. Les autres plats et boissons peuvent ne pas être signalés, merci de nous le demander.",and:"et",one:"1 résultat",many:"{n} résultats",sold:"Épuisé",new:"Nouveau",popular:"Populaire",more:"Plus",noMatch:"Aucun plat ne correspond à ces filtres",noMatch2:"Désactivez un filtre pour en voir davantage.",stale:"Nous n'avons pas pu charger la dernière version du menu. Les prix peuvent être différents. Veuillez nous demander.",noMenu:"Le menu ne peut pas être chargé pour le moment. Demandez-nous le menu.",left:"Faire défiler les catégories vers la gauche",right:"Faire défiler les catégories vers la droite",photo:"Afficher la photo : {x}",inCat:"Dans {x}",available:"Disponible {x}",top:"{x}, retour en haut",filters:"Filtrer les plats",lang:"Langue",pw:"Entrez le mot de passe pour voir cette page",open:"Ouvrir",pwBad:"Ce mot de passe n'est pas correct.",map:"Afficher sur la carte"},
+es:{menu:"Menú",search:"Buscar en el menú",searchThese:"Buscar en estos platos",clear:"Borrar búsqueda",cats:"Categorías",close:"Cerrar",share:"Comparte este menú",shareText:"Deja que tus amigos escaneen este código con su cámara.",send:"Enviar el enlace",copy:"Copiar el enlace",copied:"Enlace copiado",sendFail:"No se pudo enviar. Copia el enlace.",copyHold:"Mantén pulsado el enlace para copiarlo.",allergyLink:"Más información sobre alergias",none:"No se encontró nada para “{q}”",offFilter:"Desactiva un filtro o prueba con otra palabra.",tryWord:"Prueba con un ingrediente u otra palabra.",filterNote:"Solo ves los platos marcados como {x}. Es posible que otros platos y bebidas no estén marcados, así que pregúntanos.",and:"y",one:"1 resultado",many:"{n} resultados",sold:"Agotado",new:"Nuevo",popular:"Popular",more:"Más",noMatch:"Ningún plato coincide con estos filtros",noMatch2:"Desactiva un filtro para ver más.",stale:"No pudimos cargar la versión más reciente del menú. Los precios pueden ser diferentes. Pregúntanos.",noMenu:"El menú no se puede cargar ahora. Pídenos el menú.",left:"Categorías a la izquierda",right:"Categorías a la derecha",photo:"Mostrar foto: {x}",inCat:"En {x}",available:"Disponible {x}",top:"{x}, volver arriba",filters:"Filtrar platos",lang:"Idioma",pw:"Introduce la contraseña para ver esta página",open:"Abrir",pwBad:"Esta contraseña no es correcta.",map:"Mostrar en el mapa"},
+it:{menu:"Menu",search:"Cerca nel menù",searchThese:"Cerca tra questi piatti",clear:"Cancella ricerca",cats:"Categorie",close:"Chiudi",share:"Condividi questo menù",shareText:"Lascia che i tuoi amici scansionino questo codice con la loro fotocamera.",send:"Invia il link",copy:"Copia il link",copied:"Link copiato",sendFail:"L'invio non è riuscito. Copia il link.",copyHold:"Tieni premuto il link per copiarlo.",allergyLink:"Informazioni sulle allergie",none:"Nessun risultato per “{q}”",offFilter:"Disattiva un filtro o prova un'altra parola.",tryWord:"Prova un ingrediente o un'altra parola.",filterNote:"Vedi solo i piatti contrassegnati come {x}. Altri piatti e bevande potrebbero non essere contrassegnati, quindi chiedi a noi.",and:"e",one:"1 risultato",many:"{n} risultati",sold:"Esaurito",new:"Nuovo",popular:"Popolare",more:"Altro",noMatch:"Nessun piatto corrisponde a questi filtri",noMatch2:"Disattiva un filtro per vederne di più.",stale:"Non è stato possibile caricare la versione più recente del menù. I prezzi possono essere diversi. Chiedi a noi.",noMenu:"Il menù non può essere caricato ora. Chiedici il menù.",left:"Categorie a sinistra",right:"Categorie a destra",photo:"Mostra foto: {x}",inCat:"In {x}",available:"Disponibile {x}",top:"{x}, torna su",filters:"Filtra i piatti",lang:"Lingua",pw:"Inserisci la password per vedere questa pagina",open:"Apri",pwBad:"Questa password non è corretta.",map:"Mostra sulla mappa"},
+ja:{menu:"メニュー",search:"メニューを検索",searchThese:"この中から検索",clear:"検索をクリア",cats:"カテゴリー",close:"閉じる",share:"このメニューをシェア",shareText:"友達にカメラでこのコードをスキャンしてもらいましょう。",send:"リンクを送る",copy:"リンクをコピー",copied:"リンクをコピーしました",sendFail:"送信できませんでした。リンクをコピーしてください。",copyHold:"リンクを長押ししてコピーします。",allergyLink:"アレルギーについて",none:"「{q}」は見つかりませんでした",offFilter:"フィルターをオフにするか、別の言葉をお試しください。",tryWord:"食材名や別の言葉をお試しください。",filterNote:"「{x}」と表示された料理のみを表示しています。他の料理や飲み物には表示がない場合がありますので、スタッフにお尋ねください。",and:"・",one:"1件",many:"{n}件",sold:"売り切れ",new:"新着",popular:"人気",more:"その他",noMatch:"条件に合う料理がありません",noMatch2:"フィルターを1つオフにしてください。",stale:"最新のメニューを読み込めませんでした。価格が異なる場合があります。スタッフにお尋ねください。",noMenu:"メニューを読み込めません。スタッフにメニューをお求めください。",left:"カテゴリを左にスクロール",right:"カテゴリを右にスクロール",photo:"{x}の写真を見る",inCat:"カテゴリー：{x}",available:"{x}あり",top:"{x}、ページの先頭へ",filters:"料理を絞り込む",lang:"言語",pw:"このページを表示するにはパスワードを入力してください",open:"開く",pwBad:"パスワードが正しくありません。",map:"地図上に表示"},
+ko:{menu:"메뉴",search:"메뉴 검색",searchThese:"이 요리에서 검색",clear:"검색 지우기",cats:"카테고리",close:"닫기",share:"이 메뉴 공유",shareText:"친구가 카메라로 이 코드를 스캔할 수 있습니다.",send:"링크 보내기",copy:"링크 복사",copied:"링크가 복사되었습니다",sendFail:"전송하지 못했습니다. 링크를 복사하세요.",copyHold:"링크를 길게 눌러 복사하세요.",allergyLink:"알레르기 안내",none:"'{q}'에 대한 검색결과가 없습니다.",offFilter:"필터를 끄거나 다른 단어를 사용해 보세요.",tryWord:"한 가지 재료나 다른 단어를 사용해 보세요.",filterNote:"{x} 표시가 있는 요리만 보입니다. 다른 요리와 음료에는 표시가 없을 수 있으니 직원에게 문의해 주세요.",and:"및",one:"결과 1개",many:"결과 {n}개",sold:"품절",new:"신메뉴",popular:"인기",more:"기타",noMatch:"필터와 일치하는 요리가 없습니다",noMatch2:"더 보려면 필터 하나를 끄세요.",stale:"최신 메뉴를 불러올 수 없습니다. 가격이 다를 수 있으니 직원에게 문의해 주세요.",noMenu:"지금은 메뉴를 불러올 수 없습니다. 직원에게 메뉴를 요청해 주세요.",left:"카테고리를 왼쪽으로 스크롤",right:"카테고리를 오른쪽으로 스크롤",photo:"{x} 사진 보기",inCat:"카테고리: {x}",available:"선택 가능: {x}",top:"{x}, 맨 위로",filters:"요리 필터",lang:"언어",pw:"이 페이지를 보려면 비밀번호를 입력하세요",open:"열기",pwBad:"비밀번호가 올바르지 않습니다.",map:"지도에 표시"},
+ru:{menu:"Меню",search:"Поиск в меню",searchThese:"Поиск среди этих блюд",clear:"Очистить поиск",cats:"Категории",close:"Закрыть",share:"Поделиться меню",shareText:"Друзья могут отсканировать этот код камерой.",send:"Отправить ссылку",copy:"Скопировать ссылку",copied:"Ссылка скопирована",sendFail:"Не удалось отправить. Скопируйте ссылку.",copyHold:"Нажмите и удерживайте ссылку, чтобы скопировать ее.",allergyLink:"Об аллергии",none:"Ничего не найдено по запросу «{q}»",offFilter:"Отключите фильтр или попробуйте другое слово.",tryWord:"Попробуйте название продукта или другое слово.",filterNote:"Вы видите только блюда с пометкой «{x}». Другие блюда и напитки могут быть не отмечены, поэтому спросите нас.",and:"и",one:"1 результат",many:"Результатов: {n}",sold:"Закончилось",new:"Новинка",popular:"Популярное",more:"Ещё",noMatch:"Нет блюд для этих фильтров",noMatch2:"Отключите один фильтр, чтобы увидеть больше.",stale:"Не удалось загрузить последнюю версию меню. Цены могут отличаться. Спросите нас.",noMenu:"Меню сейчас не загружается. Попросите меню у нас.",left:"Категории влево",right:"Категории вправо",photo:"Показать фото: {x}",inCat:"Категория: {x}",available:"Возможно: {x}",top:"{x}, наверх",filters:"Фильтр блюд",lang:"Язык",pw:"Введите пароль, чтобы увидеть эту страницу",open:"Открыть",pwBad:"Неверный пароль.",map:"Показать на карте"}
 };
-const NAMES = {en:"English",nl:"Nederlands",de:"Deutsch",th:"ไทย",zh:"中文",fr:"Français",it:"Italiano",es:"Español"};
+/* The warning with every automatic translation, and the allergy labels: written by hand, never translated automatically */
+const AUTO = {
+"en": [
+"Automatic translation. Only the original menu ({x}) is binding. Do you have an allergy? Check the original menu and ask us.",
+"Show the original menu",
+"Translating…",
+"The translation does not work now. You see the original menu."
+],
+"nl": [
+"Automatisch vertaald. Alleen het originele menu ({x}) is bindend. Heb je een allergie? Bekijk het originele menu en vraag het ons.",
+"Toon het originele menu",
+"Bezig met vertalen…",
+"De vertaling werkt nu niet. Je ziet het originele menu."
+],
+"de": [
+"Automatisch übersetzt. Verbindlich ist nur die Originalkarte ({x}). Hast du eine Allergie? Sieh in der Originalkarte nach und frag uns.",
+"Originalkarte zeigen",
+"Wird übersetzt…",
+"Die Übersetzung funktioniert gerade nicht. Du siehst die Originalkarte."
+],
+"th": [
+"แปลโดยอัตโนมัติ เมนูต้นฉบับ ({x}) เท่านั้นที่ถือเป็นข้อมูลที่ถูกต้อง หากแพ้อาหาร กรุณาดูเมนูต้นฉบับและสอบถามพนักงาน",
+"ดูเมนูต้นฉบับ",
+"กำลังแปล…",
+"ไม่สามารถแปลได้ในขณะนี้ คุณกำลังดูเมนูต้นฉบับ"
+],
+"zh": [
+"自动翻译，仅以原版菜单（{x}）为准。如果您有过敏，请查看原版菜单并咨询我们。",
+"查看原版菜单",
+"正在翻译…",
+"目前无法翻译，您看到的是原版菜单。"
+],
+"fr": [
+"Traduction automatique. Seul le menu original ({x}) fait foi. Vous avez une allergie ? Consultez le menu original et demandez-nous.",
+"Voir le menu original",
+"Traduction en cours…",
+"La traduction ne fonctionne pas pour le moment. Vous voyez le menu original."
+],
+"es": [
+"Traducción automática. Solo el menú original ({x}) es vinculante. ¿Tienes alguna alergia? Consulta el menú original y pregúntanos.",
+"Ver el menú original",
+"Traduciendo…",
+"La traducción no funciona ahora. Ves el menú original."
+],
+"it": [
+"Traduzione automatica. Fa fede solo il menù originale ({x}). Hai un'allergia? Controlla il menù originale e chiedi a noi.",
+"Mostra il menù originale",
+"Traduzione in corso…",
+"La traduzione non funziona ora. Vedi il menù originale."
+],
+"ja": [
+"自動翻訳です。正式な内容は原文メニュー（{x}）のみです。アレルギーのある方は原文メニューを確認し、スタッフにお尋ねください。",
+"原文メニューを見る",
+"翻訳中…",
+"現在翻訳できません。原文メニューを表示しています。"
+],
+"ko": [
+"자동 번역입니다. 원본 메뉴({x})만 효력이 있습니다. 알레르기가 있으시면 원본 메뉴를 확인하고 직원에게 문의해 주세요.",
+"원본 메뉴 보기",
+"번역 중…",
+"지금은 번역할 수 없습니다. 원본 메뉴가 표시됩니다."
+],
+"ru": [
+"Автоматический перевод. Действительно только оригинальное меню ({x}). У вас аллергия? Проверьте оригинальное меню и спросите нас.",
+"Показать оригинальное меню",
+"Перевод…",
+"Перевод сейчас не работает. Вы видите оригинальное меню."
+]
+};
+for (const l in AUTO) ["auto","orig","busy","trFail"].forEach((k, i) => { WORDS[l][k] = AUTO[l][i]; });
+const LABELS = {"gluten-free": {"nl": "Glutenvrij", "de": "Glutenfrei", "th": "ไม่มีกลูเตน", "zh": "无麸质", "fr": "Sans gluten", "es": "Sin gluten", "it": "Senza glutine", "ja": "グルテンフリー", "ko": "글루텐 프리", "ru": "Без глютена"}, "nut-free": {"nl": "Zonder noten", "de": "Ohne Nüsse", "th": "ไม่มีถั่ว", "zh": "不含坚果", "fr": "Sans fruits à coque", "es": "Sin frutos secos", "it": "Senza frutta a guscio", "ja": "ナッツ不使用", "ko": "견과류 무첨가", "ru": "Без орехов"}, "vegan": {"nl": "Vegan", "de": "Vegan", "th": "วีแกน", "zh": "纯素", "fr": "Végan", "es": "Vegano", "it": "Vegano", "ja": "ヴィーガン", "ko": "비건", "ru": "Веган"}, "spicy": {"nl": "Pittig", "de": "Scharf", "th": "เผ็ด", "zh": "辣", "fr": "Épicé", "es": "Picante", "it": "Piccante", "ja": "辛い", "ko": "매운맛", "ru": "Острое"}};
+const NAMES = {en:"English",nl:"Nederlands",de:"Deutsch",th:"ไทย",zh:"中文",fr:"Français",it:"Italiano",es:"Español",ja:"日本語",ko:"한국어",ru:"Русский"};
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -36,12 +113,42 @@ const STANDARD = {
   price:{format:"{price}", decimals:0}, sheet:{id:"", menu:"Menu", categories:"Categories", photos:"Photos", info:"Info"}, live:true, snapshot:null,
   theme:{background:"#1b1b22", surface:"#282833", accent:"#ffb454", onAccent:"#1b1b22", heading:"", text:"#ffffff", muted:"#c6c6d0", line:"#55556a", alert:"#ff8d78"},
   fonts:{heading:"Fraunces:wght@700", body:"Figtree:wght@400..700"}, photoShape:"circle", ornament:"none",
-  languages:["en"], filters:[], share:true, map:"", legal:""
+  languages:["en"], autoTranslate:false, filters:[], share:true, map:"", legal:""
 };
 function setConfig(c){ C = {...STANDARD, ...c}; for (const k of ["price","sheet","theme","fonts"]) C[k] = {...STANDARD[k], ...(c[k] || {})}; if (!C.languages.length) C.languages = ["en"]; }
 let lang = "en";
 /* A text in config.js is one text, or one text per language: {en:"…", th:"…"} */
-const L = v => v && typeof v === "object" ? (v[lang] ?? v[C.languages[0]] ?? Object.values(v)[0] ?? "") : (v ?? "");
+const base = () => C.languages[0];
+const L = v => v && typeof v === "object" ? (v[lang] ?? tr(v[base()] ?? Object.values(v)[0] ?? "")) : tr(v ?? "");
+/* Name of a filter: from config.js, else from the checked list above, else translated */
+const F = f => f.label && typeof f.label === "object" && f.label[lang] ? f.label[lang] : LABELS[String(f.label && typeof f.label === "string" ? f.label : f.column).toLowerCase()]?.[lang] ?? L(f.label || f.column);
+
+/* ---- Automatic translation with Google Translate ----
+   Order: text from the sheet, for example "Item (th)", then the automatic translation, then the original text.
+   Whole sentences are sent, not loose ingredients: loose words lose their meaning ("dates" becomes "appointments"). */
+const CODE = {zh:"zh-CN"}, known = {}, missing = new Set(), failed = {};
+const isAuto = () => C.autoTranslate && lang !== base();
+function book(l){ if (!known[l]) { known[l] = new Map(); failed[l] = new Set(); try { known[l] = new Map(JSON.parse(store(":tr:" + l) || "[]")); } catch {} } return known[l]; }
+function tr(s){ s = txt(s); if (!s || !isAuto() || !/\p{L}/u.test(s)) return s; const t = book(lang).get(s); if (t) return t; if (!failed[lang].has(s)) missing.add(s); return s; }
+async function ask(l, list){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000), b = new URLSearchParams(); list.forEach(q => b.append("q", q));
+  try { const r = await fetch(`https://translate.googleapis.com/translate_a/t?client=gtx&sl=${CODE[base()] || base()}&tl=${CODE[l] || l}&format=text`, {method:"POST", body:b, signal:ctl.signal, credentials:"omit"}); if (!r.ok) throw fail("translate", "HTTP " + r.status); const a = await r.json(); return list.map((_, i) => txt(Array.isArray(a[i]) ? a[i][0] : a[i])); }
+  finally { clearTimeout(t); }
+}
+async function translate(l, list){
+  const m = book(l), parts = []; let p = [], n = 0, errors = 0;
+  for (const s of list) { if (p.length && (n + s.length > 3000 || p.length >= 50)) { parts.push(p); p = []; n = 0; } p.push(s); n += s.length; } if (p.length) parts.push(p);
+  const one = async q => { let left = q; for (let k = 0; k < 2 && left.length; k++) { try { const a = await ask(l, left), miss = []; a.forEach((x, i) => x ? m.set(left[i], x) : miss.push(left[i])); left = miss; } catch (e) { if (k) { errors++; console.warn("[Menu] Translation: " + e.message); } } } left.forEach(s => failed[l].add(s)); };
+  for (let i = 0; i < parts.length; i += 3) await Promise.all(parts.slice(i, i + 3).map(one));
+  store(":tr:" + l, JSON.stringify([...m])); return errors < parts.length;
+}
+let turn = 0;
+async function render(){
+  missing.clear(); const now = ++turn, l = lang, draws = () => { words(); if (DATA) { setData(DATA); drawInfo(); draw(); } };
+  draws(); if (!missing.size) return;
+  $("busy").textContent = T("busy"); const ok = await translate(l, [...missing]); if (now !== turn) return;
+  $("busy").textContent = ok ? "" : T("trFail"); const y = scrollY; draws(); scrollTo({top:y, behavior:"instant"});
+}
 const T = (k, o = {}) => { let s = C.words?.[lang]?.[k] ?? WORDS[lang]?.[k] ?? WORDS.en[k]; for (const x in o) s = s.replace("{" + x + "}", o[x]); return s; };
 const money = v => { const s = typeof v === "number" ? v.toLocaleString(lang === "th" ? "en" : lang, {minimumFractionDigits:Number.isInteger(v) && !C.price.decimals ? 0 : C.price.decimals, maximumFractionDigits:C.price.decimals || 2}) : txt(v); return s === "" ? "" : C.price.format.replace("{price}", s); };
 
@@ -89,7 +196,8 @@ async function loadLive(s){
 function reader(t){
   const at = {}; t.head.forEach((h, i) => { at[h.toLowerCase()] ??= i; });
   const raw = (r, n) => { const i = at[n.toLowerCase()]; return i === undefined ? "" : r[i]; };
-  return {raw, get:(r, n) => txt(raw(r, `${n} (${lang})`)) || txt(raw(r, n)), all:(r, n) => t.head.map((h, i) => h.toLowerCase() === n.toLowerCase() || h.toLowerCase().startsWith(n.toLowerCase() + " (") ? txt(r[i]) : "").join(" ")};
+  const own = (r, n) => txt(raw(r, `${n} (${lang})`));
+  return {raw, own, plain:(r, n) => own(r, n) || txt(raw(r, n)), get:(r, n) => own(r, n) || tr(raw(r, n)), all:(r, n) => t.head.map((h, i) => h.toLowerCase() === n.toLowerCase() || h.toLowerCase().startsWith(n.toLowerCase() + " (") ? txt(r[i]) : "").join(" ")};
 }
 
 /* ---- State ---- */
@@ -99,11 +207,11 @@ const isYes = v => /^(yes|ja|y|x|true|1)$/i.test(v), isNo = v => /^(no|nee|nein|
 function setData(d){
   DATA = d; const m = reader(d.menu), k = reader(d.cats), n = reader(d.info);
   items = d.menu.rows.filter(r => txt(m.raw(r,"Item")) && !isNo(txt(m.raw(r,"Show")))).map(r => {
-    const o = {sold:/^sold ?out$/i.test(txt(m.raw(r,"Show"))), cat:txt(m.raw(r,"Category")), name:m.get(r,"Item"), second:m.get(r,"Second name") || m.get(r,"Thai name"), desc:m.get(r,"Description"), price:m.raw(r,"Price"), l1:m.get(r,"Price label"), p2:m.raw(r,"Price 2"), l2:m.get(r,"Price 2 label"), tag:txt(m.raw(r,"Tag")), opts:m.get(r,"Options").split(";").map(txt).filter(Boolean), photo:txt(m.raw(r,"Photo")), marks:{}};
-    C.filters.forEach(f => { const v = m.get(r, f.column); o.marks[f.column] = isNo(v) ? "" : v; });
-    if (o.second === o.name) o.second = "";
-    o.key = norm(["Item","Second name","Thai name"].map(x => m.all(r, x)).join(" "));
-    o.hay = norm([o.key, m.all(r,"Description"), o.cat, o.tag, m.all(r,"Options"), m.all(r,"Price label"), m.all(r,"Price 2 label")].join(" "));
+    const o = {sold:/^sold ?out$/i.test(txt(m.raw(r,"Show"))), cat:txt(m.raw(r,"Category")), name:m.get(r,"Item"), second:m.plain(r,"Second name") || m.plain(r,"Thai name"), orig:txt(m.raw(r,"Item")), origDesc:txt(m.raw(r,"Description")), desc:m.get(r,"Description"), price:m.raw(r,"Price"), l1:m.get(r,"Price label"), p2:m.raw(r,"Price 2"), l2:m.get(r,"Price 2 label"), tag:txt(m.raw(r,"Tag")), opts:m.own(r,"Options") ? m.own(r,"Options").split(";").map(txt).filter(Boolean) : txt(m.raw(r,"Options")).split(";").map(tr).filter(Boolean), photo:txt(m.raw(r,"Photo")), marks:{}};
+    C.filters.forEach(f => { const v = txt(m.raw(r, f.column)); o.marks[f.column] = !v || isNo(v) ? null : {yes:isYes(v), text:isYes(v) ? "" : m.get(r, f.column), full:norm(v).includes(norm(f.column))}; });
+    if (o.second === o.name) o.second = ""; if (lang === base() || o.orig === o.name) o.orig = ""; if (!o.orig) o.origDesc = "";
+    o.key = norm(["Item","Second name","Thai name"].map(x => m.all(r, x)).join(" ") + " " + o.name);
+    o.hay = norm([o.key, m.all(r,"Description"), o.cat, o.tag, m.all(r,"Options"), m.all(r,"Price label"), m.all(r,"Price 2 label"), o.name, o.desc, o.opts.join(" ")].join(" "));
     return o;
   });
   const used = new Set(items.map(i => i.cat));
@@ -113,7 +221,7 @@ function setData(d){
   const nameOf = new Map(cats.map(c => [c.key, c.name])); items.forEach(i => { i.catName = nameOf.get(i.cat); i.hay += " " + norm(i.catName); });
   /* the price column is as wide as the longest price, and closes when there are no prices */
   const long = Math.max(0, ...items.map(i => Math.max(money(i.price).length, money(i.p2).length) * 10)); document.documentElement.style.setProperty("--pw", long ? Math.max(56, Math.ceil(long) + 12) + "px" : "0px");
-  info = d.info.rows.filter(r => txt(n.raw(r,"Text"))).map(r => ({key:txt(n.raw(r,"Title")), title:n.get(r,"Title"), text:n.get(r,"Text")}));
+  info = d.info.rows.filter(r => txt(n.raw(r,"Text"))).map(r => ({key:txt(n.raw(r,"Title")), title:n.get(r,"Title"), text:n.own(r,"Text") || txt(n.raw(r,"Text")).split(/\n+/).map(tr).join("\n"), orig:txt(n.raw(r,"Text"))}));
 }
 
 /* ---- Photos: loaded in small groups when they come near the screen ---- */
@@ -197,8 +305,8 @@ function tags(i){
   if (i.sold) add(T("sold"), "", "sold");
   const labels = i.tag.split(/[;,]/).map(txt).filter(Boolean), hot = x => /^(new|popular)$/i.test(x);
   labels.filter(hot).forEach(x => add(T(x.toLowerCase()), "", "hot"));
-  C.filters.forEach(f => { const v = i.marks[f.column], n = L(f.label) || f.column; if (v) add(isYes(v) ? n : norm(v).includes(norm(n)) ? T("available", {x:v}) : n + " " + v, f.icon || "check"); });
-  labels.filter(x => !hot(x)).forEach(x => add(x));
+  C.filters.forEach(f => { const v = i.marks[f.column], n = F(f); if (v) add(v.yes ? n : v.full ? T("available", {x:v.text}) : `${n} (${v.text})`, f.icon || "check"); });
+  labels.filter(x => !hot(x)).forEach(x => add(tr(x)));
   return t.childNodes.length ? t : null;
 }
 const two = i => txt(i.p2) !== "";
@@ -210,6 +318,7 @@ function dish(i, words, withCat){
   const b = el("div"), h = el("h3"); lit(h, i.name, words);
   if (i.second) { h.append(" "); const t = el("span","second"); lit(t, i.second, words); h.append(t); }
   b.append(h);
+  if (i.orig) b.append(el("p","orig",i.orig));
   if (withCat) b.append(el("p","desc", T("inCat", {x:i.catName})));
   if (i.desc) { const p = el("p","desc"); lit(p, i.desc, words); b.append(p); }
   if (two(i)) b.append(pair(i)); else if (i.l1) b.append(el("p","desc",i.l1));
@@ -222,8 +331,9 @@ function dish(i, words, withCat){
 function plate(src, alt, cls){ const p = el("div","plate " + (cls || "")), im = el("img"); if (C.ornament === "star") p.append(svgUse("star","star")); im.src = src; im.alt = alt; p.append(im); return p; }
 function showPhoto(i){
   const src = photos.get(i.photo); if (!src) return;
-  const h = el("h2","",i.name); h.id = "phT"; const kids = [plate(src, i.name), h, el("p","big",priceText(i))];
+  const h = el("h2","",i.name); h.id = "phT"; const kids = [plate(src, i.name), h]; if (i.orig) kids.push(el("p","orig",i.orig)); kids.push(el("p","big",priceText(i)));
   if (i.desc) kids.push(el("p","desc",i.desc)); if (two(i)) kids.push(pair(i)); const t = tags(i); if (t) kids.push(t);
+  if (i.origDesc && i.origDesc !== i.desc) kids.push(el("p","orig more",i.origDesc));
   $("phIn").replaceChildren(...kids); open($("photo"));
 }
 function draw(){
@@ -231,7 +341,7 @@ function draw(){
   const q = $("q").value.trim(), words = norm(q).split(/\s+/).filter(Boolean), menu = $("menu"), on = C.filters.filter(f => filter[f.column]);
   const list = items.filter(i => on.every(f => i.marks[f.column]));
   $("clear").hidden = !q; $("note").hidden = !on.length; $("q").placeholder = T(on.length ? "searchThese" : "search");
-  if (on.length) $("note").replaceChildren(...[T("filterNote", {x:on.map(f => (L(f.label) || f.column).toLowerCase()).join(" " + T("and") + " ")}), L(C.filterWarning)].filter(Boolean).map(x => el("p","",x)));
+  if (on.length) $("note").replaceChildren(...[T("filterNote", {x:on.map(f => lang === "de" ? F(f) : F(f).toLowerCase()).join(" " + T("and") + " ")}), L(C.filterWarning)].filter(Boolean).map(x => el("p","",x)));
   menu.replaceChildren(); if (!q) $("status").textContent = "";
   const empty = (a, b) => { const e = el("div","empty"); e.append(el("strong","",a), b); menu.append(e); };
   if (q) {
@@ -259,7 +369,7 @@ function drawInfo(){
   const f = $("info"), a = info.find(r => C.allergyTitle ? r.key === C.allergyTitle : /allerg/i.test(r.key)), lines = s => String(s).split(/\n+/).map(txt).filter(Boolean); f.replaceChildren();
   info.forEach(r => { f.append(el("h2","head",r.title)); lines(r.text).forEach(x => f.append(el("p","",x))); });
   const link = (t, h) => { const l = el("a","link",t); l.href = h; return l; }, p = el("p","links"); if (C.map) p.append(link(T("map"), C.map)); if (C.legal) p.append(link("Legal", C.legal)); if (p.childNodes.length) f.append(p);
-  f.hidden = !f.childNodes.length; $("openAllergy").hidden = !a; if (a) { $("alT").textContent = a.title; $("alText").replaceChildren(...lines(a.text).map(x => el("p","",x))); }
+  f.hidden = !f.childNodes.length; $("openAllergy").hidden = !a; if (a) { $("alT").textContent = a.title; $("alText").replaceChildren(...lines(a.text).map(x => el("p","",x)), ...(isAuto() && a.orig !== a.text ? [el("h3","",langName(base())), ...lines(a.orig).map(x => el("p","orig",x))] : [])); }
 }
 
 /* ---- Move through the menu ---- */
@@ -306,25 +416,29 @@ function style(c){
   document.documentElement.classList.toggle("square", c.photoShape === "rounded");
 }
 let cssDone = null;
-const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-001252", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
+const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-003429", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
 
 function build(){
   const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg>`, dlg = (id, t, inner) => `<dialog id="${id}"${t ? ` aria-labelledby="${t}"` : ""}><button class="x">${X}</button><div class="in"${id === "photo" ? ' id="phIn"' : ""}>${inner}</div></dialog>`;
   document.body.insertAdjacentHTML("afterbegin", SVG + `
-<header class="hero" id="hero"><div class="langs" id="langs" hidden><select id="langSel"></select></div><div id="brand"></div><h1 class="head" id="h1"></h1><div class="plates" id="plates" aria-hidden="true" hidden></div></header>
+<header class="hero" id="hero"><div id="brand"></div><h1 class="head" id="h1"></h1><div class="plates" id="plates" aria-hidden="true" hidden></div></header>
 <div class="lead"><div id="intro"></div><p><span id="alLine"></span> <button class="link" id="openAllergy" hidden></button></p></div>
 <div class="bar" id="bar"><div class="search" role="search"><button class="home" id="home"></button><div class="field"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="6.500"/><path d="m13.500 13.500 5 5"/></svg><input id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button class="clear" id="clear" hidden>×</button></div></div>
 <div class="strip"><button class="arrow prev" id="prev" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 6 10l7 7"/></svg></button><nav class="chips" id="chips"></nav><button class="arrow next" id="next"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 3 7 7-7 7"/></svg></button></div></div>
-<main id="main"><div class="note" id="notice" hidden></div><p class="status" id="stale" role="status"></p><div class="filters" id="filters" role="group"></div><p class="status" id="status" role="status" aria-live="polite"></p><div class="note" id="note" hidden></div><div id="menu"></div></main>
+<main id="main"><div class="note" id="binding" hidden><p></p><button class="link"></button></div><p class="status" id="busy" role="status" aria-live="polite"></p><div class="note" id="notice" hidden></div><p class="status" id="stale" role="status"></p><div class="filters" id="filters" role="group"></div><p class="status" id="status" role="status" aria-live="polite"></p><div class="note" id="note" hidden></div><div id="menu"></div></main>
 <footer id="info"></footer>
-<div class="dock"><button class="fab" id="fab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h10"/></svg><span></span></button><button class="fab round" id="openShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3M17 21h-3M21 21h-.01"/></svg></button></div>`
+<div class="dock"><button class="fab" id="fab"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h16M2 10h16M2 16h10"/></svg><span></span></button><button class="fab round" id="openLang" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><path d="M2.500 12h19M12 2.500c3 2.600 4.200 6 4.200 9.500s-1.200 6.900-4.200 9.500c-3-2.600-4.200-6-4.200-9.500s1.200-6.900 4.200-9.500Z"/></svg></button><button class="fab round" id="openShare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3M17 21h-3M21 21h-.01"/></svg></button></div>`
   + dlg("cats","catsT",'<h2 class="head" id="catsT"></h2><div id="catList"></div>') + dlg("allergy","alT",'<h2 class="head" id="alT"></h2><div id="alText"></div>')
-  + dlg("share","shT",'<h2 class="head" id="shT"></h2><p class="desc" id="shText"></p><div id="qr" role="img"></div><p class="url" id="shUrl"></p><div class="row"><button class="btn main" id="shSend"></button><button class="btn" id="shCopy"></button></div><p class="desc" id="shMsg" role="status" aria-live="polite"></p>') + dlg("photo","phT",""));
+  + dlg("langDlg","lgT",'<h2 class="head" id="lgT"></h2><div class="grid" id="langList"></div>') + dlg("share","shT",'<h2 class="head" id="shT"></h2><p class="desc" id="shText"></p><div id="qr" role="img"></div><p class="url" id="shUrl"></p><div class="row"><button class="btn main" id="shSend"></button><button class="btn" id="shCopy"></button></div><p class="desc" id="shMsg" role="status" aria-live="polite"></p>') + dlg("photo","phT",""));
   const logo = () => { if (!C.logo) return el("span","name",C.name); const i = el("img","logo"); i.src = C.logo; i.alt = C.name; return i; };
   $("brand").append(logo()); $("home").append(logo()); if ($("home").firstChild.alt) $("home").firstChild.alt = "";
   C.filters.forEach(f => { const b = el("button"); b.setAttribute("aria-pressed","false"); b.append(icon(f.icon || "check"), el("span")); b.onclick = () => { filter[f.column] = !filter[f.column]; b.setAttribute("aria-pressed", filter[f.column]); draw(); }; $("filters").append(b); });
   const hero = C.heroPhotos.slice(0, 3); if (hero.length) { $("plates").hidden = false; const order = hero.length === 3 ? ["side","mid","side"] : hero.length === 2 ? ["side","side"] : ["mid"]; $("plates").append(...hero.map((h, n) => plate(h, "", order[n]))); }
-  if (C.languages.length > 1) { $("langs").hidden = false; C.languages.forEach(c => { const o = el("option","",NAMES[c] || c); o.value = c; $("langSel").append(o); }); $("langSel").value = lang; $("langSel").onchange = e => { lang = e.target.value; store(":lang", lang); const y = scrollY; words(); if (DATA) { setData(DATA); drawInfo(); draw(); } scrollTo({top:y, behavior:"instant"}); }; }
+  if (C.languages.length > 1) {
+    $("openLang").hidden = false; $("openLang").onclick = () => open($("langDlg"));
+    C.languages.forEach(c => { const b = el("button","",NAMES[c] || c); b.lang = c; b.onclick = () => { shut($("langDlg"), true); setLang(c); }; $("langList").append(b); });
+    $("binding").lastChild.onclick = () => setLang(base());
+  }
   $("openShare").hidden = !C.share;
   /* actions */
   document.querySelectorAll("dialog").forEach(d => { d.querySelector(".x").onclick = () => shut(d); d.addEventListener("cancel", e => { e.preventDefault(); shut(d); }); d.addEventListener("click", e => { if (e.target === d) shut(d); }); });
@@ -345,26 +459,29 @@ function build(){
   $("shSend").onclick = () => navigator.share({title:document.title, url}).catch(e => { if (e.name !== "AbortError") $("shMsg").textContent = T("sendFail"); });
   $("shCopy").onclick = async () => { try { await navigator.clipboard.writeText(url); $("shMsg").textContent = T("copied"); } catch { const g = document.createRange(); g.selectNodeContents($("shUrl")); getSelection().removeAllRanges(); getSelection().addRange(g); $("shMsg").textContent = T("copyHold"); } };
 }
+const langName = (c, to = lang) => { try { return new Intl.DisplayNames([to], {type:"language"}).of(c); } catch { return NAMES[c] || c; } };
+function setLang(c){ lang = c; failed[c]?.clear(); store(":lang", c); $("busy").textContent = ""; render(); }
 /* All fixed texts. Runs again when the guest chooses another language. */
 function words(){
-  document.documentElement.lang = lang; document.title = L(C.title) || `${C.name} menu`;
+  document.documentElement.lang = lang; document.title = (typeof C.title === "string" ? C.title : L(C.title)) || `${C.name} menu`;
   const set = (id, t) => { $(id).textContent = t; }, lab = (id, t) => $(id).setAttribute("aria-label", t);
   set("h1", T("menu")); set("catsT", T("cats")); $("fab").lastChild.textContent = T("cats"); set("shT", T("share")); set("shText", T("shareText")); set("shSend", T("send")); set("shCopy", T("copy")); set("openAllergy", T("allergyLink")); set("alLine", L(C.allergyLine));
-  lab("q", T("search")); lab("clear", T("clear")); lab("home", T("top", {x:C.name})); lab("chips", T("cats")); lab("prev", T("left")); lab("next", T("right")); lab("openShare", T("share")); lab("qr", T("share")); lab("filters", T("filters")); lab("langSel", T("lang"));
+  lab("q", T("search")); lab("clear", T("clear")); lab("home", T("top", {x:C.name})); lab("chips", T("cats")); lab("prev", T("left")); lab("next", T("right")); lab("openShare", T("share")); lab("qr", T("share")); lab("filters", T("filters")); lab("openLang", T("lang") + (lang === "en" ? "" : " / Language")); set("lgT", T("lang"));
+  [...$("langList").children].forEach(b => b.toggleAttribute("aria-current", b.lang === lang)); $("binding").hidden = !isAuto(); if (isAuto()) { $("binding").firstChild.textContent = T("auto", {x:langName(base())}); $("binding").lastChild.textContent = T("orig"); }
   document.querySelectorAll(".x").forEach(x => x.setAttribute("aria-label", T("close")));
   $("intro").replaceChildren(...L(C.intro).split(/\n+/).filter(Boolean).map(x => el("p","",x))); $("notice").hidden = !L(C.notice); set("notice", L(C.notice));
-  [...$("filters").children].forEach((b, i) => { b.lastChild.textContent = L(C.filters[i].label) || C.filters[i].column; });
+  [...$("filters").children].forEach((b, i) => { b.lastChild.textContent = F(C.filters[i]); });
 }
 
 /* ---- Start ---- */
 async function start(config){
   setConfig(config); style(config); await css();
-  const ask = new URLSearchParams(location.search).get("lang"), saved = store(":lang"), has = c => C.languages.includes(c);
-  lang = [ask, saved, ...(navigator.languages || []).map(x => x.slice(0, 2).toLowerCase())].find(x => x && has(x)) || C.languages[0];
+  const wish = new URLSearchParams(location.search).get("lang"), saved = store(":lang"), has = c => C.languages.includes(c);
+  lang = [wish, saved, ...(C.autoTranslate ? [] : navigator.languages || []).map(x => x.slice(0, 2).toLowerCase())].find(x => x && has(x)) || C.languages[0];
   if (!C.sheet.id || /PUT_/.test(C.sheet.id)) C.live = false;
-  build(); words();
+  build(); render();
   let snap = C.snapshot; if (typeof snap === "string" && snap) snap = await fetch(snap).then(r => r.ok ? r.json() : null).catch(() => null);
-  const show = d => { setData(d); drawInfo(); draw(); };
+  const show = d => { DATA = d; render(); };
   const jump = () => { if (location.hash.length > 1) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({behavior:"instant"}); };
   if (snap) { show(snap); jump(); } else $("menu").innerHTML = '<div class="wait"></div>'.repeat(6);
   if (!C.live) { if (!snap) { $("menu").replaceChildren(); $("stale").textContent = T("noMenu"); } return; }

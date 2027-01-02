@@ -1,4 +1,4 @@
-<!-- version = "20270103-001252" -->
+<!-- version = "20270103-003429" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # menu: a restaurant menu from a Google Sheet
 
@@ -84,18 +84,36 @@ All restaurants can use all photos in the tab Photos.
 
 ### More languages
 
-1. Add the language to `languages` in `config.js`. The buttons are available in `en`, `nl`, `de`, `th` and `zh`.
-2. Add a column with the language code between brackets, for example `Item (th)` and `Description (th)`. This works in the tabs Menu, Categories and Info.
-3. Fill in the translations. An empty cell shows the normal text.
+The menu has a language button (globe) left of the QR button. Write the languages in `config.js`:
 
-For one other language, or to change a word, use `words` in `config.js`: `words: { fr: { search: "Chercher" } }`. Find all words at the top of `menu.js`.
+```
+languages: ["en", "th", "zh"],
+autoTranslate: true,
+```
 
-> **CAUTION:** Let a native speaker read the translations, also the texts of the buttons.
+The first language is the original language. Button texts are available in `en`, `nl`, `de`, `th`, `zh`, `fr`, `es`, `it`, `ja`, `ko` and `ru`.
+
+The menu looks for a translation in this order:
+
+1. The text in the sheet. Add a column with the language code between brackets, for example `Item (th)` or `Description (th)`. This works in the tabs Menu, Categories and Info.
+2. The automatic translation of Google Translate, if `autoTranslate` is `true`.
+3. The original text.
+
+To correct one wrong translation, write the correct text in the sheet. Leave the other cells empty.
+
+With automatic translation, guests see a message that only the original menu is binding. Below each translated name, the original name stays visible. Thus the staff can read the order. The labels for gluten-free, nut-free, vegan and spicy are in a fixed list. They are not translated automatically.
+
+> **WARNING:** An automatic translation can be wrong, also for nuts and other allergens. Let a native speaker check the texts about allergies.
+
+> **CAUTION:** The automatic translation uses a free Google service without a contract. Google can limit or stop it. The menu then shows the original text. For full control, put all translations in the sheet.
+
+To change a word on a button, use `words`: `words: { fr: { search: "Chercher" } }`. Find all words at the top of `menu.js`.
 
 ## Settings in config.js
 
 | Setting | Meaning |
 |---|---|
+| `languages`, `autoTranslate` | Languages of the menu, and translation with Google Translate |
 | `name`, `title` | Name of the restaurant, title of the browser tab |
 | `sheet.id` | Long part of the sheet address between `/d/` and `/edit` |
 | `logo`, `heroPhotos` | Files in the folder. Use 0, 1, 2 or 3 photos |
