@@ -72,6 +72,8 @@ Do not rename the tabs or the headers in row 1. The order of the columns is free
 - `Photos`: Photo (name) and Code. Make the code with `converter.html`.
 - `Info`: Title and Text. These texts are at the bottom of the menu.
 
+> **WARNING:** The texts in the template, also the allergy text, are of an example restaurant. Replace them with your own texts before guests use the menu.
+
 ### More restaurants in one sheet
 
 1. Give each restaurant its own menu tab, for example `Goodsouls` and `Downtown`. Use the same columns as in the tab Menu.
