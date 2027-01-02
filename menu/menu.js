@@ -1,4 +1,4 @@
-/* version = "20270103-021357"
+/* version = "20270103-021619"
    menu.js: the shared engine for restaurant menus that come from a Google Sheet.
    Each restaurant has its own folder with index.html and config.js. Manual: README.md
    Includes: QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT License */
@@ -431,7 +431,7 @@ function style(c){
   document.documentElement.classList.toggle("square", c.photoShape === "rounded");
 }
 let cssDone = null;
-const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-021357", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
+const css = () => cssDone ??= new Promise(done => { const l = el("link"); l.rel = "stylesheet"; l.href = new URL("menu.css?v=20270103-021619", SELF || location.href).href; l.onload = l.onerror = done; document.head.append(l); });
 
 function build(){
   const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16"/></svg>`, dlg = (id, t, inner) => `<dialog id="${id}"${t ? ` aria-labelledby="${t}"` : ""}><button class="x">${X}</button><div class="in"${id === "photo" ? ' id="phIn"' : ""}>${inner}</div></dialog>`;

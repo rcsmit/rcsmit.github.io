@@ -1,4 +1,4 @@
-<!-- version = "20270103-021357" -->
+<!-- version = "20270103-021619" -->
 <!-- Written in ASD-STE100 Simplified Technical English -->
 # menu: a restaurant menu from a Google Sheet
 
@@ -89,9 +89,23 @@ All restaurants can use all photos in the tab Photos.
 The menu has a language button (globe) left of the QR button. Write the languages in `config.js`:
 
 ```
-languages: ["en", "th", "zh"],
+languages: [
+  "en",    // English: the original menu, keep this first
+  "th",    // Thai
+  // "he",    // Hebrew: this language is off
+],
 autoTranslate: true,
 ```
+
+Each restaurant has its own list. To switch a language off, put `//` in front of its line. To switch it on, remove the `//`.
+
+If `config.js` is locked:
+
+1. Open `https://rcsmit.github.io/menu/lock.html`.
+2. Open the locked `config.js` with the password.
+3. Change the list.
+4. Lock the file again with the password.
+5. Put the new `config.js` in the folder of the restaurant on GitHub.
 
 The first language is the original language. Button texts are available in 30 languages:
 

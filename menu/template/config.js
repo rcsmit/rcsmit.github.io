@@ -1,4 +1,4 @@
-/* version = "20270103-021357"
+/* version = "20270103-021620"
    Settings of your menu. Change the text between the quotes. Keep the commas and brackets.
    Manual: https://github.com/rcsmit/rcsmit.github.io/blob/master/menu/README.md */
 window.MENU_CONFIG = {
@@ -15,7 +15,39 @@ window.MENU_CONFIG = {
   heroPhotos: [],
 
   // Languages: en, nl, de, th, zh, fr, es, it, ja, ko, ru. The first one is the standard language
-  languages: ["en", "th", "zh", "zh-TW", "ms", "hi", "bn", "mr", "te", "ta", "gu", "ru", "ko", "ja", "de", "fr", "es", "it", "nl", "pt", "pl", "sv", "tr", "he", "ar", "vi", "id", "lo", "km", "my"],
+  // Languages in the menu. To switch a language off, put // in front of its line.
+  languages: [
+    "en",    // English: the original menu, keep this first
+    "th",    // Thai
+    "zh",    // Chinese, simplified (China)
+    "zh-TW", // Chinese, traditional (Taiwan, Hong Kong)
+    "ms",    // Malay
+    "hi",    // Hindi (India)
+    "bn",    // Bengali (India)
+    "mr",    // Marathi (India)
+    "te",    // Telugu (India)
+    "ta",    // Tamil (India)
+    "gu",    // Gujarati (India)
+    "ru",    // Russian
+    "ko",    // Korean
+    "ja",    // Japanese
+    "de",    // German
+    "fr",    // French
+    "es",    // Spanish
+    "it",    // Italian
+    "nl",    // Dutch
+    "pt",    // Portuguese
+    "pl",    // Polish
+    "sv",    // Swedish
+    "tr",    // Turkish
+    "he",    // Hebrew
+    "ar",    // Arabic
+    "vi",    // Vietnamese
+    "id",    // Indonesian
+    "lo",    // Lao
+    "km",    // Khmer (Cambodia)
+    "my",    // Burmese
+  ],
   // true = translate with Google Translate what you did not translate in the sheet. Guests see that the first language is binding
   autoTranslate: true,
   // A text can be one text "...", or one text for each language { en: "...", th: "..." }
